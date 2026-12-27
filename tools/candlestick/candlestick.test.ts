@@ -12,6 +12,8 @@ import { CHART_ANALYSIS_MODULES } from '../chart/analysisModules.ts'
 import { CHART_LAYER_MODULES, createChartLayerAttachment, createChartLayerRuntime } from '../chart/layerRuntime.ts'
 import { BTC_CANDLESTICK_CHART_PRESET, BTC_VWAP_WORKSPACE_PRESET } from '../../workspace/presets/model.ts'
 import { applyWidgetRuntimePatch } from '../../container/widgetRuntime.ts'
+import { CHART_VIEWPORT_VERSION, chartViewportFromSettings, chartViewportSettingsPatch } from './chartViewport.ts'
+import { PRICE_LABEL_INTEGER_FORMAT } from './priceLabelFormat.ts'
 import {
   CANDLESTICK_CHART_ID, CANDLESTICK_CHART_SUPPORTED_DATA, DEFAULT_CHART_SELECTION, EMPTY_SELECTION, alphaColor, applySelection, chartColors, chartConnectorOptions,
   chartInstrumentOptions, chartLayerSources, chartPaneChrome, chartSelectionFromConfig, chartSelectionPatch, chartWidgetSignature, compatibleConnectors, createChartInstanceStore,
@@ -228,6 +230,11 @@ check(toolSource.includes('chartStore.reconcile(') && toolSource.includes('notif
 check(toolSource.includes('restorableChartLayerSources(') && toolSource.includes('chartLayerSources(') && /chartLayerRuntime\.createSession\(\)[\s\S]{0,500}restorableChartLayerSources\(/.test(toolSource), 'chart Tool restores persisted layer sources whenever a layer session is created, independent of layer hydration')
 check(toolSource.includes('attachChartDrawingRuntime(') && toolSource.includes('DrawingSurface') && toolSource.includes('data-chart-drawing-overlay'), 'chart Tool wires the shared drawing runtime, overlay canvas and drawing controls')
 check(toolSource.includes('subscribeChartViewRedraw(') && toolSource.includes('subscribeChartViewRedraw({ timeScale: chart.timeScale(), series }'), 'chart Tool subscribes drawing redraws to horizontal range/size and vertical price-scale view changes')
+check(toolSource.includes('PRICE_LABEL_INTEGER_FORMAT') && toolSource.includes('priceFormat: PRICE_LABEL_INTEGER_FORMAT') && !toolSource.includes('priceFormatter') && !toolSource.includes('minMove'), 'integer price format is applied as the BTC candle series priceFormat only, not chart-wide or by changing data')
+check(toolSource.includes('candlesEngine.loadOlderCandles(request, { before: oldest.openTime, limit: OLDER_HISTORY_PAGE_SIZE })') && toolSource.includes('shouldLoadOlderCandles(') && toolSource.includes('olderInFlight') && toolSource.includes('olderExhausted') && toolSource.includes("result.status === 'busy'") && toolSource.includes("result.status === 'stale'") && toolSource.includes("result.status === 'exhausted'"), 'older history loads on demand through the shared engine with threshold, one-in-flight, busy, stale and exhausted guards')
+check(toolSource.includes('prependedCandleCount(') && toolSource.includes('shiftLogicalRangeForPrepend(') && toolSource.includes('setVisibleLogicalRange(') && !toolSource.includes('mergeCandles'), 'prepended engine history shifts visible logical range to preserve the viewport without duplicating engine merge logic')
+check(toolSource.includes('chartViewportFromSettings(') && toolSource.includes('chartViewportSettingsPatch(') && toolSource.includes('CHART_VIEWPORT_DEFAULT_PRESENTATION') && toolSource.includes('CHART_VIEWPORT_PERSIST_DEBOUNCE_MS = 250') && toolSource.includes('applyingViewportRef') && toolSource.includes('setVisibleRange(saved.priceRange)') && toolSource.includes('fitContent()') && toolSource.includes('runtimeRef.current.update({ settings: patch })'), 'viewport capture/restore persists selection-scoped settings with debounce, saves presentation, and falls back to default presentation plus fitContent')
+check(toolSource.includes('viewportReleaseFrame = requestAnimationFrame') && toolSource.includes('cancelAnimationFrame(viewportReleaseFrame)') && !toolSource.includes('setTimeout(() => { applyingViewportRef.current = false'), 'initial viewport restore holds the older-history guard through the next animation frame so fitContent cannot auto-fetch older pages')
 const indicatorRuntimeSource = readFileSync(new URL('../chart/indicatorRuntime.ts', import.meta.url), 'utf8')
 check(indicatorRuntimeSource.includes('createOrderBookImbalanceStream(') && indicatorRuntimeSource.includes('createIndicatorEngine(') && indicatorRuntimeSource.includes('indicatorDefaultSettings') && !/(?:from|import\()\s*['"](?:ccxt|lightweight-charts)/.test(indicatorRuntimeSource), 'indicator runtime reuses the native engine, defaults and OBI stream helper without direct CCXT or chart-library imports')
 check(indicatorRuntimeSource.includes("from './connectorRuntime.ts'") && indicatorRuntimeSource.includes('DEFAULT_CONNECTORS') && indicatorRuntimeSource.includes('connectorEngines'), 'indicator runtime uses the shared multi-connector runtime')
@@ -260,6 +267,54 @@ const modulesSource = readFileSync(new URL('../../app/modules.ts', import.meta.u
 check(!modulesSource.includes('lightweight-charts') && !modulesSource.includes('CandlestickChartTool'), 'menu metadata loads no chart implementation or library')
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' })
 try {
+  const chartTool = await server.ssrLoadModule('/tools/candlestick/CandlestickChartTool.tsx')
+  const {
+    OLDER_HISTORY_THRESHOLD_BARS, OLDER_HISTORY_PAGE_SIZE, CHART_VIEWPORT_PERSIST_DEBOUNCE_MS, shouldLoadOlderCandles, shiftLogicalRangeForPrepend,
+    prependedCandleCount, captureChartViewport, resolveChartViewportRestoreRange,
+  } = chartTool
+  eq(OLDER_HISTORY_THRESHOLD_BARS, 50, 'older history triggers at 50 bars from the loaded left edge')
+  eq(OLDER_HISTORY_PAGE_SIZE, 200, 'older history requests one 200-bar page')
+  eq(CHART_VIEWPORT_PERSIST_DEBOUNCE_MS, 250, 'viewport persistence is debounced 250ms')
+  check(shouldLoadOlderCandles({ from: 50, to: 80 }, 200) && !shouldLoadOlderCandles({ from: 50.01, to: 80 }, 200) && !shouldLoadOlderCandles({ from: 0, to: 50 }, 0) && !shouldLoadOlderCandles(null, 100), 'older history threshold handles boundary, empty and invalid ranges')
+  same(shiftLogicalRangeForPrepend({ from: 10, to: 30 }, 25), { from: 35, to: 55 }, 'prepending 25 bars shifts the visible logical range by 25')
+  same(shiftLogicalRangeForPrepend({ from: 10, to: 30 }, 0), { from: 10, to: 30 }, 'no prepended bars leaves the visible range unchanged')
+  const viewportCandles: Candle[] = Array.from({ length: 6 }, (_, index) => ({
+    ...candle, openTime: (1798158480 + index * 60) * 1000, closeTime: (1798158480 + index * 60 + 59) * 1000,
+  }))
+  const timeRange = { from: Math.floor(viewportCandles[1].openTime / 1000), to: Math.floor(viewportCandles[4].openTime / 1000) }
+  const captureInput = {
+    logicalRange: { from: 1.5, to: 4.5 }, timeRange, autoScale: true, priceRange: { from: 1, to: 2 },
+    scaleMargins: { top: 0.1, bottom: 0.1 }, rightOffset: 8, candles: viewportCandles,
+  }
+  const captured = captureChartViewport(captureInput)
+  check(captured !== null, 'valid chart viewport captures')
+  eq(captured?.version, CHART_VIEWPORT_VERSION, 'captured viewport uses the IH-2A schema version')
+  same(captured?.visibleLogicalRange, { from: 1.5, to: 4.5 }, 'captured viewport keeps its logical range')
+  same(captured?.visibleTimeRange, timeRange, 'captured viewport keeps its visible time range')
+  eq(captured?.logicalFromOffsetFromTimeAnchor, 0.5, 'captured viewport records logical-from offset from the visible time anchor candle')
+  eq(captured?.priceRange, null, 'auto-scaled capture drops the transient visible price range')
+  const manualCapture = captureChartViewport({ ...captureInput, autoScale: false, priceRange: { from: 100, to: 200 } })
+  same([manualCapture?.autoScale, manualCapture?.priceRange], [false, { from: 100, to: 200 }], 'manual price-scale capture keeps the absolute price range')
+  eq(captureChartViewport({ ...captureInput, autoScale: false, priceRange: null }), null, 'manual price-scale capture without a price range is rejected')
+  eq(captureChartViewport({ ...captureInput, logicalRange: null }), null, 'malformed viewport capture is rejected')
+  same(resolveChartViewportRestoreRange(captured!, viewportCandles), { from: 1.5, to: 4.5 }, 'covered saved viewport restores at the anchored logical range')
+  const olderPrefix = [2, 1].map((offset) => ({
+    ...viewportCandles[0], openTime: viewportCandles[0].openTime - offset * 60000, closeTime: viewportCandles[0].closeTime - offset * 60000,
+  }))
+  const prependedHistory = [...olderPrefix, ...viewportCandles]
+  eq(prependedCandleCount(prependedHistory, viewportCandles[0].openTime), 2, 'prepended candle count reports the older prefix length')
+  same(resolveChartViewportRestoreRange(captured!, prependedHistory), { from: 3.5, to: 6.5 }, 'anchored restore preserves the same visible window after older history is prepended')
+  eq(resolveChartViewportRestoreRange(captured!, viewportCandles.slice(2)), null, 'saved viewport older than loaded history falls back instead of restoring')
+  eq(resolveChartViewportRestoreRange(captured!, viewportCandles.slice(0, 4)), null, 'saved viewport newer than loaded history falls back instead of restoring')
+  const legacyCapture = { ...captured! }; delete legacyCapture.logicalFromOffsetFromTimeAnchor
+  same(resolveChartViewportRestoreRange(legacyCapture, viewportCandles), captured?.visibleLogicalRange, 'saved viewport without a time anchor restores its raw logical range when covered')
+  const viewportPatch = chartViewportSettingsPatch(fifthChartWidget.settings, { connectorId: 'hyperliquid', instrument: 'BTCUSDT', timeframe: '1d' }, captured!)
+  check(viewportPatch !== null, 'captured viewport produces a selection-scoped WidgetConfig settings patch')
+  const persistedViewportWidget = applyWidgetRuntimePatch(fifthChartWidget, { settings: viewportPatch! })
+  check(persistedViewportWidget !== null && persistedViewportWidget.settings.timeframe === '1d' && persistedViewportWidget.settings.chartViewport !== undefined, 'viewport persistence merges without dropping existing widget settings')
+  eq(chartWidgetSignature(persistedViewportWidget), chartWidgetSignature(fifthChartWidget), 'viewport persistence does not change the widget signature or trigger selection/layer hydration')
+  same(chartViewportFromSettings(persistedViewportWidget?.settings, { connectorId: 'hyperliquid', instrument: 'BTCUSDT', timeframe: '1d' }), captured, 'persisted viewport round-trips through WidgetConfig settings for its selection')
+  eq(chartViewportFromSettings(persistedViewportWidget?.settings, { connectorId: 'binance-usdm', instrument: 'BTCUSDT', timeframe: '1d' }), null, 'persisted viewport does not leak across selections')
   const { Container } = await server.ssrLoadModule('/container/Container.tsx')
   const html = renderToStaticMarkup(createElement(Container, { id: 'chart-drag', title: 'Candlestick Chart', onClose: () => {} }))
   const headerHtml = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? ''
