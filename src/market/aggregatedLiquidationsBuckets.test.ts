@@ -19,6 +19,7 @@ import {
 import { candleIntervalDurationSeconds } from './candleIntervalDuration.ts'
 import { parseAggregatedLiquidationEvent, type AggregatedLiquidationEvent } from './aggregatedLiquidations.ts'
 import type { CandleInterval } from './types.ts'
+import { LIQUIDATIONS_API_BASE } from './liquidationsSource.ts'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -143,7 +144,7 @@ describe('fetchAggregatedLiquidationsBuckets', () => {
     })
     assert.equal(
       requested,
-      '/api/market/binance/usdm/btcusdt/liquidations/buckets?interval=1h&from=1800000000000&to=1800003600000',
+      `${LIQUIDATIONS_API_BASE}/market/binance/usdm/btcusdt/liquidations/buckets?interval=1h&from=1800000000000&to=1800003600000`,
     )
     assert.deepEqual(result.buckets, [
       { time: BASE_SECONDS, long: 40_000, short: 12_500 },

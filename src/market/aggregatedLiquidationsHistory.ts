@@ -10,7 +10,6 @@
  * collecting. A long-running database is read through a bounded number of
  * pages so the chart panel can never hang on it.
  */
-import { API_BASE } from '../api/apiBase.ts'
 import { createRequestCache } from '../lib/requestCache.ts'
 import {
   AGGREGATED_LIQUIDATIONS_EXCHANGE,
@@ -19,6 +18,7 @@ import {
   type AggregatedLiquidationEvent,
 } from './aggregatedLiquidations.ts'
 import { candleIntervalDurationSeconds } from './candleIntervalDuration.ts'
+import { LIQUIDATIONS_API_BASE } from './liquidationsSource.ts'
 import type { CandleInterval } from './types.ts'
 
 export const AGGREGATED_LIQUIDATIONS_HISTORY_PATH =
@@ -333,8 +333,11 @@ export async function fetchAggregatedLiquidationsHistoryPage(
   // read once, so a second walk reusing a cached `Response` would throw "Body
   // has already been read" and silently lose its history.
   const readPage = (requestSignal: AbortSignal | undefined) => async () => {
-    const response = await fetchImpl(`${API_BASE}${path}`, {
+    const response = await fetchImpl(`${LIQUIDATIONS_API_BASE}${path}`, {
       headers: { Accept: 'application/json' },
+      // The newest page closes the gap to the live feed, so the browser's HTTP
+      // cache must not answer it.
+      ...(before === null ? { cache: 'no-store' as const } : {}),
       signal: requestSignal,
     })
     if (!response.ok) {
