@@ -523,7 +523,7 @@ function App() {
     <WidgetSettingsProvider>
     <WorkspaceScopeProvider workspaceId={activeWorkspaceId}>
     <div className="flex h-screen min-h-screen flex-col bg-background text-foreground">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 md:flex-nowrap">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:flex-nowrap">
         <div className="flex min-w-0 grow shrink basis-auto items-center gap-2">
           <WorkspaceSwitcher
             workspaceIds={workspaces.workspaces.map((entry) => entry.id)}
@@ -540,7 +540,7 @@ function App() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <main ref={containerRef} className="workspace-scroller min-w-0 flex-1 overflow-auto p-1.5">
+        <main ref={containerRef} className="workspace-scroller min-w-0 flex-1 overflow-auto p-2">
           <div
             className="workspace-screens"
             style={workspaceExtentHeight > 0 ? { minHeight: workspaceExtentHeight } : undefined}
@@ -624,8 +624,8 @@ function App() {
           </div>
         </main>
 
-        {/* Right-hand counterpart of the header; the top padding lines it up with the first panel. */}
-        <aside className="flex shrink-0 flex-col items-center overflow-y-auto pt-3.5 pr-3 pb-2 pl-1">
+        {/* Forms an L with the header: 16px around every icon, level with the first panel. */}
+        <aside className="flex shrink-0 flex-col items-center overflow-y-auto pt-4 pr-4 pb-2">
           <ButtonGroup
             orientation="vertical"
             aria-label="Screen navigation"

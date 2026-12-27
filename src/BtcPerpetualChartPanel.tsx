@@ -3966,8 +3966,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   }, [chartReady, liquidationsEnabled])
 
   /**
-   * Whether the Aggregated Liquidations pane is on, so its status dot is kept
-   * current while it is shown.
+   * Inputs of the Aggregated Liquidations status dot; its status is resolved
+   * from them on every paint.
    */
   useEffect(() => {
     liquidationLabelSourceRef.current = {

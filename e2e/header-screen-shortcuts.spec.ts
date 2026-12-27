@@ -73,6 +73,18 @@ test('compact header controls expose names, tooltips, active state, and retained
   const workspace = (await page.locator('main.workspace-scroller').boundingBox())!
   expect(bar.height).toBeGreaterThan(bar.width * 4)
   expect(bar.x).toBeGreaterThanOrEqual(workspace.x + workspace.width)
+  // Header and bar form an L: the same 16px gap on every side of the icons.
+  const corner = (await page.getByRole('button', { name: 'Widget ekle' }).boundingBox())!
+  const first = (await page.locator('header').getByRole('button').first().boundingBox())!
+  const panel = (await page.locator('main [data-slot="card"]').first().boundingBox())!
+  expect(first.x).toBe(16)
+  expect(first.y).toBe(16)
+  expect(corner.y).toBe(16)
+  expect(page.viewportSize()!.width - corner.x - corner.width).toBe(16)
+  expect(bar.x).toBe(corner.x)
+  expect(bar.y - corner.y - corner.height).toBe(16)
+  expect(panel.y).toBe(bar.y)
+  expect(panel.x).toBe(first.x)
 
   for (let screenNumber = 1; screenNumber <= 5; screenNumber += 1) {
     const button = page.getByRole('button', { name: `Go to Screen ${screenNumber}` })
