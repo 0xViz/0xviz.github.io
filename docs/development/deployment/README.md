@@ -134,9 +134,13 @@ locked dependency tree at the triggered commit.
 
 The deployment assumes the Pages site is enabled with **Source: GitHub Actions** and, on the Free
 plan, a public repository. Making the repository private changes the availability constraint and
-is a separate decision. The target is met by the live `https://0xviz.github.io` site. A failed or
-cancelled run does not replace the current live deployment; a Pages deployment is only updated when the artifact and
-deployment steps succeed, and a run whose live verification fails still fails. If production
+is a separate decision. The target is met by the live `https://0xviz.github.io` site. A cancelled
+run, or a failure in the build, artifact upload or deployment steps, does not replace the current
+live deployment; the Pages deployment is only updated when the artifact and deployment steps
+succeed. Once `Deploy to GitHub Pages` completes, the new artifact is live: if the subsequent
+`Verify live production deployment` step fails, the run fails but the newly deployed artifact
+remains live with no automatic rollback (see
+[Post-deploy verification and rollback](#post-deploy-verification-and-rollback)). If production
 deployment or live verification fails for a merged PR, its isolated preview is retained and reported
 as a blocker instead of being retired; see [Pull request previews](../previews/README.md#mechanics).
 

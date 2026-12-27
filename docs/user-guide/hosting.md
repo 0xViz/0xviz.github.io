@@ -7,8 +7,10 @@ mandatory 0xViz account or application server.
 ## Official Web App
 
 The official site is live at <https://0xviz.github.io> on GitHub Pages. Merging to `main`
-automatically builds, deploys and live-verifies the production entry and generated assets over HTTPS;
-a failure keeps the previous deployment and retains the merged PR's preview until verified. See
+automatically builds, deploys and live-verifies the production entry and generated assets over HTTPS.
+A build or deploy-step failure leaves the previous deployment served. A post-deploy live-verification
+failure fails the run while the newly deployed artifact is already live, so rollback is manual. In
+either failure the merged PR's preview is retained and reported as a blocker until verified. See
 [GitHub Pages deployment](../development/deployment/README.md).
 
 ## Production build

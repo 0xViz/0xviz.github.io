@@ -17,8 +17,10 @@ All three paths run in the browser without a mandatory 0xViz account or applicat
 
 The official web app is live at <https://0xviz.github.io>. Merging a pull request to `main`
 automatically builds and deploys it through GitHub Pages, then verifies the live entry and generated
-assets over HTTPS; a failed deployment or verification keeps the previous site served and retains the
-merged PR's isolated preview. See [GitHub Pages deployment](../development/deployment/README.md).
+assets over HTTPS. A build or deploy-step failure leaves the previous site served. A post-deploy
+live-verification failure fails the run while the newly deployed artifact is already live, so
+rollback is manual. Either failure retains the merged PR's isolated preview. See
+[GitHub Pages deployment](../development/deployment/README.md).
 
 ## Installation and updates
 
