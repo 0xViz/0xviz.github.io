@@ -21,7 +21,7 @@ import {
 import { attachChartDrawingRuntime, DRAWING_STATUS_LABELS, type ChartDrawingRuntime } from '../chart/drawingRuntime.ts'
 import { drawingSettingControls } from '../drawings/settings.ts'
 import {
-  CANDLESTICK_CHART_ID, CANDLESTICK_CHART_SUPPORTED_DATA, EMPTY_SELECTION, applySelection, chartColors, chartConnectorOptions, chartInstrumentOptions, chartLayerSources, chartSelectionFromConfig,
+  CANDLESTICK_CHART_ID, CANDLESTICK_CHART_SUPPORTED_DATA, EMPTY_SELECTION, applySelection, chartCandleSeriesOptions, chartColors, chartConnectorOptions, chartInstrumentOptions, chartLayerSources, chartSelectionFromConfig,
   chartPaneChrome, chartWidgetSignature, createChartInstanceStore, createIndicatorLayer, menuAvailability, persistableSelectionPatch, restorableChartLayerSources, restoreChartLayers, selectionRequest, serializeChartLayers, toChartCandles,
   type ChartAppearanceOverrides, type ChartColors, type ChartLayerSourceConfig, type ChartLayerSourceSet, type SelectionField,
 } from './chartModel.ts'
@@ -300,7 +300,7 @@ function chromeOptions(lwc: LightweightChartsModule, colors: ChartColors): DeepP
 
 function candleOptions(colors: ChartColors): CandlestickSeriesPartialOptions {
   return {
-    upColor: colors.up, downColor: colors.down, borderVisible: false, borderUpColor: colors.up, borderDownColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down,
+    ...chartCandleSeriesOptions(colors),
     priceFormat: PRICE_LABEL_INTEGER_FORMAT as unknown as CandlestickSeriesPartialOptions['priceFormat'],
   }
 }
@@ -527,9 +527,13 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     }
   }, [instanceId])
 
+  const appearanceKey = JSON.stringify([
+    appearance.theme, appearance.candleUpColor, appearance.candleDownColor, appearance.candleBody, appearance.candleBorder, appearance.candleWick,
+    appearance.indicatorColor, appearance.indicatorLineWidth,
+  ])
   useEffect(() => {
     if (ready) applyAppearanceRef.current?.()
-  }, [appearance.theme, appearance.candleUpColor, appearance.candleDownColor, appearance.indicatorColor, appearance.indicatorLineWidth, ready])
+  }, [appearanceKey, ready])
 
   useEffect(() => {
     const host = hostRef.current, hostApi = analysisHostRef.current

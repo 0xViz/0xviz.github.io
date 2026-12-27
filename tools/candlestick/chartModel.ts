@@ -1,5 +1,6 @@
 import { TIMEFRAMES, type AnalysisSettings, type Candle, type CandleSeriesRequest, type ChartPlacement, type ConnectorMetadata, type DataCapability, type DataSelection, type Indicator, type ModuleMetadata, type Timeframe } from '../../contracts/index.ts'
 import type { JsonObject } from '../../workspace/core/model.ts'
+import type { CandlePartOverrides } from '../../workspace/appearance/index.ts'
 import { chartMenuAvailability, indicatorDefaultSettings, type ChartLayerModule, type ChartLayerSeries } from '../chart/chartHost.ts'
 export const CANDLESTICK_CHART_ID = 'candlestick-chart'
 export const CHART_LABEL_OPACITY = 0.5
@@ -314,8 +315,15 @@ export function alphaColor(color: string, opacity: number): string {
 export interface ChartColorInput { background: string; foreground: string; mutedForeground: string; up: string; down: string; long?: string; short?: string; series?: readonly string[]; overrides?: ChartAppearanceOverrides }
 export type ChartLineWidth = 1 | 2 | 3 | 4
 /** Explicit appearance overrides resolved by Global → Tool → Widget; absent fields use theme tokens. */
-export interface ChartAppearanceOverrides { readonly candleUpColor?: string; readonly candleDownColor?: string; readonly indicatorColor?: string; readonly indicatorLineWidth?: number }
-export interface ChartColors { background: string; text: string; labelText: string; crosshair: string; up: string; down: string; long: string; short: string; series: readonly string[]; paneSeparator: string; paneSeparatorHover: string; lineWidth: ChartLineWidth }
+export interface ChartAppearanceOverrides {
+  readonly candleUpColor?: string; readonly candleDownColor?: string; readonly indicatorColor?: string; readonly indicatorLineWidth?: number
+  readonly candleBody?: CandlePartOverrides; readonly candleBorder?: CandlePartOverrides; readonly candleWick?: CandlePartOverrides
+}
+/** Resolved candle-part appearance before the series maps shared per-part opacity onto rising/falling colors. */
+export interface ChartCandlePartColors { readonly visible: boolean; readonly rising: string; readonly falling: string; readonly opacity: number }
+export interface ChartCandleColors { readonly body: ChartCandlePartColors; readonly border: ChartCandlePartColors; readonly wick: ChartCandlePartColors }
+export interface ChartCandleSeriesOptions { readonly upColor: string; readonly downColor: string; readonly borderVisible: boolean; readonly borderUpColor: string; readonly borderDownColor: string; readonly wickVisible: boolean; readonly wickUpColor: string; readonly wickDownColor: string }
+export interface ChartColors { background: string; text: string; labelText: string; crosshair: string; up: string; down: string; long: string; short: string; series: readonly string[]; paneSeparator: string; paneSeparatorHover: string; lineWidth: ChartLineWidth; candles: ChartCandleColors }
 export interface ChartPaneChrome { readonly separatorColor: string; readonly separatorHoverColor: string }
 export const CHART_PANE_SEPARATOR_HOVER_OPACITY = 0.24
 /** 0xDeck chartPaneChrome: native pane separators rest on the chart background and brighten to 24 % ink on hover. */
@@ -328,8 +336,23 @@ export function chartColors(input: ChartColorInput): ChartColors {
   const background = cssColorToRgb(input.background) ?? 'transparent'
   const text = cssColorToRgb(input.foreground) ?? '#d4d4d8'
   const label = cssColorToRgb(input.mutedForeground) ?? '#a1a1aa'
-  const up = cssColorToRgb(overrides.candleUpColor ?? '') ?? cssColorToRgb(input.up) ?? '#dbdbdb'
-  const down = cssColorToRgb(overrides.candleDownColor ?? '') ?? cssColorToRgb(input.down) ?? '#808080'
+  const themeUp = cssColorToRgb(input.up) ?? '#dbdbdb', themeDown = cssColorToRgb(input.down) ?? '#808080'
+  const legacyUp = cssColorToRgb(overrides.candleUpColor ?? ''), legacyDown = cssColorToRgb(overrides.candleDownColor ?? '')
+  const resolvePart = (part: CandlePartOverrides | undefined, defaultVisible: boolean, fallbackRising: string, fallbackFalling: string): ChartCandlePartColors => {
+    const requestedOpacity = part?.opacity
+    return {
+      visible: part?.visible ?? defaultVisible,
+      rising: cssColorToRgb(part?.risingColor ?? '') ?? fallbackRising,
+      falling: cssColorToRgb(part?.fallingColor ?? '') ?? fallbackFalling,
+      opacity: typeof requestedOpacity === 'number' && Number.isFinite(requestedOpacity) ? Math.min(100, Math.max(0, requestedOpacity)) : 100,
+    }
+  }
+  const candles: ChartCandleColors = {
+    body: resolvePart(overrides.candleBody, true, legacyUp ?? themeUp, legacyDown ?? themeDown),
+    border: resolvePart(overrides.candleBorder, false, themeUp, themeDown),
+    wick: resolvePart(overrides.candleWick, true, themeUp, themeDown),
+  }
+  const { rising: up, falling: down } = candles.body
   const long = cssColorToRgb(input.long ?? '') ?? up
   const short = cssColorToRgb(input.short ?? '') ?? down
   const indicator = cssColorToRgb(overrides.indicatorColor ?? '')
@@ -340,7 +363,21 @@ export function chartColors(input: ChartColorInput): ChartColors {
   const lineWidth = (requestedWidth >= 1 && requestedWidth <= 4 ? requestedWidth : 2) as ChartLineWidth
   return {
     background, text, labelText: alphaColor(label, CHART_LABEL_OPACITY), crosshair: alphaColor(text, CHART_LABEL_OPACITY),
-    up, down, long, short, series, paneSeparator: alphaColor(label, 0.35), paneSeparatorHover: alphaColor(text, 0.2), lineWidth,
+    up, down, long, short, series, paneSeparator: alphaColor(label, 0.35), paneSeparatorHover: alphaColor(text, 0.2), lineWidth, candles,
+  }
+}
+/** 0xDeck candle-part mapping: 100 % keeps the exact color, lower opacity folds into alpha; hidden Body folds into alpha 0. */
+function candlePartColor(color: string, opacityPercent: number, visible = true): string {
+  if (!visible) return alphaColor(color, 0)
+  return opacityPercent >= 100 ? color : alphaColor(color, opacityPercent / 100)
+}
+/** Native candlestick series colors/flags: Border and Wick visibility use borderVisible/wickVisible; Body has no native switch. */
+export function chartCandleSeriesOptions(colors: Pick<ChartColors, 'candles'>): ChartCandleSeriesOptions {
+  const { body, border, wick } = colors.candles
+  return {
+    upColor: candlePartColor(body.rising, body.opacity, body.visible), downColor: candlePartColor(body.falling, body.opacity, body.visible),
+    borderVisible: border.visible, borderUpColor: candlePartColor(border.rising, border.opacity), borderDownColor: candlePartColor(border.falling, border.opacity),
+    wickVisible: wick.visible, wickUpColor: candlePartColor(wick.rising, wick.opacity), wickDownColor: candlePartColor(wick.falling, wick.opacity),
   }
 }
 export interface ChartCandlePoint { time: number; open: number; high: number; low: number; close: number }
