@@ -7,8 +7,8 @@
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
  *
- * Candle channels connect to the exchange directly; every other channel
- * still goes through the backend relay.
+ * Candle and account-fill channels connect to the exchange directly; every other
+ * channel still goes through the backend relay.
  */
 import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
 import {
@@ -16,7 +16,9 @@ import {
   type SharedStreamClient,
   type SharedStreamHandlers,
 } from '@/lib/streamSubscriptionRegistry'
-import { DirectKlineStreamClient } from '@/market/directKlineStream'
+import { createDirectKlineStream } from '@/market/directKlineStream'
+import { parseHyperliquidUserFillsChannel } from '@/market/hyperliquidAccount'
+import { createDirectUserFillsStream } from '@/market/hyperliquidFillsDirect'
 import { parseMarketKlineChannel } from '@/market/types'
 import {
   WidgetStreamClient,
@@ -31,9 +33,11 @@ export type WidgetStreamSubscription = SharedStreamHandlers<
 
 const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
   createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
-    const kline = parseMarketKlineChannel(channel)
-    if (kline && MARKET_DATA_SOURCE === 'direct') {
-      return new DirectKlineStreamClient({ channel, ...kline, ...handlers })
+    if (MARKET_DATA_SOURCE === 'direct') {
+      const kline = parseMarketKlineChannel(channel)
+      if (kline) return createDirectKlineStream({ channel, ...kline, ...handlers })
+      const address = parseHyperliquidUserFillsChannel(channel)
+      if (address) return createDirectUserFillsStream({ channel, address, ...handlers })
     }
     return new WidgetStreamClient({
       channel,

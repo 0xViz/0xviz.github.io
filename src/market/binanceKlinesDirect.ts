@@ -12,6 +12,7 @@ import {
   type DirectMarketDeps,
 } from './directMarketRequest.ts'
 import type { VwapContextLevel } from './indicators.ts'
+import type { SourceCandle, SourceInterval } from './sourceInterval.ts'
 import type { CandleInterval, MarketCandle, MarketKlinesResponse } from './types.ts'
 import { contextFetchStartMs, HISTORY_BATCH_BARS } from './vwapContextWindow.ts'
 
@@ -23,11 +24,11 @@ const MAX_PAGES = 32
 
 const readPrice = (value: unknown) => readMarketNumber(EXCHANGE, value)
 
-export function parseBinanceRestKline(
+export function parseBinanceRestKline<Interval extends SourceInterval>(
   row: unknown,
-  interval: CandleInterval,
+  interval: Interval,
   nowMs: number,
-): MarketCandle {
+): SourceCandle<Interval> {
   if (!Array.isArray(row) || row.length < 7) throw invalidMarketResponse(EXCHANGE)
   return {
     symbol: 'BTCUSDT',
@@ -51,14 +52,14 @@ function requestRows(
 }
 
 /** Every candle whose open time is inside `[startMs, endMs]`, oldest first. */
-export async function fetchBinanceKlinesRange(
-  interval: CandleInterval,
+export async function fetchBinanceKlinesRange<Interval extends SourceInterval>(
+  interval: Interval,
   startMs: number,
   endMs: number,
   deps: DirectMarketDeps = {},
-): Promise<MarketCandle[]> {
+): Promise<SourceCandle<Interval>[]> {
   const nowMs = (deps.now ?? Date.now)()
-  const byTime = new Map<number, MarketCandle>()
+  const byTime = new Map<number, SourceCandle<Interval>>()
   let cursor = Math.max(0, startMs)
 
   for (let page = 0; cursor <= endMs; page += 1) {

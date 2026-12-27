@@ -44,7 +44,7 @@ export type HyperliquidAccountFillsResponse = {
   requested_end_time?: number | null
 }
 
-/** Fill shape returned by our backend (snake_case, numeric). */
+/** Fill shape shared by the backend and the direct reader; `parseHyperliquidFill` accepts both. */
 export type HyperliquidAccountFillPayload = {
   coin: string
   price: number | string
@@ -99,4 +99,9 @@ export function hyperliquidAccountFillsByTimePath(address: string): string {
 
 export function hyperliquidUserFillsChannel(address: string): string {
   return `hyperliquid.account.${address.toLowerCase()}.userfills`
+}
+
+/** Account address of a `userfills` channel, or null for any other channel. */
+export function parseHyperliquidUserFillsChannel(channel: string): string | null {
+  return /^hyperliquid\.account\.(0x[0-9a-f]{40})\.userfills$/.exec(channel)?.[1] ?? null
 }

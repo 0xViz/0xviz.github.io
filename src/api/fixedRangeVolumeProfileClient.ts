@@ -4,7 +4,9 @@ import {
   marketSymbolForExchange,
 } from '../market/marketExchange.ts'
 import type { MarketExchange, MarketSymbol } from '../market/types.ts'
+import { fetchVolumeProfileKlinesDirect } from '../market/volumeProfileKlinesDirect.ts'
 import { API_BASE } from './apiBase.ts'
+import { MARKET_DATA_SOURCE, type MarketDataSource } from './marketDataSource.ts'
 
 export const FIXED_RANGE_VP_SOURCE_INTERVALS = [
   '1m',
@@ -208,14 +210,31 @@ export type FetchFixedRangeVolumeProfileKlinesParams = {
   exchange?: MarketExchange
   signal?: AbortSignal
   fetchImpl?: typeof fetch
+  /** Overrides the build-time source (tests). */
+  source?: MarketDataSource
 }
 
 export async function fetchFixedRangeVolumeProfileKlines(
   params: FetchFixedRangeVolumeProfileKlinesParams,
 ): Promise<FixedRangeVolumeProfileKlinesResponse> {
-  const { startTime, endTime, exchange = 'binance', signal, fetchImpl = fetch } = params
+  const {
+    startTime,
+    endTime,
+    exchange = 'binance',
+    signal,
+    fetchImpl = fetch,
+    source = MARKET_DATA_SOURCE,
+  } = params
   if (!Number.isSafeInteger(startTime) || !Number.isSafeInteger(endTime) || startTime >= endTime) {
     throw new FixedRangeVolumeProfileClientError('Volume profile request bounds are invalid')
+  }
+
+  if (source === 'direct') {
+    const body = await fetchVolumeProfileKlinesDirect(exchange, startTime, endTime, {
+      fetchImpl,
+      signal,
+    })
+    return parseFixedRangeVolumeProfileKlinesResponse(body, { startTime, endTime, exchange })
   }
 
   const query = new URLSearchParams({

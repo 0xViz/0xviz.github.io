@@ -1,5 +1,5 @@
 /**
- * Where chart candles come from.
+ * Where chart candles, volume profiles and Hyperliquid fills come from.
  *
  * `direct` (default, and the only mode a static host can use): the browser
  * talks to the exchanges' public REST and WebSocket endpoints itself.
