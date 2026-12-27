@@ -47,6 +47,9 @@ export default defineConfig({
   webServer: {
     command: `npm run dev -- --port ${PORT}`,
     url: BASE_URL,
+    // The specs mock candles at the backend boundary, so they opt out of the
+    // default direct exchange connection.
+    env: { VITE_MARKET_DATA_SOURCE: 'relay' },
     reuseExistingServer: false,
     timeout: 120_000,
     stdout: 'ignore',

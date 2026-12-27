@@ -59,7 +59,7 @@ widgets/stream/            → WebSocket message contract, client, and `subscrib
 BtcPerpetualChartPanel.tsx → BTC Perpetual widget body (lightweight-charts, account markers)
 market/                    → Candles, EMA/VWAP indicators, rolling VWAP overlays (native centre + one band primitive per instance) and the Rolling VWAP distance pane (signed distance, two percentage levels, RSI-style fills, own Rolling VWAP window), Aggregated Liquidations pane (one per-interval backend bucket path at every interval, Binance data on either chart, labelled `· Binance data` in the menu and `AGG LIQ · BINANCE` in its own pane label), FRVP, rectangle/line tools, exchange routing/tick/history limits, account-fill grouping/markers (`positionWallet.ts` global wallet, `lighterAccount.ts`/`lighterFills.ts` Lighter trades)
 screenNavigationShortcuts.ts → Workspace screen jumps (`m` then `1`–`9`) + Screen Lock alignment helpers
-api/client.ts              → Parquet datasets: preview, series, kpi; market klines reads share one response per request key
+api/client.ts              → Parquet datasets: preview, series, kpi; market klines reads share one response per request key (candles go straight to the exchange via `market/binanceKlinesDirect.ts`, `market/hyperliquidKlinesDirect.ts` and `market/directKlineStream.ts`; `VITE_MARKET_DATA_SOURCE=relay` restores the backend path, which e2e/perf mock)
 api/fixedRangeVolumeProfileClient.ts → Volume-profile klines client
 panels.ts                  → instance ids (chart-abc123), layout helpers; catalog derived from registry
 ParquetDataContext.tsx     → dataset catalog + useWidgetParquetData hook
