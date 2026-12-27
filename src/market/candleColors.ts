@@ -1,27 +1,29 @@
 /**
- * Global BTC Perp candle appearance.
+ * Candle appearance of one BTC Perp panel.
  *
  * The user's explicit candle-style request is the narrow exception to the
  * fixed/semantic candle rule: body, border and wick are presentation parts with
  * no direction meaning. Each part owns one rising/falling color pair, one
  * shared 0–100 opacity (applied to both directions of that part) and one
- * visibility switch. The record is global, not panel scoped, so it deliberately
- * does not use the `0xdeck-widget-*` namespace.
+ * visibility switch. Every panel owns its record.
  *
  * Legacy compatibility: older records store only `{ rising, falling }`. That
  * pair is the base color of all three parts, so an existing custom choice keeps
  * rendering exactly as before (`#DBDBDB` / `#808080` defaults, Body and Wick
  * visible, Borders hidden, every part fully opaque). Reading, opening or
- * cancelling never rewrites storage; only `setCandleColors` (the dialog's Save)
- * writes the normalized record.
+ * cancelling never rewrites storage; only the dialog's Save writes the normalized
+ * record.
  */
 import {
   normalizeColorPickerHexInput,
   normalizeColorPickerOpacityPercent,
 } from '../widgetSettings/colorPickerPalette.ts'
+import { createPanelSettingStore } from '../lib/panelSettingStore.ts'
 import { BTC_PERPETUAL_CANDLESTICK_COLORS } from './btcPerpetualCandleColors.ts'
 
-export const CANDLE_COLORS_STORAGE_KEY = '0xdeck-candle-colors'
+export const CANDLE_COLORS_STORAGE_KEY = '0xdeck-widget-candle-colors'
+/** Former global record; still the starting value of a panel without its own. */
+export const SHARED_CANDLE_COLORS_STORAGE_KEY = '0xdeck-candle-colors'
 
 export const CANDLE_PART_IDS = ['body', 'border', 'wick'] as const
 
@@ -129,24 +131,6 @@ export function sanitizeCandleColors(value: unknown): CandleColors {
   }
 }
 
-function partsEqual(left: CandlePartColors, right: CandlePartColors): boolean {
-  return (
-    left.visible === right.visible &&
-    left.rising === right.rising &&
-    left.falling === right.falling &&
-    left.opacity === right.opacity
-  )
-}
-
-/** Whole-record equality, including visibility and opacity of every part. */
-export function candleColorsEqual(left: CandleColors, right: CandleColors): boolean {
-  return (
-    partsEqual(left.body, right.body) &&
-    partsEqual(left.border, right.border) &&
-    partsEqual(left.wick, right.wick)
-  )
-}
-
 /**
  * One stored color at one effective opacity.
  *
@@ -187,7 +171,7 @@ function candleBodyColor(part: CandlePartColors, direction: 'rising' | 'falling'
 }
 
 /**
- * Candlestick series options for the global per-part record.
+ * Candlestick series options for the per-part record.
  *
  * The installed lightweight-charts 5.2.0 API has `wickVisible` and
  * `borderVisible` but no `bodyVisible`, so Body visibility is expressed as an
@@ -207,112 +191,9 @@ export function candleCandlestickSeriesOptions(colors: CandleColors) {
   } as const
 }
 
-function candleColorStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null
-  } catch {
-    return null
-  }
-}
-
-export function loadCandleColors(): CandleColors {
-  try {
-    const raw = candleColorStorage()?.getItem(CANDLE_COLORS_STORAGE_KEY) ?? null
-    if (raw === null) return createDefaultCandleColors()
-    try {
-      return sanitizeCandleColors(JSON.parse(raw))
-    } catch {
-      return createDefaultCandleColors()
-    }
-  } catch {
-    return createDefaultCandleColors()
-  }
-}
-
-/**
- * Canonical persisted shape: the three part records plus the legacy top-level
- * `rising`/`falling` pair mirroring Body. The mirror keeps an older app version
- * (which only understands the legacy pair) showing the user's Body colors after
- * a save instead of resetting to defaults; the current reader always prefers
- * explicit part fields. No native `upColor`/`downColor` name is persisted.
- */
-function candleColorsStorageRecord(colors: CandleColors) {
-  return {
-    rising: colors.body.rising,
-    falling: colors.body.falling,
-    body: colors.body,
-    border: colors.border,
-    wick: colors.wick,
-  }
-}
-
-export function saveCandleColors(colors: CandleColors): void {
-  try {
-    const sanitized = sanitizeCandleColors(colors)
-    candleColorStorage()?.setItem(
-      CANDLE_COLORS_STORAGE_KEY,
-      JSON.stringify(candleColorsStorageRecord(sanitized)),
-    )
-  } catch {
-    // Storage can be unavailable (private mode, quota); the in-memory colors stay usable.
-  }
-}
-
-type CandleColorListener = () => void
-
-const candleColorListeners = new Set<CandleColorListener>()
-let currentCandleColors: CandleColors | null = null
-let storageSyncBound = false
-
-function notifyCandleColorListeners(): void {
-  for (const listener of [...candleColorListeners]) listener()
-}
-
-/**
- * Keep two tabs on one preference: another tab's write is adopted and this
- * tab's mounted panels re-read it through the same listener path. The storage
- * event carries no field-level diff, so the whole record is re-read and compared
- * with `candleColorsEqual` — opacity- or visibility-only changes still notify.
- */
-function bindCandleColorStorageSync(): void {
-  if (storageSyncBound) return
-  storageSyncBound = true
-  try {
-    globalThis.addEventListener?.('storage', (event) => {
-      if (event.key !== null && event.key !== CANDLE_COLORS_STORAGE_KEY) return
-      const next = loadCandleColors()
-      if (candleColorsEqual(getCandleColors(), next)) return
-      currentCandleColors = next
-      notifyCandleColorListeners()
-    })
-  } catch {
-    // A non-browser host (unit tests) has no storage events.
-  }
-}
-
-export function getCandleColors(): CandleColors {
-  if (currentCandleColors === null) currentCandleColors = loadCandleColors()
-  return currentCandleColors
-}
-
-/** Persist, broadcast and return the sanitized whole record. */
-export function setCandleColors(next: CandleColors): CandleColors {
-  const sanitized = sanitizeCandleColors(next)
-  currentCandleColors = sanitized
-  saveCandleColors(sanitized)
-  notifyCandleColorListeners()
-  return sanitized
-}
-
-/** Back to the built-in record; the caller still decides when to Save it. */
-export function resetCandleColors(): CandleColors {
-  return setCandleColors(createDefaultCandleColors())
-}
-
-export function subscribeCandleColors(listener: CandleColorListener): () => void {
-  bindCandleColorStorageSync()
-  candleColorListeners.add(listener)
-  return () => {
-    candleColorListeners.delete(listener)
-  }
-}
+/** Each panel's candle appearance; see `createPanelSettingStore` for the fallback. */
+export const candleColorsStore = createPanelSettingStore<CandleColors>({
+  storageKey: CANDLE_COLORS_STORAGE_KEY,
+  sharedKey: SHARED_CANDLE_COLORS_STORAGE_KEY,
+  sanitize: sanitizeCandleColors,
+})

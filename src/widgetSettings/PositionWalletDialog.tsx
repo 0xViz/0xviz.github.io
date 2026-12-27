@@ -1,6 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { RotateCcwIcon, WalletMinimalIcon } from 'lucide-react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
+import { RotateCcwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -9,7 +17,6 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -18,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { lighterAccountLabel, type LighterAccountSummary } from '@/market/lighterAccount'
 import { fetchLighterAccounts, fetchLighterBtcPosition } from '@/market/lighterAccountApi'
 import {
@@ -26,12 +32,14 @@ import {
   POSITION_WALLET_EXCHANGES,
   POSITION_WALLET_EXCHANGE_LABELS,
   positionWalletAddressError,
-  positionWalletShortLabel,
-  setPositionWallet,
   type PositionWalletExchange,
   type PositionWalletSelection,
 } from '@/market/positionWallet'
-import { usePositionWallet } from '@/market/usePositionWallet'
+import {
+  CHART_SETTINGS_DIALOG_BODY_CLASS,
+  CHART_SETTINGS_DIALOG_CONTENT_CLASS,
+  CHART_SETTINGS_DIALOG_OVERLAY_CLASS,
+} from '@/widgetSettings/chartSettingsDialogLayout'
 
 type PositionWalletDraft = {
   exchange: PositionWalletExchange
@@ -48,21 +56,23 @@ function draftForSelection(selection: PositionWalletSelection): PositionWalletDr
 }
 
 /**
- * The single wallet control for Position Markers.
+ * The wallet form of one chart. It is mounted only while its dialog is open, so
+ * every opening starts from the saved wallet and closing aborts its requests.
  *
- * It sits in the app header next to the workspace icons, persists one global
- * exchange/address for every BTC Perp panel and workspace, and is the only
- * place a wallet is entered — panels have no per-widget wallet input. A Lighter
- * wallet that owns several accounts must be resolved here, so two accounts'
- * markers can never be mixed or an arbitrary account picked silently.
- *
- * The menu is also the global empty-state surface: a wallet without a Lighter
- * account, and an account without an open BTC position, are reported here even
- * when no BTC Perp panel has Position Markers switched on.
+ * A Lighter wallet that owns several accounts must be resolved here, so two
+ * accounts' markers can never be mixed or an arbitrary account picked silently.
+ * A wallet without a Lighter account, and an account without an open BTC
+ * position, are reported here even while Position Markers are switched off.
  */
-export function PositionWalletControl() {
-  const selection = usePositionWallet()
-  const [open, setOpen] = useState(false)
+function PositionWalletForm({
+  selection,
+  onCancel,
+  onSubmit,
+}: {
+  selection: PositionWalletSelection
+  onCancel: () => void
+  onSubmit: (selection: PositionWalletSelection) => void
+}) {
   const [draft, setDraft] = useState<PositionWalletDraft>(() => draftForSelection(selection))
   const [accounts, setAccounts] = useState<LighterAccountSummary[]>([])
   /** Address the current `accounts` list belongs to; a different address must re-discover. */
@@ -84,15 +94,6 @@ export function PositionWalletControl() {
   const addressId = useId()
   const accountId = useId()
 
-  // An unmounted control must not resolve a discovery or position request into a commit.
-  useEffect(
-    () => () => {
-      requestRef.current?.abort()
-      positionRequestRef.current?.controller.abort()
-    },
-    [],
-  )
-
   const resetDiscovery = () => {
     requestRef.current?.abort()
     requestRef.current = null
@@ -107,29 +108,6 @@ export function PositionWalletControl() {
     setPositionError(null)
     setError(null)
     setInfo(null)
-  }
-
-  const commit = (next: PositionWalletSelection) => {
-    setPositionWallet(next)
-    setOpen(false)
-  }
-
-  const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      // A closed popover must not leave a discovery or position request running.
-      requestRef.current?.abort()
-      requestRef.current = null
-      positionRequestRef.current?.controller.abort()
-      positionRequestRef.current = null
-      setBusy(false)
-    } else {
-      resetDiscovery()
-      setDraft(draftForSelection(selection))
-      if (selection.exchange === 'lighter') {
-        void loadLighterWallet(selection.address, selection.lighterAccountIndex)
-      }
-    }
-    setOpen(next)
   }
 
   const handleExchangeChange = (value: string) => {
@@ -243,17 +221,33 @@ export function PositionWalletControl() {
     if (found === null) return
     if (found.length === 0) return
     if (found.length === 1) {
-      commit({ exchange: 'lighter', address, lighterAccountIndex: found[0].index })
+      onSubmit({ exchange: 'lighter', address, lighterAccountIndex: found[0].index })
       return
     }
     if (requestedIndex !== null && found.some((account) => account.index === requestedIndex)) {
-      commit({ exchange: 'lighter', address, lighterAccountIndex: requestedIndex })
+      onSubmit({ exchange: 'lighter', address, lighterAccountIndex: requestedIndex })
       return
     }
     setInfo(
       `This wallet owns ${found.length} Lighter accounts. Choose the account whose markers should be shown.`,
     )
   }
+
+  // Re-read the saved wallet's accounts once per opening, and never let a
+  // request outlive the form.
+  const loadSavedWallet = useEffectEvent(() => {
+    if (selection.exchange === 'lighter') {
+      void loadLighterWallet(selection.address, selection.lighterAccountIndex)
+    }
+  })
+  useEffect(() => {
+    const timer = setTimeout(() => loadSavedWallet(), 0)
+    return () => {
+      clearTimeout(timer)
+      requestRef.current?.abort()
+      positionRequestRef.current?.controller.abort()
+    }
+  }, [])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -264,13 +258,12 @@ export function PositionWalletControl() {
     }
     const address = draft.address.trim().toLowerCase()
     if (draft.exchange === 'hyperliquid') {
-      commit({ exchange: 'hyperliquid', address, lighterAccountIndex: null })
+      onSubmit({ exchange: 'hyperliquid', address, lighterAccountIndex: null })
       return
     }
     void resolveLighterAccount(address, draft.accountIndex)
   }
 
-  const label = positionWalletShortLabel(selection)
   const draftAddress = draft.address.trim().toLowerCase()
   const emptyWalletConfirmed =
     draft.exchange === 'lighter' && emptyWalletAddress === draftAddress
@@ -288,148 +281,166 @@ export function PositionWalletControl() {
           : null
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-label={`Position Markers wallet: ${label}`}
-              data-testid="position-wallet-trigger"
-            >
-              <WalletMinimalIcon />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Position Markers wallet: {label}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="start" className="w-80">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-foreground">Position Markers wallet</span>
-          <span className="text-[0.625rem] text-muted-foreground">
-            Shared by every BTC Perp panel and workspace. The wallet exchange is independent of
-            the candle exchange.
-          </span>
-        </div>
-        <form onSubmit={handleSubmit}>
-          <FieldGroup>
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className={CHART_SETTINGS_DIALOG_BODY_CLASS}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor={exchangeId}>Exchange</FieldLabel>
+            <Select value={draft.exchange} onValueChange={handleExchangeChange}>
+              <SelectTrigger id={exchangeId} size="sm" aria-label="Wallet exchange">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {POSITION_WALLET_EXCHANGES.map((exchange) => (
+                    <SelectItem key={exchange} value={exchange}>
+                      {POSITION_WALLET_EXCHANGE_LABELS[exchange]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+
+          <Field data-invalid={error !== null}>
+            <FieldLabel htmlFor={addressId}>Wallet address</FieldLabel>
+            <Input
+              id={addressId}
+              value={draft.address}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={error !== null}
+              aria-describedby={`${addressId}-description`}
+              onChange={(event) => handleAddressChange(event.target.value)}
+              placeholder="0x…"
+            />
+            <FieldDescription id={`${addressId}-description`}>
+              {draft.exchange === 'hyperliquid'
+                ? 'Read-only Hyperliquid account address. No wallet connection, signature or API key.'
+                : 'Read-only Lighter L1 address. Account index is resolved from this address.'}
+            </FieldDescription>
+          </Field>
+
+          {showAccountSelect && (
             <Field>
-              <FieldLabel htmlFor={exchangeId}>Exchange</FieldLabel>
-              <Select value={draft.exchange} onValueChange={handleExchangeChange}>
-                <SelectTrigger id={exchangeId} size="sm" aria-label="Wallet exchange">
-                  <SelectValue />
+              <FieldLabel htmlFor={accountId}>Lighter account</FieldLabel>
+              <Select
+                value={draft.accountIndex === null ? '' : String(draft.accountIndex)}
+                onValueChange={handleAccountChange}
+              >
+                <SelectTrigger id={accountId} size="sm" aria-label="Lighter account">
+                  <SelectValue placeholder="Choose an account" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {POSITION_WALLET_EXCHANGES.map((exchange) => (
-                      <SelectItem key={exchange} value={exchange}>
-                        {POSITION_WALLET_EXCHANGE_LABELS[exchange]}
+                    {accounts.map((account) => (
+                      <SelectItem key={account.index} value={String(account.index)}>
+                        {lighterAccountLabel(account)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </Field>
-
-            <Field data-invalid={error !== null}>
-              <FieldLabel htmlFor={addressId}>Wallet address</FieldLabel>
-              <Input
-                id={addressId}
-                value={draft.address}
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={error !== null}
-                aria-describedby={`${addressId}-description`}
-                onChange={(event) => handleAddressChange(event.target.value)}
-                placeholder="0x…"
-              />
-              <FieldDescription id={`${addressId}-description`}>
-                {draft.exchange === 'hyperliquid'
-                  ? 'Read-only Hyperliquid account address. No wallet connection, signature or API key.'
-                  : 'Read-only Lighter L1 address. Account index is resolved from this address.'}
+              <FieldDescription>
+                Markers from two accounts are never mixed.
               </FieldDescription>
             </Field>
+          )}
 
-            {showAccountSelect && (
-              <Field>
-                <FieldLabel htmlFor={accountId}>Lighter account</FieldLabel>
-                <Select
-                  value={draft.accountIndex === null ? '' : String(draft.accountIndex)}
-                  onValueChange={handleAccountChange}
-                >
-                  <SelectTrigger id={accountId} size="sm" aria-label="Lighter account">
-                    <SelectValue placeholder="Choose an account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {accounts.map((account) => (
-                        <SelectItem key={account.index} value={String(account.index)}>
-                          {lighterAccountLabel(account)}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <FieldDescription>
-                  Markers from two accounts are never mixed.
-                </FieldDescription>
-              </Field>
-            )}
+          {error !== null && <FieldError>{error}</FieldError>}
+          {info !== null && (
+            <p className="text-[0.625rem] text-muted-foreground" role="status">
+              {info}
+            </p>
+          )}
+          {positionStatus !== null && (
+            <p className="text-[0.625rem] text-muted-foreground" role="status">
+              {positionStatus}
+            </p>
+          )}
+        </FieldGroup>
+      </div>
+      <DialogFooter className="shrink-0">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="sm:mr-auto"
+          disabled={busy}
+          onClick={() => onSubmit(DEFAULT_POSITION_WALLET)}
+        >
+          <RotateCcwIcon data-icon="inline-start" />
+          Reset
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        {emptyWalletConfirmed ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              onSubmit({
+                exchange: 'lighter',
+                address: draftAddress,
+                lighterAccountIndex: null,
+              })
+            }
+          >
+            Use wallet anyway
+          </Button>
+        ) : null}
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy ? 'Checking…' : 'Save'}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
 
-            {error !== null && <FieldError>{error}</FieldError>}
-            {info !== null && (
-              <p className="text-[0.625rem] text-muted-foreground" role="status">
-                {info}
-              </p>
-            )}
-            {positionStatus !== null && (
-              <p className="text-[0.625rem] text-muted-foreground" role="status">
-                {positionStatus}
-              </p>
-            )}
-
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={busy}
-                onClick={() => {
-                  setPositionWallet(DEFAULT_POSITION_WALLET)
-                  setOpen(false)
-                }}
-              >
-                <RotateCcwIcon data-icon="inline-start" />
-                Reset
-              </Button>
-              <div className="flex items-center gap-2">
-                {emptyWalletConfirmed ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      commit({
-                        exchange: 'lighter',
-                        address: draftAddress,
-                        lighterAccountIndex: null,
-                      })
-                    }
-                  >
-                    Use wallet anyway
-                  </Button>
-                ) : null}
-                <Button type="submit" size="sm" disabled={busy}>
-                  {busy ? 'Checking…' : 'Save'}
-                </Button>
-              </div>
-            </div>
-          </FieldGroup>
-        </form>
-      </PopoverContent>
-    </Popover>
+export function PositionWalletDialog({
+  open,
+  selection,
+  returnFocusId,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean
+  selection: PositionWalletSelection
+  returnFocusId: string
+  onOpenChange: (open: boolean) => void
+  onSave: (selection: PositionWalletSelection) => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className={CHART_SETTINGS_DIALOG_CONTENT_CLASS}
+        overlayClassName={CHART_SETTINGS_DIALOG_OVERLAY_CLASS}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          document.getElementById(returnFocusId)?.focus()
+        }}
+      >
+        <DialogHeader className="shrink-0">
+          <DialogTitle>Wallet</DialogTitle>
+          <DialogDescription>
+            Position Markers wallet of this chart. The wallet exchange is independent of the
+            candle exchange.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? (
+          <PositionWalletForm
+            selection={selection}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={(next) => {
+              onSave(next)
+              onOpenChange(false)
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }

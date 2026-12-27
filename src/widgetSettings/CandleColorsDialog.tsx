@@ -138,9 +138,9 @@ function CandlePartRow({
 }
 
 /**
- * Draft-based global candle appearance settings.
+ * Draft-based candle appearance settings of one chart.
  *
- * Only `Save` writes the global preference; `Cancel`, `X`, `Esc` and outside
+ * Only `Save` writes the preference; `Cancel`, `X`, `Esc` and outside
  * click discard the draft. `Reset` moves the draft back to the built-in
  * #DBDBDB / #808080 record (Body and Wick on, Borders off, every opacity 100)
  * without writing storage, so a reset still needs Save. Color swatches reuse
@@ -176,8 +176,8 @@ function CandleColorsDialogBody({
         </FieldGroup>
         <p className="text-xs text-muted-foreground">
           Borders use the native 1px candle border. Unchecked parts stay hidden and keep
-          their chosen colors and opacity. Applies to every BTC Perp panel in every
-          workspace and on both candle exchanges; themes do not change these colors.
+          their chosen colors and opacity. Applies to
+          this chart only; themes do not change these colors.
         </p>
       </div>
       <DialogFooter className="shrink-0">
@@ -222,8 +222,7 @@ export function CandleColorsDialog({
         <DialogHeader className="shrink-0">
           <DialogTitle>Candle colors</DialogTitle>
           <DialogDescription>
-            Body, border and wick colors, opacity and visibility, shared by every BTC
-            Perp panel and workspace.
+            Body, border and wick colors, opacity and visibility of this chart.
           </DialogDescription>
         </DialogHeader>
         {open ? (

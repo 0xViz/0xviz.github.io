@@ -21,7 +21,9 @@ const NOW_SECONDS = 1_795_000_000 - (1_795_000_000 % BAR_SECONDS)
 const PANEL_BINANCE = 'btc-perpetual-chart-binance274'
 const PANEL_HYPERLIQUID = 'btc-perpetual-chart-hyper274'
 const PANEL_WORKSPACE_2 = 'btc-perpetual-chart-ws2274'
-const CANDLE_COLORS_STORAGE_KEY = '0xdeck-candle-colors'
+const CANDLE_COLORS_STORAGE_KEY = '0xdeck-widget-candle-colors'
+/** Former global record: every panel's starting value, never written by the app. */
+const SHARED_CANDLE_COLORS_STORAGE_KEY = '0xdeck-candle-colors'
 const RECTANGLE_STORAGE_KEY = '0xdeck-widget-rectangle-instances'
 
 type CandlePartRecord = {
@@ -202,8 +204,8 @@ function chart(page: Page, panelId: string): Locator {
   return page.locator(`[data-panel-id="${panelId}"]`)
 }
 
-function appearanceTrigger(page: Page): Locator {
-  return page.getByRole('button', { name: 'Appearance' })
+function settingsTrigger(page: Page, panelId = PANEL_BINANCE): Locator {
+  return page.locator(`#${panelId}-chart-settings`)
 }
 
 function colorPopover(page: Page): Locator {
@@ -272,8 +274,8 @@ async function waitForChart(page: Page, panelId: string) {
   await expect(chart(page, panelId)).toHaveAttribute('data-candle-rising-color')
 }
 
-async function openCandleColorsDialog(page: Page) {
-  await appearanceTrigger(page).click()
+async function openCandleColorsDialog(page: Page, panelId = PANEL_BINANCE) {
+  await settingsTrigger(page, panelId).click()
   await expect(page.getByRole('menuitem', { name: 'Candle colors' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Candle colors' }).click()
   const dialog = page.getByRole('dialog', { name: 'Candle colors' })
@@ -281,20 +283,20 @@ async function openCandleColorsDialog(page: Page) {
   return dialog
 }
 
-async function readStoredCandleColors(page: Page): Promise<unknown> {
-  return page.evaluate((key) => {
-    const raw = window.localStorage.getItem(key)
-    if (raw === null) return null
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    // New records also carry the legacy top-level mirror; compare the parts.
-    return 'body' in parsed
-      ? { body: parsed.body, border: parsed.border, wick: parsed.wick }
-      : parsed
-  }, CANDLE_COLORS_STORAGE_KEY)
+async function readStoredCandleColors(page: Page, panelId = PANEL_BINANCE): Promise<unknown> {
+  return page.evaluate(
+    ([key, id]) =>
+      (JSON.parse(window.localStorage.getItem(key) ?? '{}') as Record<string, unknown>)[id] ?? null,
+    [CANDLE_COLORS_STORAGE_KEY, panelId],
+  )
 }
 
-async function readStoredCandleColorsRaw(page: Page): Promise<string | null> {
-  return page.evaluate((key) => window.localStorage.getItem(key), CANDLE_COLORS_STORAGE_KEY)
+/** The shared starting record and the per-panel map, exactly as stored. */
+async function readStoredCandleColorsRaw(page: Page) {
+  return page.evaluate(
+    (keys) => keys.map((key) => window.localStorage.getItem(key)),
+    [SHARED_CANDLE_COLORS_STORAGE_KEY, CANDLE_COLORS_STORAGE_KEY],
+  )
 }
 
 async function choosePaletteColor(page: Page, id: string, swatch: string) {
@@ -705,13 +707,13 @@ test.describe('candle part appearance (#274)', () => {
     await waitForChart(page, PANEL_HYPERLIQUID)
 
     const legacyRaw = await readStoredCandleColorsRaw(page)
-    expect(legacyRaw).toBe(JSON.stringify({ rising: '#2563EB', falling: '#0A0B0C' }))
+    expect(legacyRaw).toEqual([JSON.stringify({ rising: '#2563EB', falling: '#0A0B0C' }), null])
 
     // A legacy custom pair seeds all three parts and keeps the old native options.
     const legacy = legacyOptions('#2563EB', '#0A0B0C')
     await expectAppliedOptions(page, PANEL_BINANCE, legacy)
     await expectAppliedOptions(page, PANEL_HYPERLIQUID, legacy)
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
 
     // The legacy custom pair really paints both directions, body and wick; the
     // hidden border paints nothing. Colors are identical across parts by design.
@@ -764,8 +766,8 @@ test.describe('candle part appearance (#274)', () => {
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(appearanceTrigger(page)).toBeFocused()
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    await expect(settingsTrigger(page)).toBeFocused()
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
     await expectAppliedOptions(page, PANEL_BINANCE, legacy)
 
     // X closes and discards.
@@ -773,21 +775,21 @@ test.describe('candle part appearance (#274)', () => {
     await choosePaletteColor(page, 'candle-part-body-rising', 'Red base')
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).toHaveCount(0)
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
 
     // Esc closes and discards.
     dialog = await openCandleColorsDialog(page)
     await choosePaletteColor(page, 'candle-part-body-rising', 'Red base')
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
 
     // Outside click closes and discards.
     dialog = await openCandleColorsDialog(page)
     await choosePaletteColor(page, 'candle-part-body-rising', 'Red base')
     await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 20, y: 20 } })
     await expect(dialog).toHaveCount(0)
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
 
     // Reset edits only the draft; Cancel then leaves chart and storage untouched.
     dialog = await openCandleColorsDialog(page)
@@ -807,7 +809,7 @@ test.describe('candle part appearance (#274)', () => {
     ).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Escape')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
-    expect(await readStoredCandleColorsRaw(page)).toBe(legacyRaw)
+    expect(await readStoredCandleColorsRaw(page)).toEqual(legacyRaw)
     await expectAppliedOptions(page, PANEL_BINANCE, legacy)
 
     // A no-op Save rewrites the record shape but not one rendered option: the
@@ -825,16 +827,19 @@ test.describe('candle part appearance (#274)', () => {
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)
     expect(await readStoredCandleColors(page)).toEqual(DEFAULT_RECORD)
+    // Only this chart changes; the other one stays on the shared starting colors.
     await expectAppliedOptions(page, PANEL_BINANCE, defaultOptions())
-    await expectAppliedOptions(page, PANEL_HYPERLIQUID, defaultOptions())
+    await expectAppliedOptions(page, PANEL_HYPERLIQUID, legacy)
 
     await page.reload()
     await waitForChart(page, PANEL_BINANCE)
+    await waitForChart(page, PANEL_HYPERLIQUID)
     await expectAppliedOptions(page, PANEL_BINANCE, defaultOptions())
+    await expectAppliedOptions(page, PANEL_HYPERLIQUID, legacy)
     expect(await readStoredCandleColors(page)).toEqual(DEFAULT_RECORD)
   })
 
-  test('six colors paint with a native 1px border and survive panels, reload, themes and new panels', async ({
+  test('six colors paint with a native 1px border and survive reload and themes on their own chart only', async ({
     page,
   }) => {
     test.setTimeout(180_000)
@@ -895,15 +900,6 @@ test.describe('candle part appearance (#274)', () => {
       wick: { visible: true, rising: PALETTE.wickRising, falling: PALETTE.wickFalling, opacity: 100 },
     }
     expect(await readStoredCandleColors(page)).toEqual(saved)
-    // The legacy top-level pair mirrors Body and no native option name is persisted.
-    const storedRaw = JSON.parse((await readStoredCandleColorsRaw(page)) ?? '{}') as Record<
-      string,
-      unknown
-    >
-    expect(Object.keys(storedRaw)).toEqual(['rising', 'falling', 'body', 'border', 'wick'])
-    expect(storedRaw.rising).toBe(PALETTE.bodyRising)
-    expect(storedRaw.falling).toBe(PALETTE.bodyFalling)
-
     const savedOptions = {
       bodyRising: PALETTE.bodyRising,
       bodyFalling: PALETTE.bodyFalling,
@@ -915,7 +911,7 @@ test.describe('candle part appearance (#274)', () => {
       wickVisible: 'true',
     }
     await expectAppliedOptions(page, PANEL_BINANCE, savedOptions)
-    await expectAppliedOptions(page, PANEL_HYPERLIQUID, savedOptions)
+    await expectAppliedOptions(page, PANEL_HYPERLIQUID, defaultOptions())
 
     // Save is an in-place series update: no history refetch, no canvas replacement,
     // and the zoomed viewport stays.
@@ -943,12 +939,12 @@ test.describe('candle part appearance (#274)', () => {
     expect(probe.bodyPixel?.slice(0, 3)).toEqual([0xd1, 0x5f, 0x5b])
     expect(probe.bodyPixel?.[3]).toBe(255)
 
-    // Reload restores all six colors and both directions on both exchanges.
+    // Reload restores all six colors and both directions on this chart.
     await page.reload()
     await waitForChart(page, PANEL_BINANCE)
     await waitForChart(page, PANEL_HYPERLIQUID)
     await expectAppliedOptions(page, PANEL_BINANCE, savedOptions)
-    await expectAppliedOptions(page, PANEL_HYPERLIQUID, savedOptions)
+    await expectAppliedOptions(page, PANEL_HYPERLIQUID, defaultOptions())
     expect(await readStoredCandleColors(page)).toEqual(saved)
 
     // Themes never rewrite or reset the preference.
@@ -959,19 +955,17 @@ test.describe('candle part appearance (#274)', () => {
       expect(await readStoredCandleColors(page)).toEqual(saved)
     }
 
-    // Another workspace and a newly added panel use the same global preference.
+    // Another workspace and a newly added panel keep their own (default) colors.
     await page.getByRole('button', { name: 'Workspace 2', exact: true }).click()
     await waitForChart(page, PANEL_WORKSPACE_2)
-    await expectAppliedOptions(page, PANEL_WORKSPACE_2, savedOptions)
+    await expectAppliedOptions(page, PANEL_WORKSPACE_2, defaultOptions())
     await page.getByRole('button', { name: 'Widget ekle' }).click()
     await page.getByRole('menuitem', { name: 'BTC Perp' }).click()
     await expect(page.getByTestId('btc-perp-chart')).toHaveCount(2)
     const newChart = page.getByTestId('btc-perp-chart').nth(1)
     await expect(newChart).toHaveAttribute('aria-hidden', 'false', { timeout: 60_000 })
-    await expect(newChart).toHaveAttribute('data-candle-rising-color', PALETTE.bodyRising)
-    await expect(newChart).toHaveAttribute('data-candle-rising-wick-color', PALETTE.wickRising)
-    await expect(newChart).toHaveAttribute('data-candle-rising-border-color', PALETTE.borderRising)
-    await expect(newChart).toHaveAttribute('data-candle-border-visible', 'true')
+    await expect(newChart).toHaveAttribute('data-candle-rising-color', '#DBDBDB')
+    await expect(newChart).toHaveAttribute('data-candle-border-visible', 'false')
 
     await page.getByRole('button', { name: 'Workspace 1', exact: true }).click()
     await waitForChart(page, PANEL_BINANCE)
@@ -998,7 +992,7 @@ test.describe('candle part appearance (#274)', () => {
     await waitForChart(page, PANEL_BINANCE)
     await expectAppliedOptions(page, PANEL_BINANCE, defaultOptions())
 
-    // A second tab shares the same localStorage and the same global preference.
+    // A second tab shares the same localStorage and therefore this chart's preference.
     const secondPage = await context.newPage()
     await secondPage.goto('/')
     await waitForChart(secondPage, PANEL_BINANCE)
@@ -1181,7 +1175,7 @@ test.describe('candle part appearance (#274)', () => {
     await page.goto('/')
     await waitForChart(page, PANEL_BINANCE)
 
-    // Arm a rectangle, then dismiss the Appearance dialog on the transparent overlay
+    // Arm a rectangle, then dismiss the color dialog on the transparent overlay
     // over the chart. The press must never reach the candle pane and create geometry.
     await page.locator(`#${PANEL_BINANCE}-tools`).click()
     await page.getByRole('menuitem', { name: 'Rectangle / Box' }).click()
@@ -1199,25 +1193,19 @@ test.describe('candle part appearance (#274)', () => {
     expect(rectangles).toBeNull()
   })
 
-  test('the Appearance control and the new dialog stay reachable at a narrow viewport', async ({
+  test('the chart settings control and the color dialog stay reachable at a narrow viewport', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 800 })
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        '0xdeck-workspace',
-        JSON.stringify({
-          version: 2,
-          activeWorkspaceId: 'ws-notes',
-          workspaces: [
-            { id: 'ws-notes', activePanels: ['notes-candle'], layout: [], gridVersion: 3 },
-          ],
-        }),
-      )
+    await seedWorkspace(page, {
+      activeWorkspaceId: 'ws-narrow',
+      workspaces: [{ id: 'ws-narrow', panelIds: [PANEL_BINANCE] }],
+      exchanges: { [PANEL_BINANCE]: 'binance' },
     })
+    await mockMarket(page, [])
     await page.goto('/')
 
-    const trigger = appearanceTrigger(page)
+    const trigger = settingsTrigger(page)
     await expect(trigger).toBeVisible()
     const box = await trigger.boundingBox()
     expect(box).not.toBeNull()

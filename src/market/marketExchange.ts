@@ -9,8 +9,8 @@ import {
 } from './types.ts'
 
 export const MARKET_EXCHANGE_OPTIONS = [
-  { value: 'binance', label: 'Binance' },
-  { value: 'hyperliquid', label: 'Hyperliquid' },
+  { value: 'binance', label: 'BN' },
+  { value: 'hyperliquid', label: 'HL' },
 ] as const
 
 export function isMarketExchange(value: unknown): value is MarketExchange {

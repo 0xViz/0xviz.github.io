@@ -4,42 +4,26 @@ import { BTC_PERPETUAL_CANDLESTICK_COLORS } from './btcPerpetualCandleColors.ts'
 import {
   CANDLE_COLORS_STORAGE_KEY,
   CANDLE_PART_IDS,
+  SHARED_CANDLE_COLORS_STORAGE_KEY,
   DEFAULT_CANDLE_COLORS,
   candleCandlestickSeriesOptions,
   candleColorWithOpacity,
-  candleColorsEqual,
+  candleColorsStore,
   candlePartColor,
   createDefaultCandleColors,
-  getCandleColors,
-  loadCandleColors,
-  resetCandleColors,
   sanitizeCandleColors,
-  saveCandleColors,
-  setCandleColors,
-  subscribeCandleColors,
   type CandleColors,
 } from './candleColors.ts'
 
 const memory = new Map<string, string>()
 
-/**
- * The module binds exactly one `storage` listener on the first subscribe. Capture
- * it before any test subscribes so the cross-tab path can be exercised without a
- * browser. Other event types keep Node's own listener registration.
- */
-let storageListener: ((event: { key: string | null }) => void) | null = null
-const originalAddEventListener = globalThis.addEventListener
-globalThis.addEventListener = ((
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-) => {
-  if (type === 'storage' && typeof listener === 'function') {
-    storageListener = listener as unknown as (event: { key: string | null }) => void
-    return
-  }
-  originalAddEventListener.call(globalThis, type, listener, options)
-}) as typeof globalThis.addEventListener
+beforeEach(() => {
+  memory.clear()
+  globalThis.localStorage = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => void memory.set(key, value),
+  } as unknown as Storage
+})
 
 /** Native options the old single-pair record produced for a custom pair. */
 const LEGACY_NATIVE_OPTIONS = {
@@ -61,31 +45,6 @@ function withOpacity(colors: CandleColors, id: 'body' | 'border' | 'wick', opaci
   return { ...colors, [id]: { ...colors[id], opacity } } as CandleColors
 }
 
-beforeEach(() => {
-  memory.clear()
-  globalThis.localStorage = {
-    get length() {
-      return memory.size
-    },
-    clear() {
-      memory.clear()
-    },
-    getItem(key: string) {
-      return memory.get(key) ?? null
-    },
-    key(index: number) {
-      return [...memory.keys()][index] ?? null
-    },
-    removeItem(key: string) {
-      memory.delete(key)
-    },
-    setItem(key: string, value: string) {
-      memory.set(key, value)
-    },
-  } as Storage
-  setCandleColors(DEFAULT_CANDLE_COLORS)
-})
-
 describe('candle appearance defaults and native options', () => {
   it('uses the three reference parts with the existing default colors and visibility', () => {
     assert.deepEqual(CANDLE_PART_IDS, ['body', 'border', 'wick'])
@@ -96,7 +55,7 @@ describe('candle appearance defaults and native options', () => {
     })
     assert.equal(DEFAULT_CANDLE_COLORS.body.rising, BTC_PERPETUAL_CANDLESTICK_COLORS.upColor)
     assert.equal(DEFAULT_CANDLE_COLORS.body.falling, BTC_PERPETUAL_CANDLESTICK_COLORS.downColor)
-    assert.equal(CANDLE_COLORS_STORAGE_KEY, '0xdeck-candle-colors')
+    assert.equal(CANDLE_COLORS_STORAGE_KEY, '0xdeck-widget-candle-colors')
   })
 
   it('maps defaults to exactly the old native options plus the independent wick visibility', () => {
@@ -233,143 +192,19 @@ describe('defensive candle appearance sanitizing', () => {
   })
 })
 
-describe('whole-record equality', () => {
-  it('includes opacity and visibility for every part', () => {
-    const base = createDefaultCandleColors()
-    assert.equal(candleColorsEqual(base, createDefaultCandleColors()), true)
-    assert.equal(candleColorsEqual(base, withOpacity(base, 'body', 99)), false)
-    assert.equal(candleColorsEqual(base, withOpacity(base, 'border', 0)), false)
-    assert.equal(candleColorsEqual(base, withOpacity(base, 'wick', 50)), false)
-    assert.equal(
-      candleColorsEqual(base, {
-        ...base,
-        border: { ...base.border, visible: true },
-      }),
-      false,
-    )
-    assert.equal(
-      candleColorsEqual(base, {
-        ...base,
-        wick: { ...base.wick, rising: '#FFFFFF' },
-      }),
-      false,
-    )
-  })
-})
-
-describe('global candle appearance persistence', () => {
-  it('round-trips the whole record under the existing key and legacy field names', () => {
-    const colors = sanitizeCandleColors({
-      body: { visible: true, rising: '#111111', falling: '#222222', opacity: 60 },
-      border: { visible: true, rising: '#333333', falling: '#444444', opacity: 40 },
-      wick: { visible: false, rising: '#555555', falling: '#666666', opacity: 0 },
-    })
-    saveCandleColors(colors)
-    assert.deepEqual(loadCandleColors(), colors)
-
-    const raw = JSON.parse(memory.get(CANDLE_COLORS_STORAGE_KEY) ?? '{}') as Record<
-      string,
-      unknown
-    >
-    assert.deepEqual(Object.keys(raw), ['rising', 'falling', 'body', 'border', 'wick'])
-    // Legacy readers only see Body, so its colors stay in the top-level pair.
-    assert.equal(raw.rising, colors.body.rising)
-    assert.equal(raw.falling, colors.body.falling)
-    for (const id of CANDLE_PART_IDS) {
-      assert.deepEqual(Object.keys(raw[id] as object), ['visible', 'rising', 'falling', 'opacity'])
-      assert.equal((raw[id] as Record<string, unknown>).upColor, undefined)
-      assert.equal((raw[id] as Record<string, unknown>).downColor, undefined)
-    }
-  })
-
-  it('loads a legacy record without rewriting storage and keeps its custom pair everywhere', () => {
+describe('per-panel candle appearance', () => {
+  it('seeds a panel from the former global legacy pair and then keeps its own record', () => {
     const legacy = JSON.stringify({ rising: '#2563EB', falling: '#0A0B0C' })
-    memory.set(CANDLE_COLORS_STORAGE_KEY, legacy)
+    memory.set(SHARED_CANDLE_COLORS_STORAGE_KEY, legacy)
+    const seeded = candleColorsStore.get('panel-a')
+    assert.equal(part(seeded, 'body').rising, '#2563EB')
+    assert.equal(part(seeded, 'border').falling, '#0A0B0C')
 
-    const loaded = loadCandleColors()
-    assert.equal(part(loaded, 'body').rising, '#2563EB')
-    assert.equal(part(loaded, 'border').falling, '#0A0B0C')
-    assert.equal(part(loaded, 'wick').opacity, 100)
-    assert.equal(memory.get(CANDLE_COLORS_STORAGE_KEY), legacy)
-  })
-
-  it('does not write defaults when the record is missing or broken', () => {
-    memory.delete(CANDLE_COLORS_STORAGE_KEY)
-    assert.deepEqual(loadCandleColors(), DEFAULT_CANDLE_COLORS)
-    assert.equal(memory.has(CANDLE_COLORS_STORAGE_KEY), false)
-
-    memory.set(CANDLE_COLORS_STORAGE_KEY, '{not json')
-    assert.deepEqual(loadCandleColors(), DEFAULT_CANDLE_COLORS)
-    assert.equal(memory.get(CANDLE_COLORS_STORAGE_KEY), '{not json')
-  })
-
-  it('persists sequential whole-record saves without clobbering untouched parts', () => {
-    const first = sanitizeCandleColors({
-      body: { rising: '#111111', falling: '#222222', opacity: 60 },
-      border: { visible: true, rising: '#333333', falling: '#444444', opacity: 40 },
-      wick: { rising: '#555555', falling: '#666666', opacity: 25 },
-    })
-    saveCandleColors(first)
-
-    const second = withOpacity(loadCandleColors(), 'body', 80)
-    saveCandleColors(second)
-    const reloaded = loadCandleColors()
-    assert.deepEqual(reloaded, second)
-    assert.deepEqual(reloaded.border, first.border)
-    assert.deepEqual(reloaded.wick, first.wick)
-    assert.equal(reloaded.body.rising, '#111111')
-  })
-
-  it('notifies and rewrites storage for an opacity-only change', () => {
-    let notifications = 0
-    const unsubscribe = subscribeCandleColors(() => {
-      notifications += 1
-    })
-
-    memory.set('0xdeck-theme', 'black')
-    const before = loadCandleColors()
-    const next = withOpacity(before, 'body', 35)
-    const saved = setCandleColors(next)
-    assert.deepEqual(getCandleColors(), saved)
-    assert.equal(notifications, 1)
-    assert.equal(part(loadCandleColors(), 'body').opacity, 35)
-    // Saving only re-writes this global key; unrelated preferences stay untouched.
-    assert.equal(memory.get('0xdeck-theme'), 'black')
-
-    unsubscribe()
-  })
-
-  it("adopts another tab's whole-record change even when only opacity differs", () => {
-    let notifications = 0
-    const unsubscribe = subscribeCandleColors(() => {
-      notifications += 1
-    })
-    assert.notEqual(storageListener, null)
-
-    const base = getCandleColors()
-    const external = withOpacity(base, 'wick', 45)
-    memory.set(CANDLE_COLORS_STORAGE_KEY, JSON.stringify(external))
-    storageListener?.({ key: CANDLE_COLORS_STORAGE_KEY })
-
-    assert.equal(part(getCandleColors(), 'wick').opacity, 45)
-    assert.equal(notifications, 1)
-
-    // An equal record and an unrelated key never notify.
-    storageListener?.({ key: CANDLE_COLORS_STORAGE_KEY })
-    storageListener?.({ key: '0xdeck-other' })
-    assert.equal(notifications, 1)
-
-    unsubscribe()
-  })
-
-  it('still works in memory when localStorage is unavailable', () => {
-    // @ts-expect-error simulate a host without localStorage
-    delete globalThis.localStorage
-    assert.deepEqual(loadCandleColors(), DEFAULT_CANDLE_COLORS)
-    const saved = setCandleColors(
-      sanitizeCandleColors({ body: { opacity: 20, rising: '#123456' } }),
-    )
-    assert.deepEqual(getCandleColors(), saved)
+    const saved = candleColorsStore.set('panel-a', withOpacity(seeded, 'body', 35))
+    assert.equal(saved.body.opacity, 35)
+    assert.deepEqual(candleColorsStore.get('panel-b'), seeded)
+    assert.deepEqual(JSON.parse(memory.get(CANDLE_COLORS_STORAGE_KEY) ?? ''), { 'panel-a': saved })
+    assert.equal(memory.get(SHARED_CANDLE_COLORS_STORAGE_KEY), legacy)
   })
 })
 
@@ -388,18 +223,5 @@ describe('draft-safe defaults and reset', () => {
     assert.equal(second.body.rising, '#DBDBDB')
     assert.equal(second.body.opacity, 100)
     assert.equal(DEFAULT_CANDLE_COLORS.body.rising, '#DBDBDB')
-  })
-
-  it('resets the stored preference to the built-in whole record', () => {
-    setCandleColors(
-      sanitizeCandleColors({
-        body: { rising: '#111111', opacity: 20 },
-        border: { visible: true },
-      }),
-    )
-    const reset = resetCandleColors()
-    assert.deepEqual(reset, DEFAULT_CANDLE_COLORS)
-    assert.deepEqual(getCandleColors(), DEFAULT_CANDLE_COLORS)
-    assert.deepEqual(loadCandleColors(), DEFAULT_CANDLE_COLORS)
   })
 })

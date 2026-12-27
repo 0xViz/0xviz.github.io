@@ -479,7 +479,7 @@ test.describe('live price-level profiles on the Perp chart', () => {
     const openedCount = (kind: 'liquidation' | 'tpsl') =>
       opened.filter((entry) => entry.kind === kind).length
 
-    const switchExchange = async (exchange: 'Binance' | 'Hyperliquid') => {
+    const switchExchange = async (exchange: 'BN' | 'HL') => {
       await page.locator(`#${PANEL_A}-exchange`).click()
       await page.getByRole('menuitemradio', { name: exchange, exact: true }).click()
     }
@@ -498,7 +498,7 @@ test.describe('live price-level profiles on the Perp chart', () => {
     // Hyperliquid -> Binance (Issue #306): the profiles are available on both
     // charts, so every one keeps painting from the same MarketLens L4 feed and
     // the menu row keeps stating the Hyperliquid source.
-    await switchExchange('Binance')
+    await switchExchange('BN')
     for (const label of [LIQUIDATION_LABEL, STOP_LOSS_LABEL, TAKE_PROFIT_LABEL]) {
       await waitForProfileLive(page, PANEL_A, label)
       await waitForProfileCount(page, PANEL_A, label)
@@ -516,7 +516,7 @@ test.describe('live price-level profiles on the Perp chart', () => {
     expect(closed).toHaveLength(0)
 
     // Binance -> Hyperliquid: still live, still the same two L4 feeds.
-    await switchExchange('Hyperliquid')
+    await switchExchange('HL')
     for (const label of [LIQUIDATION_LABEL, STOP_LOSS_LABEL, TAKE_PROFIT_LABEL]) {
       await waitForProfileLive(page, PANEL_A, label)
       await waitForProfileCount(page, PANEL_A, label)

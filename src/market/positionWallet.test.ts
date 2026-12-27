@@ -5,16 +5,12 @@ import {
   POSITION_WALLET_ADDRESS_FORMAT_ERROR,
   POSITION_WALLET_ADDRESS_MISSING_ERROR,
   POSITION_WALLET_STORAGE_KEY,
-  getPositionWallet,
-  loadPositionWallet,
+  SHARED_POSITION_WALLET_STORAGE_KEY,
   positionWalletAddressError,
   positionWalletSelectionKey,
   positionWalletShortLabel,
-  resetPositionWallet,
+  positionWalletStore,
   sanitizePositionWalletSelection,
-  savePositionWallet,
-  setPositionWallet,
-  subscribePositionWallet,
 } from './positionWallet.ts'
 
 const memory = new Map<string, string>()
@@ -22,26 +18,9 @@ const memory = new Map<string, string>()
 beforeEach(() => {
   memory.clear()
   globalThis.localStorage = {
-    get length() {
-      return memory.size
-    },
-    clear() {
-      memory.clear()
-    },
-    getItem(key: string) {
-      return memory.get(key) ?? null
-    },
-    key(index: number) {
-      return [...memory.keys()][index] ?? null
-    },
-    removeItem(key: string) {
-      memory.delete(key)
-    },
-    setItem(key: string, value: string) {
-      memory.set(key, value)
-    },
-  } as Storage
-  setPositionWallet(DEFAULT_POSITION_WALLET)
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => void memory.set(key, value),
+  } as unknown as Storage
 })
 
 describe('wallet address validation', () => {
@@ -160,52 +139,21 @@ describe('selection identity and label', () => {
   })
 })
 
-describe('persistence', () => {
-  it('round-trips the persisted record and defaults when the record is broken JSON', () => {
-    const selection = {
+describe('per-panel wallet', () => {
+  it('seeds a panel from the former global wallet and then keeps its own', () => {
+    const shared = {
       exchange: 'lighter' as const,
       address: '0xaaaabbbbccccddddeeeeffff0000111122223333',
       lighterAccountIndex: 9,
     }
-    savePositionWallet(selection)
-    assert.deepEqual(loadPositionWallet(), selection)
+    memory.set(SHARED_POSITION_WALLET_STORAGE_KEY, JSON.stringify(shared))
+    assert.deepEqual(positionWalletStore.get('panel-a'), shared)
 
-    memory.set(POSITION_WALLET_STORAGE_KEY, '{not json')
-    assert.deepEqual(loadPositionWallet(), DEFAULT_POSITION_WALLET)
-
-    memory.clear()
-    assert.deepEqual(loadPositionWallet(), DEFAULT_POSITION_WALLET)
-  })
-
-  it('persists on set and notifies subscribers, and reset restores the built-in wallet', () => {
-    let notifications = 0
-    const unsubscribe = subscribePositionWallet(() => {
-      notifications += 1
+    positionWalletStore.set('panel-a', DEFAULT_POSITION_WALLET)
+    assert.deepEqual(positionWalletStore.get('panel-a'), DEFAULT_POSITION_WALLET)
+    assert.deepEqual(positionWalletStore.get('panel-b'), shared)
+    assert.deepEqual(JSON.parse(memory.get(POSITION_WALLET_STORAGE_KEY) ?? ''), {
+      'panel-a': DEFAULT_POSITION_WALLET,
     })
-    const next = setPositionWallet({
-      exchange: 'lighter',
-      address: '0xAAAABBBBCCCCDDDDEEEEFFFF0000111122223333',
-      lighterAccountIndex: 3,
-    })
-    assert.equal(getPositionWallet().exchange, 'lighter')
-    assert.equal(notifications, 1)
-    assert.equal(memory.get(POSITION_WALLET_STORAGE_KEY), JSON.stringify(next))
-
-    resetPositionWallet()
-    assert.deepEqual(getPositionWallet(), DEFAULT_POSITION_WALLET)
-    assert.equal(notifications, 2)
-    unsubscribe()
-  })
-
-  it('still works in memory when localStorage is unavailable', () => {
-    // @ts-expect-error simulate a host without localStorage
-    delete globalThis.localStorage
-    assert.deepEqual(loadPositionWallet(), DEFAULT_POSITION_WALLET)
-    const saved = setPositionWallet({
-      exchange: 'lighter',
-      address: '0xAAAABBBBCCCCDDDDEEEEFFFF0000111122223333',
-      lighterAccountIndex: null,
-    })
-    assert.deepEqual(getPositionWallet(), saved)
   })
 })

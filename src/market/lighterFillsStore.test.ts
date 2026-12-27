@@ -119,9 +119,9 @@ describe('shared Lighter position-markers session', () => {
     cleanup = fetchStub.restore
 
     const unsubscribe = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'ready', 'ready snapshot')
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'ready', 'ready snapshot')
 
-    const snapshot = getLighterPositionMarkersSnapshot()
+    const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.equal(snapshot.accountIndex, 42)
     assert.equal(snapshot.fills.length, 2)
     assert.equal(snapshot.error, null)
@@ -129,7 +129,7 @@ describe('shared Lighter position-markers session', () => {
     assert.equal(fetchStub.requests.filter((url) => url.includes('/trades?')).length, 1)
 
     unsubscribe()
-    assert.equal(getLighterPositionMarkersSnapshot().status, 'idle')
+    assert.equal(getLighterPositionMarkersSnapshot(selection).status, 'idle')
   })
 
   it('serves several widgets from one session instead of one request per widget', async () => {
@@ -142,16 +142,49 @@ describe('shared Lighter position-markers session', () => {
 
     const first = trackSubscribe(() => {})
     const second = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'ready', 'ready snapshot')
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'ready', 'ready snapshot')
 
     assert.equal(fetchStub.requests.filter((url) => url.includes('/account?')).length, 1)
     assert.equal(fetchStub.requests.filter((url) => url.includes('/trades?')).length, 1)
 
     second()
     // The session survives while a panel still listens; it stops with the last one.
-    assert.notEqual(getLighterPositionMarkersSnapshot().status, 'idle')
+    assert.notEqual(getLighterPositionMarkersSnapshot(selection).status, 'idle')
     first()
-    assert.equal(getLighterPositionMarkersSnapshot().status, 'idle')
+    assert.equal(getLighterPositionMarkersSnapshot(selection).status, 'idle')
+  })
+
+  it('runs separate sessions for panels on different wallets', async () => {
+    const other: PositionWalletSelection = {
+      ...selection,
+      address: '0x1111222233334444555566667777888899990000',
+    }
+    const fetchStub = installFetch((url) => {
+      if (url.includes('/account?by=l1_address')) {
+        return jsonResponse(accountsPayload([{ index: url.includes(other.address) ? 7 : 42 }]))
+      }
+      if (url.includes('/trades?')) {
+        return jsonResponse(tradesPayload(url.includes('account_index=7') ? [] : ['1', '2']))
+      }
+      throw new Error(`unexpected request ${url}`)
+    })
+    cleanup = fetchStub.restore
+
+    const first = trackSubscribe(() => {})
+    const second = subscribeLighterPositionMarkers(other, () => {})
+    trackedUnsubscribes.push(second)
+    const status = (wallet: PositionWalletSelection) =>
+      getLighterPositionMarkersSnapshot(wallet).status
+    await waitFor(() => status(selection) === 'ready' && status(other) === 'ready', 'both ready')
+    assert.equal(getLighterPositionMarkersSnapshot(selection).fills.length, 2)
+    assert.equal(getLighterPositionMarkersSnapshot(other).fills.length, 0)
+    assert.equal(getLighterPositionMarkersSnapshot(other).accountIndex, 7)
+
+    first()
+    assert.equal(status(selection), 'idle')
+    assert.equal(status(other), 'ready')
+    second()
+    assert.equal(status(other), 'idle')
   })
 
   it('never mixes accounts when a wallet owns several — the user must choose', async () => {
@@ -164,8 +197,8 @@ describe('shared Lighter position-markers session', () => {
     cleanup = fetchStub.restore
 
     const unsubscribe = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'ready', 'ready snapshot')
-    const snapshot = getLighterPositionMarkersSnapshot()
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'ready', 'ready snapshot')
+    const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.equal(snapshot.accountIndex, null)
     assert.equal(snapshot.fills.length, 0)
     assert.match(snapshot.notice ?? '', /owns 2 Lighter accounts/)
@@ -181,8 +214,8 @@ describe('shared Lighter position-markers session', () => {
     cleanup = fetchStub.restore
 
     const unsubscribe = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'ready', 'ready snapshot')
-    const snapshot = getLighterPositionMarkersSnapshot()
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'ready', 'ready snapshot')
+    const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.equal(snapshot.fills.length, 0)
     assert.match(snapshot.notice ?? '', /No Lighter account/)
     unsubscribe()
@@ -205,15 +238,15 @@ describe('shared Lighter position-markers session', () => {
     cleanup = fetchStub.restore
 
     const unsubscribe = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'error', 'first failure')
-    assert.match(getLighterPositionMarkersSnapshot().error ?? '', /Could not reach Lighter/)
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'error', 'first failure')
+    assert.match(getLighterPositionMarkersSnapshot(selection).error ?? '', /Could not reach Lighter/)
     // The retry is scheduled by the session itself (1s base delay).
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'ready', 'recovered session')
-    assert.equal(getLighterPositionMarkersSnapshot().fills.length, 1)
-    assert.equal(getLighterPositionMarkersSnapshot().error, null)
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'ready', 'recovered session')
+    assert.equal(getLighterPositionMarkersSnapshot(selection).fills.length, 1)
+    assert.equal(getLighterPositionMarkersSnapshot(selection).error, null)
     assert.ok(accountCalls >= 2)
     unsubscribe()
-    assert.equal(getLighterPositionMarkersSnapshot().status, 'idle')
+    assert.equal(getLighterPositionMarkersSnapshot(selection).status, 'idle')
   })
 
   it('clears a transient provider error when the retry discovers no accounts', async () => {
@@ -230,10 +263,10 @@ describe('shared Lighter position-markers session', () => {
 
     const unsubscribe = trackSubscribe(() => {})
     await waitFor(
-      () => getLighterPositionMarkersSnapshot().status === 'ready',
+      () => getLighterPositionMarkersSnapshot(selection).status === 'ready',
       'ready empty state after retry',
     )
-    const snapshot = getLighterPositionMarkersSnapshot()
+    const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.match(snapshot.notice ?? '', /No Lighter account/)
     assert.equal(snapshot.error, null)
     assert.ok(accountCalls >= 2)
@@ -254,10 +287,10 @@ describe('shared Lighter position-markers session', () => {
 
     const unsubscribe = trackSubscribe(() => {})
     await waitFor(
-      () => getLighterPositionMarkersSnapshot().status === 'ready',
+      () => getLighterPositionMarkersSnapshot(selection).status === 'ready',
       'ready ambiguous state after retry',
     )
-    const snapshot = getLighterPositionMarkersSnapshot()
+    const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.match(snapshot.notice ?? '', /owns 2 Lighter accounts/)
     assert.equal(snapshot.error, null)
     expectNoTrades(fetchStub.requests)
@@ -272,8 +305,8 @@ describe('shared Lighter position-markers session', () => {
     cleanup = fetchStub.restore
 
     const unsubscribe = trackSubscribe(() => {})
-    await waitFor(() => getLighterPositionMarkersSnapshot().status === 'error', 'error snapshot')
-    assert.match(getLighterPositionMarkersSnapshot().error ?? '', /rate limit/)
+    await waitFor(() => getLighterPositionMarkersSnapshot(selection).status === 'error', 'error snapshot')
+    assert.match(getLighterPositionMarkersSnapshot(selection).error ?? '', /rate limit/)
     unsubscribe()
   })
 })

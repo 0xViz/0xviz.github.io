@@ -132,7 +132,7 @@ export function MarketPositionMarkerSettingsDialog({
           <DialogTitle>Position Markers settings</DialogTitle>
           <DialogDescription>
             Hyperliquid or Lighter entry/close arrow size on the candle series.
-            The wallet is chosen in the app header and shared by every panel.
+            The wallet is chosen in this chart&apos;s settings menu.
           </DialogDescription>
         </DialogHeader>
         {open ? (
