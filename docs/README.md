@@ -70,4 +70,4 @@ measured values; never widen a Linux tolerance to make another platform pass.
 |--------|-----------|-------|
 | Notes | localStorage | Markdown edit + preview |
 | Market Times | — | Exchange sessions, open/close countdown |
-| BTC Perp | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the global Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |
+| BTC Perp | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |

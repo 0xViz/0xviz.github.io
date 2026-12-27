@@ -1,12 +1,11 @@
 /**
- * One shared Lighter fill session for every mounted BTC Perp panel.
+ * One Lighter fill session per selected wallet, shared by its panels.
  *
- * The global wallet selection is resolved once (accounts → account index),
- * history is paged once and the newest page is polled once. Panels subscribe to
- * this snapshot instead of each opening their own requests, so ten panels add
- * no extra Lighter traffic. Switching the wallet stops the old session, aborts
- * in-flight requests, clears the fills and never leaks the previous account's
- * markers into the new one.
+ * A wallet is resolved once (accounts → account index), its history is paged
+ * once and its newest page is polled once. Panels on the same wallet subscribe
+ * to that session's snapshot, so they add no extra Lighter traffic, and sessions
+ * of different wallets never see each other's fills. The last panel to leave a
+ * wallet stops its session and aborts in-flight requests.
  *
  * Lighter has no unauthenticated push channel for trades (`account_tx` requires
  * an auth token), so "live" is a short REST poll of the newest trade page. A
@@ -77,24 +76,23 @@ type LighterSession = {
   error: string | null
   /** Consecutive failures, reset by a successful page so retries cannot grow forever. */
   failureCount: number
+  snapshot: LighterPositionMarkersSnapshot
+  listeners: Set<() => void>
 }
 
-let snapshot: LighterPositionMarkersSnapshot = EMPTY_SNAPSHOT
-let session: LighterSession | null = null
-const listeners = new Set<() => void>()
+const sessions = new Map<string, LighterSession>()
 
-function emitSnapshot(): void {
-  const active = session
-  snapshot = {
-    selectionKey: active?.key ?? '',
-    status: active?.status ?? 'idle',
-    fills: active?.fills ?? [],
-    accounts: active?.accounts ?? [],
-    accountIndex: active?.accountIndex ?? null,
-    notice: active?.notice ?? null,
-    error: active?.error ?? null,
+function emitSnapshot(active: LighterSession): void {
+  active.snapshot = {
+    selectionKey: active.key,
+    status: active.status,
+    fills: active.fills,
+    accounts: active.accounts,
+    accountIndex: active.accountIndex,
+    notice: active.notice,
+    error: active.error,
   }
-  for (const listener of [...listeners]) listener()
+  for (const listener of [...active.listeners]) listener()
 }
 
 function lighterErrorMessage(error: unknown): string {
@@ -103,16 +101,12 @@ function lighterErrorMessage(error: unknown): string {
   return 'Could not load Lighter account data'
 }
 
-function stopSession(): void {
-  const active = session
-  session = null
-  if (active !== null) {
-    active.stopped = true
-    active.abort.abort()
-    if (active.timer !== null) clearTimeout(active.timer)
-    active.timer = null
-  }
-  if (snapshot !== EMPTY_SNAPSHOT) emitSnapshot()
+function stopSession(active: LighterSession): void {
+  sessions.delete(active.key)
+  active.stopped = true
+  active.abort.abort()
+  if (active.timer !== null) clearTimeout(active.timer)
+  active.timer = null
 }
 
 function schedule(active: LighterSession, delayMs: number, run: () => Promise<void>): void {
@@ -160,7 +154,7 @@ async function runTick(active: LighterSession): Promise<void> {
       applyTradesPage(active, page, { trackCursor: true })
       active.failureCount = 0
       active.error = null
-      emitSnapshot()
+      emitSnapshot(active)
       schedule(active, active.nextCursor === null ? NEWEST_POLL_INTERVAL_MS : HISTORY_PAGE_INTERVAL_MS, () =>
         runTick(active),
       )
@@ -171,13 +165,13 @@ async function runTick(active: LighterSession): Promise<void> {
     applyTradesPage(active, page, { trackCursor: false })
     active.failureCount = 0
     active.error = null
-    emitSnapshot()
+    emitSnapshot(active)
     schedule(active, NEWEST_POLL_INTERVAL_MS, () => runTick(active))
   } catch (error) {
     if (active.stopped || signal.aborted) return
     active.failureCount += 1
     active.error = lighterErrorMessage(error)
-    emitSnapshot()
+    emitSnapshot(active)
     // Keep polling, but back off while the provider keeps failing.
     schedule(
       active,
@@ -206,15 +200,15 @@ async function runSession(active: LighterSession): Promise<void> {
       // truthful empty state; the old error must not outrank it in the panel.
       active.error = null
       active.notice = 'No Lighter account is associated with this wallet address'
-      emitSnapshot()
+      emitSnapshot(active)
       return
     }
     if (resolution.kind === 'ambiguous') {
       active.status = 'ready'
       active.failureCount = 0
       active.error = null
-      active.notice = `This wallet owns ${accounts.length} Lighter accounts. Choose one in the Position Markers wallet menu.`
-      emitSnapshot()
+      active.notice = `This wallet owns ${accounts.length} Lighter accounts. Choose one in Chart settings → Wallet.`
+      emitSnapshot(active)
       return
     }
 
@@ -226,7 +220,7 @@ async function runSession(active: LighterSession): Promise<void> {
     active.failureCount = 0
     active.error = null
     active.notice = null
-    emitSnapshot()
+    emitSnapshot(active)
     schedule(
       active,
       active.nextCursor === null ? NEWEST_POLL_INTERVAL_MS : HISTORY_PAGE_INTERVAL_MS,
@@ -237,13 +231,13 @@ async function runSession(active: LighterSession): Promise<void> {
     active.failureCount += 1
     active.status = 'error'
     active.error = lighterErrorMessage(error)
-    emitSnapshot()
+    emitSnapshot(active)
     // A transient start failure (429/5xx/offline) must recover on its own.
     schedule(active, retryDelay(active.failureCount), () => runSession(active))
   }
 }
 
-function startSession(selection: PositionWalletSelection): void {
+function startSession(selection: PositionWalletSelection): LighterSession {
   const active: LighterSession = {
     key: positionWalletSelectionKey(selection),
     selection,
@@ -259,37 +253,34 @@ function startSession(selection: PositionWalletSelection): void {
     notice: null,
     error: null,
     failureCount: 0,
+    snapshot: EMPTY_SNAPSHOT,
+    listeners: new Set(),
   }
-  session = active
-  emitSnapshot()
+  sessions.set(active.key, active)
+  emitSnapshot(active)
   void runSession(active)
+  return active
 }
 
 /**
- * Subscribe one panel to the shared Lighter session. The first subscriber for
- * a wallet starts it; the last one to leave stops it. A different wallet stops
- * and replaces the previous session, so no request or timer survives a switch.
+ * Subscribe one panel to its wallet's session. The first subscriber for a wallet
+ * starts it; the last one to leave stops it.
  */
 export function subscribeLighterPositionMarkers(
   selection: PositionWalletSelection,
   listener: () => void,
 ): () => void {
-  if (selection.exchange !== 'lighter') {
-    if (session !== null) stopSession()
-    return () => {}
-  }
-  const key = positionWalletSelectionKey(selection)
-  if (session === null || session.key !== key) {
-    stopSession()
-    startSession(selection)
-  }
-  listeners.add(listener)
+  if (selection.exchange !== 'lighter') return () => {}
+  const active = sessions.get(positionWalletSelectionKey(selection)) ?? startSession(selection)
+  active.listeners.add(listener)
   return () => {
-    listeners.delete(listener)
-    if (listeners.size === 0) stopSession()
+    active.listeners.delete(listener)
+    if (active.listeners.size === 0 && !active.stopped) stopSession(active)
   }
 }
 
-export function getLighterPositionMarkersSnapshot(): LighterPositionMarkersSnapshot {
-  return snapshot
+export function getLighterPositionMarkersSnapshot(
+  selection: PositionWalletSelection,
+): LighterPositionMarkersSnapshot {
+  return sessions.get(positionWalletSelectionKey(selection))?.snapshot ?? EMPTY_SNAPSHOT
 }

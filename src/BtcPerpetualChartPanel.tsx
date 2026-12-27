@@ -22,8 +22,8 @@ import {
 } from '@/market/applyChartHistorySeries'
 import { applyChartLiveCandle, type ChartSeriesBundle } from '@/market/applyChartLiveCandle'
 import { resolveChartIndicatorSeriesPlan } from '@/market/chartIndicatorSeriesPlan'
-import { type CandleColors } from '@/market/candleColors'
-import { useCandleColors } from '@/market/useCandleColors'
+import { usePanelSetting } from '@/hooks/usePanelSetting'
+import { candleColorsStore, type CandleColors } from '@/market/candleColors'
 import {
   btcPerpetualCandleSeriesColorOptions,
   btcPerpetualCandleSeriesCreateOptions,
@@ -144,8 +144,7 @@ import {
   type SessionVwapSeriesStyleInputs,
 } from '@/market/marketIndicatorSeriesColors'
 import { MarketIndicatorStyleDialog } from '@/widgetSettings/MarketIndicatorStyleDialog'
-import { usePositionWallet } from '@/market/usePositionWallet'
-import { positionWalletSelectionKey } from '@/market/positionWallet'
+import { positionWalletSelectionKey, positionWalletStore } from '@/market/positionWallet'
 import {
   getLighterPositionMarkersSnapshot,
   subscribeLighterPositionMarkers,
@@ -807,7 +806,7 @@ type LoadedVwapContext = {
 }
 
 export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstanceProps) {
-  const candleColors = useCandleColors()
+  const candleColors = usePanelSetting(candleColorsStore, panelId)
   const [exchange, setExchange] = useState<MarketExchange>(() =>
     loadWidgetMarketExchange(panelId),
   )
@@ -895,11 +894,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     null,
   )
   /**
-   * Global Position Markers wallet from the app header. It is independent of
-   * the candle exchange, so this panel renders whatever wallet is selected on
-   * its own candles; no per-widget wallet input exists.
+   * This panel's Position Markers wallet, chosen in its chart settings menu. It
+   * is independent of the candle exchange, so its markers render on whatever
+   * candles the panel shows.
    */
-  const positionWallet = usePositionWallet()
+  const positionWallet = usePanelSetting(positionWalletStore, panelId)
   const positionWalletKey = positionWalletSelectionKey(positionWallet)
   const [accountFillState, setAccountFillState] = useState<AccountFillState>({
     walletKey: '',
@@ -4160,10 +4159,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   useEffect(() => {
     if (positionWallet.exchange !== 'lighter') return
     if (!shouldShowPositionMarkers(positionMarkersEnabled)) return
-    // One shared Lighter session serves every panel: this is a listener on the
+    // Panels on one wallet share its Lighter session: this is a listener on the
     // account's single history/poll loop, not a request per widget.
     const applySnapshot = () => {
-      const snapshot = getLighterPositionMarkersSnapshot()
+      const snapshot = getLighterPositionMarkersSnapshot(positionWallet)
       replaceAccountFills(snapshot.fills, snapshot.error ?? snapshot.notice)
     }
     applySnapshot()

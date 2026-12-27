@@ -1,20 +1,22 @@
 /**
- * Global Position Markers wallet selection.
+ * Position Markers wallet of one BTC Perp panel.
  *
- * One wallet (exchange + address) is chosen in the app header and shared by
- * every BTC Perp widget in every workspace. It is deliberately independent of
- * the candle exchange: a Lighter wallet renders on Hyperliquid or Binance
+ * Each panel owns one wallet (exchange + address), chosen in its chart settings
+ * menu. It is deliberately independent of the candle exchange: a Lighter wallet renders on Hyperliquid or Binance
  * candles, because this feature only adds marker data — never Lighter candles.
  *
  * The built-in Hyperliquid address stays the default so an existing install
  * keeps rendering exactly what it rendered before this store existed.
  */
+import { createPanelSettingStore } from '../lib/panelSettingStore.ts'
 import {
   DEFAULT_HYPERLIQUID_ACCOUNT_ADDRESS,
   normalizeHyperliquidAccountAddress,
 } from './hyperliquidAccount.ts'
 
-export const POSITION_WALLET_STORAGE_KEY = '0xdeck-position-wallet'
+export const POSITION_WALLET_STORAGE_KEY = '0xdeck-widget-position-wallets'
+/** Former global wallet; still the starting value of a panel without its own. */
+export const SHARED_POSITION_WALLET_STORAGE_KEY = '0xdeck-position-wallet'
 
 export type PositionWalletExchange = 'hyperliquid' | 'lighter'
 
@@ -107,7 +109,7 @@ export function positionWalletSelectionKey(selection: PositionWalletSelection): 
   return `${selection.exchange}:${selection.address}:${selection.lighterAccountIndex ?? ''}`
 }
 
-/** Human label, e.g. `Lighter · 0x1234…abcd`, used by the header control. */
+/** Human label, e.g. `Lighter · 0x1234…abcd`, used by the chart settings menu. */
 export function positionWalletShortLabel(selection: PositionWalletSelection): string {
   const { address } = selection
   const short = `${address.slice(0, 6)}…${address.slice(-4)}`
@@ -116,83 +118,9 @@ export function positionWalletShortLabel(selection: PositionWalletSelection): st
   return `${POSITION_WALLET_EXCHANGE_LABELS[selection.exchange]} · ${short}${index}`
 }
 
-function walletStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null
-  } catch {
-    return null
-  }
-}
-
-export function loadPositionWallet(): PositionWalletSelection {
-  const storage = walletStorage()
-  const raw = storage?.getItem(POSITION_WALLET_STORAGE_KEY) ?? null
-  if (raw === null) return { ...DEFAULT_POSITION_WALLET }
-  try {
-    return sanitizePositionWalletSelection(JSON.parse(raw))
-  } catch {
-    return { ...DEFAULT_POSITION_WALLET }
-  }
-}
-
-export function savePositionWallet(selection: PositionWalletSelection): void {
-  try {
-    walletStorage()?.setItem(POSITION_WALLET_STORAGE_KEY, JSON.stringify(selection))
-  } catch {
-    // Storage can be unavailable (private mode, quota); the in-memory selection stays usable.
-  }
-}
-
-type PositionWalletListener = () => void
-
-const walletListeners = new Set<PositionWalletListener>()
-let currentWallet: PositionWalletSelection | null = null
-let storageSyncBound = false
-
-function notifyWalletListeners(): void {
-  for (const listener of [...walletListeners]) listener()
-}
-
-/**
- * Keep two tabs on one selection: another tab's write is adopted, this tab's
- * mounted widgets re-read it through the same listener path.
- */
-function bindWalletStorageSync(): void {
-  if (storageSyncBound) return
-  storageSyncBound = true
-  try {
-    globalThis.addEventListener?.('storage', (event) => {
-      if (event.key !== POSITION_WALLET_STORAGE_KEY) return
-      currentWallet = loadPositionWallet()
-      notifyWalletListeners()
-    })
-  } catch {
-    // A non-browser host (unit tests) has no storage events.
-  }
-}
-
-export function getPositionWallet(): PositionWalletSelection {
-  if (currentWallet === null) currentWallet = loadPositionWallet()
-  return currentWallet
-}
-
-/** Persist and broadcast a new selection. Returns the sanitized value. */
-export function setPositionWallet(next: PositionWalletSelection): PositionWalletSelection {
-  const sanitized = sanitizePositionWalletSelection(next)
-  currentWallet = sanitized
-  savePositionWallet(sanitized)
-  notifyWalletListeners()
-  return sanitized
-}
-
-export function resetPositionWallet(): PositionWalletSelection {
-  return setPositionWallet(DEFAULT_POSITION_WALLET)
-}
-
-export function subscribePositionWallet(listener: PositionWalletListener): () => void {
-  bindWalletStorageSync()
-  walletListeners.add(listener)
-  return () => {
-    walletListeners.delete(listener)
-  }
-}
+/** Each panel's wallet; see `createPanelSettingStore` for the fallback. */
+export const positionWalletStore = createPanelSettingStore<PositionWalletSelection>({
+  storageKey: POSITION_WALLET_STORAGE_KEY,
+  sharedKey: SHARED_POSITION_WALLET_STORAGE_KEY,
+  sanitize: sanitizePositionWalletSelection,
+})

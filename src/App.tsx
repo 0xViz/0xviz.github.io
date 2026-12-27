@@ -38,7 +38,6 @@ import {
   type WorkspaceStore,
 } from './layoutStorage'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
-import { PositionWalletControl } from './PositionWalletControl'
 import { panelDisplayTitle, resolvePanelInstance } from './panels'
 import {
   getWidgetDefinitionForInstance,
@@ -47,7 +46,6 @@ import {
 } from '@/widgets/registry'
 import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
-import { AppearanceMenu } from './AppearanceMenu'
 import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
@@ -533,7 +531,6 @@ function App() {
             onSelect={handleSelectWorkspace}
             onCreate={handleCreateWorkspace}
           />
-          <PositionWalletControl />
         </div>
 
         <div className="ml-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-2 md:shrink-0">
@@ -577,7 +574,6 @@ function App() {
               <TooltipContent>{SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}</TooltipContent>
             </Tooltip>
           </ButtonGroup>
-          <AppearanceMenu />
           <ThemeSelect value={theme} onChange={handleThemeChange} />
           <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
         </div>

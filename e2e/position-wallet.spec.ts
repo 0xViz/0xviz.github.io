@@ -1,14 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 /**
- * Browser regression for #246: one global Position Markers wallet in the app
- * header, shared by every BTC Perp panel in every workspace.
+ * Browser regression for the Position Markers wallet of one BTC Perp chart: each
+ * chart owns its wallet, chosen in its own settings menu.
  *
  * The backend (candles, relay) and Lighter's public REST API are mocked, so the
- * assertions are about the browser's own behaviour: header keyboard access,
- * validation, persistence, cross-workspace propagation, explicit Lighter
- * account choice and a single shared Lighter session instead of one request per
- * widget. Marker pixels are covered by `src/market/lighterFills.test.ts`.
+ * assertions are about the browser's own behaviour: keyboard access, validation,
+ * persistence, independence between charts, explicit Lighter account choice and
+ * one Lighter session per wallet instead of one request per chart. Marker pixels
+ * are covered by `src/market/lighterFills.test.ts`.
  */
 
 const INTERVAL = '15m'
@@ -17,7 +17,7 @@ const NOW_SECONDS = 1_795_000_000 - (1_795_000_000 % BAR_SECONDS)
 const PANEL_A = 'btc-perpetual-chart-aaa111'
 const PANEL_B = 'btc-perpetual-chart-bbb222'
 const PANEL_C = 'btc-perpetual-chart-ccc333'
-const WALLET_STORAGE_KEY = '0xdeck-position-wallet'
+const WALLET_STORAGE_KEY = '0xdeck-widget-position-wallets'
 const LIGHTER_ADDRESS = '0xaaaabbbbccccddddeeeeffff0000111122223333'
 const HYPERLIQUID_ADDRESS = '0xe8c1a8c7a94ac89b138fc8b2bd8a09bfa2e1acde'
 
@@ -40,10 +40,10 @@ function candles(count: number, beforeSeconds?: number) {
   })
 }
 
-function seedWorkspace(twoWorkspaces: boolean) {
+function seedWorkspace(twoWorkspaces: boolean, markersEnabled = true) {
   const panels = (ids: string[]) => ({
     activePanels: ids,
-    layout: ids.map((id, index) => ({ i: id, x: index * 12, y: 0, w: 18, h: 14 })),
+    layout: ids.map((id, index) => ({ i: id, x: index * 18, y: 0, w: 18, h: 14 })),
     gridVersion: 3,
   })
   const payload = twoWorkspaces
@@ -55,11 +55,11 @@ function seedWorkspace(twoWorkspaces: boolean) {
           { id: 'ws-2', ...panels([PANEL_C]) },
         ],
       }
-    : { activePanels: [PANEL_A, PANEL_B], layout: [], gridVersion: 3 }
+    : panels([PANEL_A, PANEL_B])
   const markerSettings = Object.fromEntries(
     (twoWorkspaces ? [PANEL_A, PANEL_B, PANEL_C] : [PANEL_A, PANEL_B]).map((id) => [
       id,
-      { enabled: true, size: 1 },
+      { enabled: markersEnabled, size: 1 },
     ]),
   )
   return `(() => {
@@ -194,54 +194,68 @@ async function mockLighter(page: Page, state: LighterState) {
   })
 }
 
-function walletTrigger(page: Page) {
-  return page.getByTestId('position-wallet-trigger')
+function settingsTrigger(page: Page, panelId = PANEL_A) {
+  return page.locator(`#${panelId}-chart-settings`)
 }
 
-function walletPopover(page: Page) {
-  return page.locator('[data-slot="popover-content"]')
+/** The wallet a chart's settings menu names. */
+async function expectWallet(page: Page, panelId: string, label: RegExp) {
+  await settingsTrigger(page, panelId).click()
+  await expect(page.getByRole('menuitem', { name: 'Wallet' })).toHaveText(label)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
 }
 
-async function readStoredWallet(page: Page) {
-  return page.evaluate((key) => {
-    const raw = window.localStorage.getItem(key)
-    return raw === null ? null : (JSON.parse(raw) as unknown)
-  }, WALLET_STORAGE_KEY)
+function walletDialog(page: Page) {
+  return page.getByRole('dialog', { name: 'Wallet' })
 }
 
-async function openWallet(page: Page) {
-  await walletTrigger(page).click()
-  const popover = walletPopover(page)
+async function readStoredWallet(page: Page, panelId = PANEL_A) {
+  return page.evaluate(
+    ([key, id]) =>
+      (JSON.parse(window.localStorage.getItem(key) ?? '{}') as Record<string, unknown>)[id] ?? null,
+    [WALLET_STORAGE_KEY, panelId],
+  )
+}
+
+async function openWallet(page: Page, panelId = PANEL_A) {
+  await settingsTrigger(page, panelId).click()
+  await page.getByRole('menuitem', { name: 'Wallet' }).click()
+  const popover = walletDialog(page)
   await expect(popover).toBeVisible()
   return popover
 }
 
 async function chooseExchange(page: Page, label: 'Hyperliquid' | 'Lighter') {
-  const popover = walletPopover(page)
+  const popover = walletDialog(page)
   await popover.getByRole('combobox', { name: 'Wallet exchange' }).click()
   await page.getByRole('option', { name: label, exact: true }).click()
 }
 
 async function saveWallet(page: Page) {
-  await walletPopover(page).getByRole('button', { name: 'Save' }).click()
+  await walletDialog(page).getByRole('button', { name: 'Save' }).click()
 }
 
-test.describe('global position-markers wallet', () => {
+test.describe('position-markers wallet of one chart', () => {
   test('is keyboard reachable, validates, persists and survives a reload', async ({ page }) => {
     await page.addInitScript(seedWorkspace(false))
     await mockBackend(page)
     await page.goto('/')
 
-    const trigger = walletTrigger(page)
-    await expect(trigger).toBeVisible()
-    await expect(trigger).toHaveAttribute('aria-label', /Position Markers wallet: Hyperliquid/)
+    const trigger = settingsTrigger(page)
+    await expectWallet(page, PANEL_A, /Hyperliquid · 0xe8c1…acde/)
 
-    // Keyboard: focus + Enter opens the popover, Escape closes it (Radix contract).
+    // Keyboard: the menu and its Wallet row open the dialog, Escape returns focus.
     await trigger.focus()
     await page.keyboard.press('Enter')
-    await expect(walletPopover(page)).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Candle colors' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: 'Wallet' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(walletDialog(page)).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(walletPopover(page)).toHaveCount(0)
+    await expect(walletDialog(page)).toHaveCount(0)
+    await expect(trigger).toBeFocused()
 
     const popover = await openWallet(page)
     const address = popover.getByLabel('Wallet address')
@@ -253,24 +267,26 @@ test.describe('global position-markers wallet', () => {
     await expect(popover.getByText('Wallet address must be 0x followed by 40 hexadecimal characters')).toBeVisible()
     expect(await readStoredWallet(page)).toBeNull()
 
-    // Valid address: saved, popover closes and every panel reads the new label.
+    // Valid address: saved for this chart only.
     await address.fill('0x1111222233334444555566667777888899990000')
     await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
-    await expect(trigger).toHaveAttribute('aria-label', /0x1111…0000/)
+    await expect(walletDialog(page)).toHaveCount(0)
+    await expectWallet(page, PANEL_A, /0x1111…0000/)
+    await expectWallet(page, PANEL_B, /0xe8c1…acde/)
+    expect(await readStoredWallet(page, PANEL_B)).toBeNull()
     expect(await readStoredWallet(page)).toEqual({
       exchange: 'hyperliquid',
       address: '0x1111222233334444555566667777888899990000',
       lighterAccountIndex: null,
     })
 
-    // Reload: the selection is restored and no panel exposes its own wallet input.
+    // Reload: each chart keeps its own wallet.
     await page.reload()
-    await expect(trigger).toHaveAttribute('aria-label', /0x1111…0000/)
-    await expect(page.locator('input[placeholder="0x…"]')).toHaveCount(0)
+    await expectWallet(page, PANEL_A, /0x1111…0000/)
+    await expectWallet(page, PANEL_B, /0xe8c1…acde/)
   })
 
-  test('requires an explicit Lighter account and shares one session across panels and workspaces', async ({
+  test('requires an explicit Lighter account and runs one session per wallet', async ({
     page,
   }) => {
     test.setTimeout(120_000)
@@ -287,8 +303,6 @@ test.describe('global position-markers wallet', () => {
     await mockLighter(page, lighter)
     await page.goto('/')
 
-    const trigger = walletTrigger(page)
-    await expect(trigger).toBeVisible()
     const popover = await openWallet(page)
     await chooseExchange(page, 'Lighter')
     await popover.getByLabel('Wallet address').fill(LIGHTER_ADDRESS)
@@ -302,51 +316,55 @@ test.describe('global position-markers wallet', () => {
     await popover.getByRole('combobox', { name: 'Lighter account' }).click()
     await page.getByRole('option', { name: 'Sub-account · #42' }).click()
     await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
+    await expect(walletDialog(page)).toHaveCount(0)
     expect(await readStoredWallet(page)).toEqual({
       exchange: 'lighter',
       address: LIGHTER_ADDRESS,
       lighterAccountIndex: 42,
     })
 
-    // One shared Lighter session: two panels on this workspace request one page.
-    await expect
-      .poll(() => lighter.requests.filter((url) => url.includes('/trades?')).length)
-      .toBe(1)
-    expect(lighter.requests.filter((url) => url.includes('account_index=42')).length).toBe(1)
+    const tradeRequests = (accountIndex: number) =>
+      lighter.requests.filter((url) => url.includes(`/trades?`) && url.includes(`account_index=${accountIndex}`))
+        .length
+    await expect.poll(() => tradeRequests(42)).toBe(1)
 
-    // Switching workspace unmounts the only panels, so the shared session stops
-    // and restarts once for the new workspace's panel — never per panel, and
-    // never for another account. Extra panels on one workspace add no request.
+    const chooseAccount = async (panelId: string, name: string) => {
+      const dialog = await openWallet(page, panelId)
+      const accounts = dialog.getByRole('combobox', { name: 'Lighter account' })
+      // A chart that is not on this wallet yet has to find its accounts first.
+      if ((await dialog.getByLabel('Wallet address').inputValue()) !== LIGHTER_ADDRESS) {
+        await chooseExchange(page, 'Lighter')
+        await dialog.getByLabel('Wallet address').fill(LIGHTER_ADDRESS)
+        await saveWallet(page)
+      }
+      await accounts.click()
+      await page.getByRole('option', { name }).click()
+      await saveWallet(page)
+      await expect(walletDialog(page)).toHaveCount(0)
+    }
+
+    // The other chart on the same wallet joins that session: no second request.
+    await chooseAccount(PANEL_B, 'Sub-account · #42')
+    await expectWallet(page, PANEL_B, /#42/)
+    expect(tradeRequests(42)).toBe(1)
+
+    // Another account on one chart loads that account and leaves the other alone.
+    await chooseAccount(PANEL_B, 'Master account · #7')
+    await expect.poll(() => tradeRequests(7)).toBe(1)
+    expect(tradeRequests(42)).toBe(1)
+    await expectWallet(page, PANEL_A, /#42/)
+
+    // A chart in another workspace still has its own (default) wallet.
     await page.getByRole('button', { name: 'Workspace 2' }).click()
     await expect(page.getByTestId('btc-perp-chart')).toHaveCount(1)
-    await expect
-      .poll(() => lighter.requests.filter((url) => url.includes('/trades?')).length)
-      .toBe(2)
-    expect(lighter.requests.every((url) => !url.includes('/trades?') || url.includes('account_index=42'))).toBe(true)
-    expect(lighter.requests.filter((url) => url.includes('account_index=42')).length).toBe(2)
+    await expectWallet(page, PANEL_C, /Hyperliquid/)
 
-    // Switching to the other account fetches the new account only, once.
-    // Reopening the menu re-reads the wallet's accounts so the other one is selectable.
-    await openWallet(page)
-    await expect(
-      walletPopover(page).getByRole('combobox', { name: 'Lighter account' }),
-    ).toBeVisible()
-    await walletPopover(page).getByRole('combobox', { name: 'Lighter account' }).click()
-    await page.getByRole('option', { name: 'Master account · #7' }).click()
-    await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
-    await expect
-      .poll(() => lighter.requests.filter((url) => url.includes('account_index=7')).length)
-      .toBe(1)
-    expect(lighter.requests.filter((url) => url.includes('account_index=42')).length).toBe(2)
-
-    // The selection survives a reload, and the restored panel resolves it once.
+    // Both selections survive a reload and load once each.
     await page.reload()
-    await expect(trigger).toHaveAttribute('aria-label', /Lighter · 0xaaaa…3333 · #7/)
-    await expect
-      .poll(() => lighter.requests.filter((url) => url.includes('account_index=7')).length)
-      .toBe(2)
+    await page.getByRole('button', { name: 'Workspace 1' }).click()
+    await expectWallet(page, PANEL_A, /Lighter · 0xaaaa…3333 · #42/)
+    await expectWallet(page, PANEL_B, /Lighter · 0xaaaa…3333 · #7/)
+    await expect.poll(() => [tradeRequests(42), tradeRequests(7)]).toEqual([2, 2])
   })
 
   test('requests the new wallet history immediately on address and exchange switches', async ({
@@ -379,7 +397,7 @@ test.describe('global position-markers wallet', () => {
     let popover = await openWallet(page)
     await popover.getByLabel('Wallet address').fill(nextAddress)
     await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
+    await expect(walletDialog(page)).toHaveCount(0)
     await expect
       .poll(() => hyperliquidFills.filter((path) => path.includes(nextAddress)).length)
       .toBeGreaterThan(0)
@@ -389,7 +407,7 @@ test.describe('global position-markers wallet', () => {
     await chooseExchange(page, 'Lighter')
     await popover.getByLabel('Wallet address').fill(LIGHTER_ADDRESS)
     await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
+    await expect(walletDialog(page)).toHaveCount(0)
     await expect
       .poll(() => lighter.requests.filter((url) => url.includes('/trades?')).length)
       .toBeGreaterThan(0)
@@ -404,17 +422,10 @@ test.describe('global position-markers wallet', () => {
       .toBeGreaterThan(beforeSwitchBack)
   })
 
-  test('shows the Lighter empty states in the wallet menu without any markers panel', async ({
+  test('shows the Lighter empty states in the wallet dialog while markers are off', async ({
     page,
   }) => {
-    // Notes-only workspace: no BTC Perp panel, so nothing else can surface these.
-    await page.addInitScript(`(() => {
-      localStorage.setItem('0xdeck-workspace', JSON.stringify({
-        version: 2,
-        activeWorkspaceId: 'ws-notes',
-        workspaces: [{ id: 'ws-notes', activePanels: ['notes-wallet'], layout: [], gridVersion: 3 }],
-      }))
-    })()`)
+    await page.addInitScript(seedWorkspace(false, false))
     await mockBackend(page)
     const noAccountAddress = '0xbbbbccccddddeeeeffff00001111222233334444'
     const noPositionAddress = '0xccccddddeeeeffff000011112222333344445555'
@@ -452,24 +463,23 @@ test.describe('global position-markers wallet', () => {
       return route.fulfill({ status: 404, body: 'not mocked' })
     })
     await page.goto('/')
-    await expect(walletTrigger(page)).toBeVisible()
 
     // A wallet without a Lighter account: the menu stays open and explains it.
     let popover = await openWallet(page)
     await chooseExchange(page, 'Lighter')
     await popover.getByLabel('Wallet address').fill(noAccountAddress)
     await saveWallet(page)
-    await expect(walletPopover(page)).toBeVisible()
+    await expect(walletDialog(page)).toBeVisible()
     await expect(popover.getByText(/No Lighter account is associated with this address/)).toBeVisible()
     await popover.getByRole('button', { name: 'Use wallet anyway' }).click()
-    await expect(walletPopover(page)).toHaveCount(0)
-    await expect(walletTrigger(page)).toHaveAttribute('aria-label', /Lighter · 0xbbbb…4444/)
+    await expect(walletDialog(page)).toHaveCount(0)
+    await expectWallet(page, PANEL_A, /Lighter · 0xbbbb…4444/)
 
     // An account with no open BTC position reports it while the menu is open.
     popover = await openWallet(page)
     await popover.getByLabel('Wallet address').fill(noPositionAddress)
     await saveWallet(page)
-    await expect(walletPopover(page)).toHaveCount(0)
+    await expect(walletDialog(page)).toHaveCount(0)
     popover = await openWallet(page)
     await expect(popover.getByText(/No open BTC position on this account/)).toBeVisible()
   })
@@ -477,13 +487,7 @@ test.describe('global position-markers wallet', () => {
   test('ignores a delayed BTC-position result for a previously selected account', async ({
     page,
   }) => {
-    await page.addInitScript(`(() => {
-      localStorage.setItem('0xdeck-workspace', JSON.stringify({
-        version: 2,
-        activeWorkspaceId: 'ws-notes',
-        workspaces: [{ id: 'ws-notes', activePanels: ['notes-wallet'], layout: [], gridVersion: 3 }],
-      }))
-    })()`)
+    await page.addInitScript(seedWorkspace(false, false))
     await mockBackend(page)
     const address = '0xddddccccbbbbaaaa999988887777666655554444'
     const positionRequests: number[] = []
@@ -558,14 +562,12 @@ test.describe('global position-markers wallet', () => {
     await mockBackend(page)
     await page.goto('/')
 
-    const trigger = walletTrigger(page)
+    const trigger = settingsTrigger(page)
     await expect(trigger).toBeVisible()
     const box = await trigger.boundingBox()
     expect(box).not.toBeNull()
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
-    await trigger.click()
-    await expect(walletPopover(page)).toBeVisible()
-    const popoverBox = await walletPopover(page).boundingBox()
+    const popoverBox = await (await openWallet(page)).boundingBox()
     expect(popoverBox).not.toBeNull()
     expect((popoverBox?.x ?? 0) >= 0).toBe(true)
     expect((popoverBox?.y ?? 0) >= 0).toBe(true)

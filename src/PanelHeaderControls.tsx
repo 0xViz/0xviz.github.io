@@ -2,6 +2,7 @@ import { useWidgetSettings } from '@/hooks/useWidgetSettings'
 import { MARKET_EXCHANGE_OPTIONS } from '@/marketExchanges'
 import { MARKET_INTERVAL_OPTIONS } from '@/marketIntervalStorage'
 import type { CandleInterval, MarketExchange } from '@/market/types'
+import { HeaderChartSettingsMenu } from '@/widgetSettings/HeaderChartSettingsMenu'
 import { HeaderIndicatorsMenu } from '@/widgetSettings/HeaderIndicatorsMenu'
 import { HeaderToolsMenu } from '@/widgetSettings/HeaderToolsMenu'
 import { HeaderSelect } from '@/widgetSettings/HeaderSelect'
@@ -17,10 +18,15 @@ export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
   const settings = getSettings(panelId)
   if (!settings) return null
 
+  // Above the panel's invisible resize handles (z-50), which would swallow clicks.
   return (
     <div
-      className="panel-controls flex min-w-0 shrink cursor-default items-center gap-1 overflow-x-auto [&_button]:cursor-pointer"
-      onPointerDown={(event) => event.stopPropagation()}
+      className="panel-controls relative z-[51] flex min-w-0 shrink cursor-default items-center gap-1 overflow-x-auto [&_button]:cursor-pointer"
+      onPointerDown={(event) => {
+        // A dialog opened from here bubbles through React too, but its presses must
+        // still reach the document: that is how Radix closes it on an outside click.
+        if (event.currentTarget.contains(event.target as Node)) event.stopPropagation()
+      }}
     >
       {settings.fields.exchange &&
         settings.marketExchange &&
@@ -31,7 +37,7 @@ export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
             value={settings.marketExchange}
             placeholder="Exchange"
             disabled={settings.disabled}
-            className="w-[6.75rem]"
+            className="w-[3.25rem]"
             options={MARKET_EXCHANGE_OPTIONS.map((option) => ({
               value: option.value,
               label: option.label,
@@ -135,6 +141,8 @@ export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
             onChartObjectSettingsTargetChange={settings.onChartObjectSettingsTargetChange}
           />
         )}
+
+      {settings.fields.exchange && <HeaderChartSettingsMenu panelId={panelId} />}
     </div>
   )
 }
