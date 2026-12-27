@@ -10,6 +10,8 @@ import { createModuleRegistry } from '../../app/registry.ts'
 import { analysisMenuOptions } from '../chart/chartHost.ts'
 import { CHART_ANALYSIS_MODULES } from '../chart/analysisModules.ts'
 import { CHART_LAYER_MODULES, createChartLayerAttachment, createChartLayerRuntime } from '../chart/layerRuntime.ts'
+import { LIQUIDATION_EVENT_MARKS_ID } from '../layers/liquidations/layers.ts'
+import { DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, LIQUIDATION_EVENT_MARKS_PARAMETERS, sanitizeLiquidationEventMarksSettings } from '../layers/liquidations/eventMarks.ts'
 import { BTC_CANDLESTICK_CHART_PRESET, BTC_VWAP_WORKSPACE_PRESET } from '../../workspace/presets/model.ts'
 import { applyWidgetRuntimePatch } from '../../container/widgetRuntime.ts'
 import { CHART_VIEWPORT_VERSION, chartViewportFromSettings, chartViewportSettingsPatch } from './chartViewport.ts'
@@ -195,6 +197,16 @@ same(fifthChartLayers.map((layer) => [layer.attachment.id, layer.attachment.modu
 ], 'BTC VWAP Chart 5 restores indicator layers, pane order, settings and sources')
 const fifthChartRoundTrip = serializeChartLayers(fifthChartLayers)
 same(serializeChartLayers(restoreChartLayers(fifthChartRoundTrip, layerOptions)), fifthChartRoundTrip, 'chart layer serialization round-trips through restore')
+const eventMarksSettings = { minNotionalUsd: 250_000, showLong: false, showShort: true, labelThresholdUsd: 2_000_000 }
+const eventMarksRawLayers = [{ moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: eventMarksSettings, visible: true, source: { connectorId: 'binance-usdm', dataType: 'liquidations', instrument: 'BTCUSDT' } }]
+const restoredEventMarks = restoreChartLayers(eventMarksRawLayers, layerOptions)
+same(restoredEventMarks.map((layer) => layer.attachment.settings), [eventMarksSettings], 'persisted Event Marks settings restore from WidgetConfig layer attachments')
+const serializedEventMarks = serializeChartLayers(restoredEventMarks)
+same(restoreChartLayers(serializedEventMarks, layerOptions).map((layer) => layer.attachment.settings), [eventMarksSettings], 'serialized Event Marks settings reload from WidgetConfig without losing edited values')
+same(serializeChartLayers(restoreChartLayers(serializedEventMarks, layerOptions)), serializedEventMarks, 'Event Marks layer settings survive restore/serialize round-trips')
+const partialEventMarks = restoreChartLayers([{ moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: { minNotionalUsd: '250000.6', showShort: false, legacy: 'keep', nested: { bad: true } } }], layerOptions)
+same(sanitizeLiquidationEventMarksSettings(partialEventMarks[0].attachment.settings), { ...DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, minNotionalUsd: 250_001, showShort: false }, 'restored partial/legacy Event Marks settings sanitize to defaults per field')
+same(sanitizeLiquidationEventMarksSettings(restoreChartLayers([{ moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: {} }], layerOptions)[0].attachment.settings), DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, 'restored empty Event Marks settings sanitize to the 0xDeck defaults')
 const invalidLayers = [
   null, 'bad', { moduleId: 'unknown' }, { moduleId: 'ema', placement: 'pane', settings: { period: 20 } },
   { moduleId: 'ema', placement: 'overlay', settings: { period: 'bad', extra: 1 } },
@@ -274,6 +286,9 @@ check(toolSource.includes('useWidgetRuntime()') && toolSource.includes('chartSel
 check(toolSource.includes('createChartInstanceStore(') && toolSource.includes('chartWidgetSignature(') && toolSource.includes('chartStore.ensure(') && toolSource.includes('chartStore.acquire(') && toolSource.includes('chartStore.release('), 'chart Tool scopes selection and layer caches to logical mounts and the current WidgetConfig signature')
 check(toolSource.includes('chartStore.reconcile(') && toolSource.includes('notifySelection(instanceId)'), 'chart Tool reconciles same-ID config changes and keeps Header/Body selection consistent')
 check(toolSource.includes('restorableChartLayerSources(') && toolSource.includes('chartLayerSources(') && /chartLayerRuntime\.createSession\(\)[\s\S]{0,500}restorableChartLayerSources\(/.test(toolSource), 'chart Tool restores persisted layer sources whenever a layer session is created, independent of layer hydration')
+check(toolSource.includes('LIQUIDATION_EVENT_MARKS_PARAMETERS') && toolSource.includes('parameters: LIQUIDATION_EVENT_MARKS_PARAMETERS') && toolSource.includes('sanitizeLiquidationEventMarksSettings(') && toolSource.includes('session.setEventMarksSettings(') && toolSource.includes('layerSessionRef.current?.setEventMarksSettings('), 'chart Tool exposes Event Marks parameter metadata and forwards restored settings into the layer session')
+const settingLayerSource = toolSource.slice(toolSource.indexOf('const settingLayer ='), toolSource.indexOf('const removeLayer ='))
+check(settingLayerSource.includes('isLiquidationEventMarks(') && settingLayerSource.includes('sanitizeEventMarksLayerSettings(') && settingLayerSource.includes('setEventMarksSettings(settings)') && settingLayerSource.includes('persistLayers()'), 'Event Marks dialog edits update the live layer session and persist sanitized attachment settings through the existing WidgetConfig path')
 check(toolSource.includes('attachChartDrawingRuntime(') && toolSource.includes('DrawingSurface') && toolSource.includes('data-chart-drawing-overlay'), 'chart Tool wires the shared drawing runtime, overlay canvas and drawing controls')
 check(!/<LayerSurface\b/.test(toolSource) && !toolSource.includes('data-chart-layers=') && toolSource.includes('ChartIndicatorsMenu') && toolSource.includes('ChartObjectSettingsDialog'), 'chart Tool removes the persistent LayerSurface overlay and hosts the 0xDeck Indicators menu plus per-object settings dialog')
 check(toolSource.includes('subscribeChartViewRedraw(') && toolSource.includes('subscribeChartViewRedraw({ timeScale: chart.timeScale(), series }'), 'chart Tool subscribes drawing redraws to horizontal range/size and vertical price-scale view changes')
@@ -384,6 +399,17 @@ try {
   const settingsHtml = renderToStaticMarkup(createElement(ChartObjectSettingsFields, { item: settingsItem, onToggle: () => {}, onMove: () => {}, onRemove: () => {}, onSetting: () => {} }))
   const settingsTokens = ['data-chart-object-settings-fields=""', 'aria-label="Sample Layer settings"', 'data-chart-object-visible=""', 'aria-label="Show Sample Layer"', 'data-chart-object-placement="pane"', 'Pane 2', 'data-chart-object-setting="period"', 'aria-label="Sample Layer Period"', 'value="21"', 'min="2"', 'max="200"', 'data-chart-object-setting="thresholdGlow"', 'aria-label="Sample Layer Threshold glow"', 'data-chart-object-setting="mode"', 'aria-label="Sample Layer Mode"', 'slow', 'data-chart-object-source-select=""', 'aria-label="Sample Layer source"', 'Lighter', 'data-chart-object-source=""', 'Hyperliquid', 'data-chart-object-status="error"', 'Source failed.', 'Retry after reconnect.', 'data-chart-object-move="up"', 'aria-label="Move Sample Layer up"', 'data-chart-object-move="down"', 'aria-label="Move Sample Layer down"', 'data-chart-object-remove=""', 'aria-label="Remove Sample Layer"']
   check(settingsTokens.every((token) => settingsHtml.includes(token)), 'settings dialog fields render visibility, number/boolean/select parameters, source, pane order, status/message/detail and remove controls')
+  const eventMarksSettingsItem = {
+    id: LIQUIDATION_EVENT_MARKS_ID, kind: 'layer', label: 'Liquidation Event Marks', placement: 'overlay', visible: true, seriesCount: 2,
+    status: 'live', statusLabel: 'Live', statusDetail: 'events 3 · markers 2 · filtered 1 · skipped 0',
+    parameters: LIQUIDATION_EVENT_MARKS_PARAMETERS, settings: sanitizeLiquidationEventMarksSettings(eventMarksSettings),
+  }
+  const eventMarksSettingsHtml = renderToStaticMarkup(createElement(ChartObjectSettingsFields, { item: eventMarksSettingsItem, onToggle: () => {}, onMove: () => {}, onRemove: () => {}, onSetting: () => {} }))
+  const inputTag = (key: string) => eventMarksSettingsHtml.match(new RegExp(`<input[^>]*data-chart-object-setting="${key}"[^>]*>`))?.[0] ?? ''
+  check(['data-chart-object-parameters=""', 'Min notional (USD)', 'Show long liquidations', 'Show short liquidations', 'Label threshold (USD)', 'data-chart-object-setting="minNotionalUsd"', 'aria-label="Liquidation Event Marks Min notional (USD)"', 'value="250000"', 'min="1000"', 'max="1000000000"', 'data-chart-object-setting="showLong"', 'aria-label="Liquidation Event Marks Show long liquidations"', 'data-chart-object-setting="showShort"', 'aria-label="Liquidation Event Marks Show short liquidations"', 'data-chart-object-setting="labelThresholdUsd"', 'aria-label="Liquidation Event Marks Label threshold (USD)"', 'value="2000000"', 'min="0"'].every((token) => eventMarksSettingsHtml.includes(token)), 'Event Marks dialog exposes min notional, show long, show short and label threshold number/boolean controls')
+  check(!inputTag('showLong').includes('checked') && inputTag('showShort').includes('checked'), 'Event Marks dialog reflects persisted side toggles in checkbox state')
+  const legacyEventMarksHtml = renderToStaticMarkup(createElement(ChartObjectSettingsFields, { item: { ...eventMarksSettingsItem, settings: sanitizeLiquidationEventMarksSettings({ minNotionalUsd: '', showShort: false }) }, onToggle: () => {}, onMove: () => {}, onRemove: () => {}, onSetting: () => {} }))
+  check(legacyEventMarksHtml.includes('value="100000"') && legacyEventMarksHtml.includes('value="5000000"') && legacyEventMarksHtml.match(/<input[^>]*data-chart-object-setting="showLong"[^>]*>/)?.[0].includes('checked') === true && legacyEventMarksHtml.match(/<input[^>]*data-chart-object-setting="showShort"[^>]*>/)?.[0].includes('checked') === false, 'Event Marks dialog shows sanitized defaults for missing/legacy settings fields')
   const overlaySettingsHtml = renderToStaticMarkup(createElement(ChartObjectSettingsFields, { item: { ...settingsItem, id: 'sample-2', placement: 'overlay', paneOrder: undefined, sourceSelect: undefined, source: undefined, parameters: undefined, settings: {} }, onToggle: () => {}, onMove: () => {}, onRemove: () => {}, onSetting: () => {} }))
   check(!overlaySettingsHtml.includes('data-chart-object-move=') && overlaySettingsHtml.includes('data-chart-object-placement="overlay"') && overlaySettingsHtml.includes('data-chart-object-remove=""'), 'overlay items omit pane-order controls while keeping visibility, status and remove')
   const indicatorsMenuHtml = renderToStaticMarkup(createElement(analysisUi.ChartControlProvider, null, createElement(analysisUi.ChartIndicatorsMenu, {

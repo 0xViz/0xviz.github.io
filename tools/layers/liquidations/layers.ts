@@ -33,12 +33,12 @@ export interface LiquidationLayersOptions {
 }
 export interface LiquidationLayersController {
   snapshot(): LiquidationLayersSnapshot; subscribe(listener: (snapshot: LiquidationLayersSnapshot) => void): () => void
-  start(): void; stop(): void; setCandles(candles: readonly CandleOpenTime[]): void; setIntervalMs(intervalMs: number): void
+  start(): void; stop(): void; setCandles(candles: readonly CandleOpenTime[]): void; setIntervalMs(intervalMs: number): void; setEventMarksSettings(value: unknown): void
 }
 /** One shared liquidations subscription feeds both layers; snapshots are immutable and computed once per update. */
 export function createLiquidationLayers(options: LiquidationLayersOptions): LiquidationLayersController {
   const requestedMaxEvents = options.maxEvents, maxEvents = requestedMaxEvents !== undefined && Number.isFinite(requestedMaxEvents) && requestedMaxEvents >= 1 ? Math.floor(requestedMaxEvents) : 4096, source: LiquidationSource = { connectorId: options.connectorId, dataType: 'liquidations', instrument: options.instrument }
-  const eventMarksSettings = sanitizeLiquidationEventMarksSettings(options.eventMarksSettings)
+  let eventMarksSettings = sanitizeLiquidationEventMarksSettings(options.eventMarksSettings)
   const listeners = new Set<(snapshot: LiquidationLayersSnapshot) => void>()
   let intervalMs = options.intervalMs, candles = [...(options.candles ?? [])], events: Liquidation[] = [], started = false, error: string | undefined, unavailable: string | undefined, subscription: LiquidationsSubscription | undefined
   const invalidReason = (): string | undefined =>
@@ -94,5 +94,10 @@ export function createLiquidationLayers(options: LiquidationLayersOptions): Liqu
     },
     setCandles(next) { candles = [...next]; publish() },
     setIntervalMs(next) { intervalMs = next; if (started) unavailable = invalidReason(); publish() },
+    setEventMarksSettings(value) {
+      const next = sanitizeLiquidationEventMarksSettings(value)
+      if (next.minNotionalUsd === eventMarksSettings.minNotionalUsd && next.showLong === eventMarksSettings.showLong && next.showShort === eventMarksSettings.showShort && next.labelThresholdUsd === eventMarksSettings.labelThresholdUsd) return
+      eventMarksSettings = next; publish()
+    },
   }
 }
