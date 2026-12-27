@@ -41,8 +41,8 @@ and
   a short-lived artifact. Documentation-only and workflow-only changes are ignored by path, and
   fork PRs run through this same unprivileged build path.
 - The privileged publish workflow is defined on the default branch and runs from `workflow_run`
-  completion, `pull_request_target` close events or manual dispatch; PR-controlled code never runs
-  in it. Its publish job runs on a fresh runner, downloads only the artifact from the recorded build
+  completion of `PR preview build` or `Deploy GitHub Pages`, or manual `workflow_dispatch` cleanup;
+  PR-controlled code never runs in it. Its publish job runs on a fresh runner, downloads only the artifact from the recorded build
   run, verifies artifact provenance and the expected artifact name, validates the static files, and
   revalidates the live PR state and head SHA immediately before every push attempt. It writes only
   `pr-<number>/<head-sha>/` plus the `pr-<number>/index.html` redirect and `preview-meta.json` in
@@ -53,13 +53,20 @@ and
   workflow-owned marker comment containing the preview URL, deployed head SHA, artifact path,
   workflow run link and retention/cleanup owner; duplicate bot marker comments are removed. Tester
   and Reviewer evidence can point at the same head.
-- On `closed` with `merged == true`, the cleanup job revalidates that the PR is merged before every
-  push attempt and removes only `pr-<number>/` in the preview repository; the serialized record job
-  then writes the retired status to the PR description and workflow-owned marker comment. A PR
-  closed without merging keeps its preview until the user explicitly requests cleanup.
-- Manual `workflow_dispatch` on the publish workflow takes a merged `pr_number` and retires its
-  preview for rollout recovery. The build workflow intentionally has no manual dispatch of
-  untrusted PR heads; it runs only from `pull_request` events with paths that can affect the app.
+- Closing a PR no longer retires its preview. After a successful `Deploy GitHub Pages` run for
+  `push` to `main`, cleanup resolves the unique merged PR whose `merge_commit_sha` matches the
+  deployed commit, confirms the production run included the successful live-verification step, and
+  revalidates merged state and merge commit before every preview-repo push. It removes only
+  `pr-<number>/`; the serialized record job then writes retired status. Direct pushes, production
+  `workflow_dispatch` runs, docs/workflow-only PRs without a preview, and unrelated PRs are safe
+  no-ops.
+- If production deployment or live verification fails for a merged PR, cleanup retains the served
+  preview and writes no retired status; the serialized record job updates the workflow-owned marker
+  comment with a persistent blocker and adds a workflow summary linking the failed production run.
+- Manual `workflow_dispatch` takes a merged `pr_number` as explicit recovery only: it verifies the
+  merged PR, a successful `push`-to-`main` production run with successful live verification for its
+  merge commit, and the preview's existence; otherwise it fails and retains the preview. The build
+  workflow still has no manual dispatch of untrusted PR heads.
 - Publication and cleanup do not use cancelling concurrency; they serialize validated mutations at
   the preview repository via git push compare-and-swap retries, revalidating live PR state before
   each push. A rejected push is retried from the latest `origin/main` with the mutation reapplied,
@@ -100,6 +107,8 @@ If the secret is missing, the workflow stops with an explicit error, keeps exist
 place, and no production deployment is attempted. If preview publication fails, the preview link is
 unavailable or stale and the PR is not merge-ready until the workflow succeeds at the current head.
 Cleanup failures before removal keep the preview in place and must be reported as blockers rather
-than bypassed by deleting unrelated paths. If removal succeeds but recording the retirement on the
+than bypassed by deleting unrelated paths; production/live-verification failure retains the merged
+preview and reports the persistent blocker until a verified production deployment or explicit manual
+recovery retires it. If removal succeeds but recording the retirement on the
 PR fails, the preview is already removed and the failed run must be reported so the PR record can be
 repaired.

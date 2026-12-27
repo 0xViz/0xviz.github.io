@@ -17,12 +17,11 @@ account or application server.
 
 | Path | Status | Access and updates |
 | --- | --- | --- |
-| Official Web App | Planned; hosting target and deployment not yet decided | Open the official site in a browser without installation; updates arrive when changes are deployed. No official site or deployment exists in this repository yet. |
+| Official Web App | Live at <https://0xviz.github.io> | Open the official site in a browser without installation; merges to `main` automatically deploy and live-verify it. See [GitHub Pages deployment](docs/development/deployment/README.md). |
 | Local Installation | Available from source | Obtain the project from GitHub and run it locally; the owner manages updates. See [Local installation](docs/user-guide/installation.md). |
 | Self-Hosted | Available from source | Serve the production build from a server and address of the owner's choice; the owner manages updates. See [Hosting and self-hosting](docs/user-guide/hosting.md). |
 
-Hosting and deployment target decisions remain open: this repository selects no official hosting
-target, applies no target-specific configuration, and performs no deployment or release publication.
+Pull request previews remain isolated from production, and release tags are still created manually.
 
 ## Quick start
 

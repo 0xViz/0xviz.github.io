@@ -3,8 +3,9 @@ import type { AccountFill, AccountFillsCapability, AccountFillsConnector, Accoun
 import type { ChartLayerSeries } from '../../chart/chartHost.ts'
 import { createAccountFillsEngine } from '../../../engine/accountFillsEngine.ts'
 import {
-  POSITION_MARKERS_ID, POSITION_MARKERS_NAME, applyPositionMarkers, createPositionMarkersLayers, isValidAccountFill, isValidWalletSelection,
-  mapPositionMarkers, positionMarkerColor, positionMarkerShape, toSeriesMarkers, updatePositionMarkers, type PositionMarkersSnapshot, type PositionMarkersTheme,
+  POSITION_MARKERS_ID, POSITION_MARKERS_NAME, POSITION_MARKER_BUY_COLOR, POSITION_MARKER_SELL_COLOR, applyPositionMarkers, createPositionMarkersLayers,
+  isValidAccountFill, isValidWalletSelection, mapPositionMarkers, positionMarkerColor, positionMarkerPosition, positionMarkerShape,
+  toSeriesMarkers, updatePositionMarkers, type PositionMarkersSnapshot, type PositionMarkersTheme,
 } from './layers.ts'
 
 let checks = 0
@@ -30,8 +31,23 @@ const wallet = { venue: 'hyperliquid' as const, address: ADDRESS }, candles = [0
 const fill = (timestamp: number, side: 'buy' | 'sell' = 'buy', price = 42_000, extra: Partial<AccountFill> = {}): AccountFill => ({ timestamp, venue: 'hyperliquid', address: ADDRESS, symbol: 'BTC', price, quantity: 0.25, side, tradeId: `t-${timestamp}-${side}-${price}`, ...extra })
 
 same(mapPositionMarkers([fill(T0 + 2 * MIN + 45_000, 'sell', 42_250, { tradeId: 's-2' }), fill(T0 + 10_000, 'buy', 42_010, { tradeId: 'b-1' }), fill(T0 + 2 * MIN + 30_000, 'buy', 41_990, { tradeId: 'b-2' }), fill(T0 + 4 * MIN - 1, 'sell', 42_010, { tradeId: 's-3' }), fill(T0 - 1), fill(T0 + 4 * MIN)], candles, MIN), {
-  marks: [{ time: T0, price: 42_010, side: 'buy', tradeId: 'b-1' }, { time: T0 + 2 * MIN, price: 41_990, side: 'buy', tradeId: 'b-2' }, { time: T0 + 2 * MIN, price: 42_250, side: 'sell', tradeId: 's-2' }, { time: T0 + 3 * MIN, price: 42_010, side: 'sell', tradeId: 's-3' }], matched: 4, skipped: 2,
-}, 'fills map to the containing candle open time and fill execution price, sorted deterministically')
+  marks: [
+    { time: T0, price: 42_010, side: 'buy', tradeId: 'b-1', tradeIds: ['b-1'], fillCount: 1 },
+    { time: T0 + 2 * MIN, price: 41_990, side: 'buy', tradeId: 'b-2', tradeIds: ['b-2'], fillCount: 1 },
+    { time: T0 + 2 * MIN, price: 42_250, side: 'sell', tradeId: 's-2', tradeIds: ['s-2'], fillCount: 1 },
+    { time: T0 + 3 * MIN, price: 42_010, side: 'sell', tradeId: 's-3', tradeIds: ['s-3'], fillCount: 1 },
+  ], matched: 4, skipped: 2,
+}, 'fills map to the containing candle open time and group into one buy and one sell marker per candle, sorted deterministically')
+same(mapPositionMarkers([
+  fill(T0 + 20_000, 'buy', 42_020, { tradeId: 'b-1' }), fill(T0 + 10_000, 'buy', 42_010, { tradeId: 'b-2' }),
+  fill(T0 + 30_000, 'sell', 42_030, { tradeId: 's-1' }), fill(T0 + MIN + 5_000, 'buy', 42_040, { tradeId: 'b-next' }),
+], candles, MIN), {
+  marks: [
+    { time: T0, price: 42_020, side: 'buy', tradeId: 'b-1', tradeIds: ['b-2', 'b-1'], fillCount: 2 },
+    { time: T0, price: 42_030, side: 'sell', tradeId: 's-1', tradeIds: ['s-1'], fillCount: 1 },
+    { time: T0 + MIN, price: 42_040, side: 'buy', tradeId: 'b-next', tradeIds: ['b-next'], fillCount: 1 },
+  ], matched: 3, skipped: 0,
+}, 'same-side fills in one candle bucket collapse into one marker while preserving group trade identities and fill counts')
 same(mapPositionMarkers([fill(T0 + MIN + 1)], [candles[2], candles[0], candles[0], candles[1], { openTime: Number.NaN }], MIN).marks.map((mark) => mark.time), [T0 + MIN], 'duplicate, unsorted or invalid candle times are normalised')
 same(mapPositionMarkers([fill(T0 + 1)], [], MIN), { marks: [], matched: 0, skipped: 1 }, 'missing candles skip fills gracefully')
 same(mapPositionMarkers([fill(T0 + 1)], candles, 0), { marks: [], matched: 0, skipped: 1 }, 'invalid interval skips fills gracefully')
@@ -41,13 +57,14 @@ same(mapPositionMarkers(malformed, candles, MIN), { marks: [], matched: 0, skipp
 check(!isValidAccountFill(malformed[0]) && !isValidAccountFill(malformed[6]), 'runtime guard rejects incomplete and null fills')
 same(mapPositionMarkers([fill(T0 + 1), fill(T0 + 2, 'sell', 42_100, { venue: 'lighter' }), fill(T0 + 3, 'buy', 42_000, { address: OTHER }), fill(T0 + 4, 'buy', 42_000, { symbol: 'ETH' })], candles, MIN, { venue: 'hyperliquid', instrument: 'BTC', address: ` ${ADDRESS.toLowerCase()} ` }).matched, 1, 'target filter keeps only fills for the selected venue, instrument and wallet address')
 const WEEK = 604_800_000, MONDAY = Date.UTC(2024, 0, 1), weekly = [MONDAY - WEEK, MONDAY, MONDAY + WEEK].map((openTime) => ({ openTime }))
-same(mapPositionMarkers([fill(MONDAY - 1), fill(MONDAY), fill(MONDAY + WEEK - 1), fill(MONDAY + WEEK)], weekly, WEEK).marks.map((mark) => [mark.time, mark.side]), [[MONDAY - WEEK, 'buy'], [MONDAY, 'buy'], [MONDAY, 'buy'], [MONDAY + WEEK, 'buy']], 'weekly fills align to Monday-open candles across Sunday/Monday boundaries')
+same(mapPositionMarkers([fill(MONDAY - 1), fill(MONDAY), fill(MONDAY + WEEK - 1), fill(MONDAY + WEEK)], weekly, WEEK).marks.map((mark) => [mark.time, mark.side, mark.fillCount]), [[MONDAY - WEEK, 'buy', 1], [MONDAY, 'buy', 2], [MONDAY + WEEK, 'buy', 1]], 'weekly fills align to Monday-open candles across Sunday/Monday boundaries and group per candle')
 
 const theme: PositionMarkersTheme = { long: 'rgb(1, 2, 3)', short: 'rgb(4, 5, 6)' }
 const mapped = mapPositionMarkers([fill(T0 + 20_000, 'sell', 42_300, { tradeId: 's' }), fill(T0 + 10_000, 'buy', 42_100, { tradeId: 'b' })], candles, MIN).marks
-same(toSeriesMarkers(mapped, theme), [{ time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowUp', color: 'rgb(1, 2, 3)', price: 42_100, size: 1 }, { time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowDown', color: 'rgb(4, 5, 6)', price: 42_300, size: 1 }], 'fills become native price-anchored arrow markers with semantic side tokens')
+same(toSeriesMarkers(mapped, theme), [{ time: Math.floor(T0 / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', size: 1 }, { time: Math.floor(T0 / 1000), position: 'aboveBar', shape: 'arrowDown', color: '#EF4444', size: 1 }], 'fills become native bar-anchored arrow markers with fixed buy/sell colors and default size 1')
 eq(positionMarkerShape('buy'), 'arrowUp', 'buy fill markers point up'); eq(positionMarkerShape('sell'), 'arrowDown', 'sell fill markers point down')
-eq(positionMarkerColor('buy', theme), 'rgb(1, 2, 3)', 'buy markers use the long token'); eq(positionMarkerColor('sell', theme), 'rgb(4, 5, 6)', 'sell markers use the short token')
+eq(positionMarkerPosition('buy'), 'belowBar', 'buy markers sit below the bar'); eq(positionMarkerPosition('sell'), 'aboveBar', 'sell markers sit above the bar')
+same([POSITION_MARKER_BUY_COLOR, POSITION_MARKER_SELL_COLOR, positionMarkerColor('buy', theme), positionMarkerColor('sell', theme), positionMarkerColor('buy', { long: '#000', short: '#fff' }), positionMarkerColor('sell', { long: '#000', short: '#fff' })], ['#22C55E', '#EF4444', '#22C55E', '#EF4444', '#22C55E', '#EF4444'], 'marker colors stay fixed semantic buy/sell green/red in every theme')
 let sent: unknown = null
 updatePositionMarkers({ setMarkers(markers) { sent = markers } }, mapped, theme, false); same(sent, [], 'hidden markers layer clears native markers')
 updatePositionMarkers({ setMarkers(markers) { sent = markers } }, mapped, theme); same(sent, toSeriesMarkers(mapped, theme), 'visible markers layer restores native markers')
@@ -121,4 +138,53 @@ const source = readFileSync(new URL('./layers.ts', import.meta.url), 'utf8')
 const runtimeSource = source.replace(/^import type [^\n]* from 'lightweight-charts'$/gm, '')
 check(!/(?:from\s*['"]lightweight-charts['"]|(?<!typeof )import\(\s*['"]lightweight-charts['"]\s*\))/.test(runtimeSource), 'position markers layer keeps Lightweight Charts type-only and lazy')
 check(!/(?:from|import\()\s*['"]ccxt/i.test(source), 'position markers layer has no CCXT coupling')
+type HistoryCall = { instrument: string; address: string; startTime: number; endTime: number; resolve: (fills: readonly AccountFill[]) => void; reject: (error: unknown) => void }
+class HistoryFixtureConnector extends FixtureConnector {
+  readonly historyCalls: HistoryCall[] = []
+  fetchAccountFillsHistory(instrument: string, address: string, range: { startTime: number; endTime: number }): Promise<readonly AccountFill[]> {
+    return new Promise((resolve, reject) => { this.historyCalls.push({ instrument, address, startTime: range.startTime, endTime: range.endTime, resolve, reject }) })
+  }
+}
+async function historyCheck(): Promise<void> {
+  const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+  const hyper = new HistoryFixtureConnector('hyperliquid'), controller = createPositionMarkersLayers({ engine: createAccountFillsEngine([hyper]), wallet, intervalMs: MIN, candles })
+  controller.start()
+  same(hyper.historyCalls.map((call) => [call.instrument, call.address, call.startTime, call.endTime]), [['BTC', ADDRESS, T0, T0 + 4 * MIN]], 'start requests historical fills spanning loaded candles plus one interval with the public address')
+  eq(controller.snapshot().status.historyStatus, 'loading', 'history loading is reported separately from the shared live stream')
+  const liveFill = fill(T0 + MIN + 100, 'buy', 42_050, { tradeId: 'shared' }); hyper.emit(0, liveFill)
+  hyper.historyCalls[0].resolve([liveFill, fill(T0 + 10_000, 'sell', 42_100, { tradeId: 'hist-1' }), fill(T0 + 2 * MIN + 10, 'buy', 42_200, { tradeId: 'hist-2', address: ADDRESS.toLowerCase() }), fill(T0 + 20_000, 'buy', 42_300, { tradeId: 'other-wallet', address: OTHER }), fill(T0 + 30_000, 'buy', 42_300, { tradeId: 'other-venue', venue: 'lighter' }), fill(T0 + 40_000, 'buy', 42_300, { tradeId: 'malformed', quantity: 0 }), fill(T0 - 5, 'buy', 42_000, { tradeId: 'before' }), fill(T0 + 4 * MIN, 'buy', 42_000, { tradeId: 'at-end' })]); await tick()
+  const merged = controller.snapshot()
+  same([merged.status.status, merged.status.historyStatus, merged.status.fillCount, merged.status.markerCount, merged.status.skippedCount], ['live', 'live', 3, 3, 0], 'history merges with live fills, dedupes trade identity and drops invalid, other-wallet, other-venue or out-of-range fills')
+  same(merged.layer.marks.map((mark) => mark.tradeId), ['hist-1', 'shared', 'hist-2'], 'merged history and live markers stay sorted by candle time'); controller.stop()
+  const groupHyper = new HistoryFixtureConnector('hyperliquid'), groupController = createPositionMarkersLayers({ engine: createAccountFillsEngine([groupHyper]), wallet, intervalMs: MIN, candles })
+  groupController.start(); groupHyper.emit(0, fill(T0 + 10_000, 'buy', 42_000, { tradeId: 'live-same-bucket' }))
+  groupHyper.historyCalls[0].resolve([fill(T0 + 5_000, 'buy', 41_990, { tradeId: 'hist-same-bucket' }), fill(T0 + 20_000, 'sell', 42_100, { tradeId: 'hist-sell' })]); await tick()
+  const grouped = groupController.snapshot()
+  same([grouped.status.fillCount, grouped.status.markerCount, grouped.status.buyCount, grouped.status.sellCount, grouped.layer.marks.map((mark) => [mark.time, mark.side, mark.tradeIds, mark.fillCount])], [3, 2, 1, 1, [[T0, 'buy', ['hist-same-bucket', 'live-same-bucket'], 2], [T0, 'sell', ['hist-sell'], 1]]], 'history and live fills in one candle bucket share one marker per side while fillCount retains every fill'); groupController.stop()
+  const capHyper = new HistoryFixtureConnector('hyperliquid'), capController = createPositionMarkersLayers({ engine: createAccountFillsEngine([capHyper]), wallet, intervalMs: MIN, candles, maxFills: 3 })
+  capController.start(); capHyper.historyCalls[0].resolve([fill(T0, 'buy', 42_000, { tradeId: 'oldest' }), fill(T0 + 10_000, 'buy', 42_010, { tradeId: 'mid' }), fill(T0 + MIN + 10_000, 'buy', 42_020, { tradeId: 'newer' })]); await tick()
+  capHyper.emit(0, fill(T0 + 2 * MIN + 10_000, 'sell', 42_100, { tradeId: 'live-newest' }))
+  same([capController.snapshot().status.fillCount, capController.snapshot().layer.marks.map((mark) => mark.tradeId)], [3, ['mid', 'newer', 'live-newest']], 'maxFills bounds merged history and live fills by evicting the oldest'); capController.stop()
+  const staleHyper = new HistoryFixtureConnector('hyperliquid'), staleController = createPositionMarkersLayers({ engine: createAccountFillsEngine([staleHyper]), wallet, intervalMs: MIN, candles })
+  staleController.start(); staleController.setCandles([...candles, { openTime: T0 + 4 * MIN }])
+  staleHyper.historyCalls[0].resolve([fill(T0 + 1_000, 'buy', 42_000, { tradeId: 'stale' })]); await tick()
+  same([staleHyper.historyCalls.map((call) => [call.startTime, call.endTime]), staleController.snapshot().status.fillCount, staleController.snapshot().status.historyStatus], [[[T0, T0 + 4 * MIN], [T0, T0 + 5 * MIN]], 0, 'loading'], 'loaded candle range expansion requests the expanded range and ignores stale history')
+  staleHyper.historyCalls[1].resolve([fill(T0 + 1_000, 'buy', 42_000, { tradeId: 'fresh' })]); await tick()
+  same([staleController.snapshot().status.fillCount, staleController.snapshot().status.historyStatus, staleController.snapshot().layer.marks[0]?.tradeId], [1, 'live', 'fresh'], 'history for the expanded range merges once the stale response is ignored'); staleController.stop()
+  const switchHyper = new HistoryFixtureConnector('hyperliquid'), switchLighter = new HistoryFixtureConnector('lighter'), switchController = createPositionMarkersLayers({ engine: createAccountFillsEngine([switchHyper, switchLighter]), wallet, intervalMs: MIN, candles })
+  switchController.start(); switchController.setWallet({ venue: 'lighter', address: ADDRESS }); await tick()
+  switchHyper.historyCalls[0].resolve([fill(T0 + 1_000, 'buy', 42_000, { tradeId: 'old-wallet' })]); await tick()
+  same([switchLighter.historyCalls.length, switchController.snapshot().status.fillCount, switchController.snapshot().status.historyStatus], [1, 0, 'loading'], 'history from the previous wallet/venue is ignored after a switch and previous fills stay cleared')
+  switchLighter.historyCalls[0].resolve([fill(T0 + 1_000, 'sell', 42_000, { venue: 'lighter', tradeId: 'new-wallet' })]); await tick()
+  same([switchController.snapshot().status.fillCount, switchController.snapshot().layer.marks[0]?.tradeId], [1, 'new-wallet'], 'the switched wallet merges only its own history'); switchController.stop()
+  const errorHyper = new HistoryFixtureConnector('hyperliquid'), errorController = createPositionMarkersLayers({ engine: createAccountFillsEngine([errorHyper]), wallet, intervalMs: MIN, candles })
+  errorController.start(); errorHyper.emit(0, fill(T0 + 10_000, 'buy', 42_100, { tradeId: 'live-1' })); errorHyper.historyCalls[0].reject(new Error('history down')); await tick()
+  const errored = errorController.snapshot()
+  same([errored.status.status, errored.status.message, errored.status.historyStatus, errored.status.historyMessage, errored.status.fillCount, errored.status.markerCount], ['live', 'history down', 'error', 'history down', 1, 1], 'history errors surface without dropping live fills or markers'); errorController.stop()
+  const liveOnly = new FixtureConnector('hyperliquid'), liveOnlyController = createPositionMarkersLayers({ engine: createAccountFillsEngine([liveOnly]), wallet, intervalMs: MIN, candles })
+  liveOnlyController.start(); liveOnly.emit(0, fill(T0 + 10_000, 'buy', 42_100, { tradeId: 'live-only' })); await tick()
+  const notice = liveOnlyController.snapshot()
+  same([notice.status.status, notice.status.historyStatus, notice.status.message, notice.status.markerCount], ['live', 'unavailable', 'Connector "hyperliquid" does not supply accountFills history for BTC.', 1], 'connectors without history stay live and expose a non-fatal history notice'); liveOnlyController.stop()
+}
+await historyCheck()
 console.log(`PASS: position markers layer checks (${checks} assertions)`)
