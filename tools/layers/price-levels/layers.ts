@@ -13,7 +13,7 @@ export interface PriceLevelsAnalysisColors { readonly series: readonly string[];
 export function priceLevelsAnalysisColors(colors: PriceLevelsColors): PriceLevelsAnalysisColors {
   return { series: [colors.long, colors.short], paneSeparator: colors.paneSeparator, paneSeparatorHover: colors.paneSeparatorHover, ...(colors.lineWidth === undefined ? {} : { lineWidth: colors.lineWidth }) }
 }
-export interface PriceLevelsSeriesDescriptor extends AnalysisSeriesDescriptor { readonly side: PriceLevelSide; readonly price?: number }
+export interface PriceLevelsSeriesDescriptor extends AnalysisSeriesDescriptor { readonly side: PriceLevelSide; readonly price?: number; readonly quantity?: number; readonly cumulative?: boolean }
 export interface PriceLevelsLayer { readonly attachment: LayerAttachment; readonly descriptors: readonly PriceLevelsSeriesDescriptor[]; readonly series: readonly AnalysisSeries[] }
 export type CandleOpenTime = Pick<Candle, 'openTime'>
 export interface PriceLevelsMapping { readonly descriptors: readonly PriceLevelsSeriesDescriptor[]; readonly series: readonly AnalysisSeries[]; readonly levelCount: number; readonly longCount: number; readonly shortCount: number; readonly pointCount: number; readonly skippedCount: number }
@@ -40,7 +40,7 @@ export function mapPriceLevels(levels: readonly PriceLevel[], candles: readonly 
     for (const side of ['long', 'short'] as const) {
       const level: PriceLevel | undefined = (side === 'long' ? long : short)[index], key = `${side}-${index}`, sideLabel = side === 'long' ? 'Long' : 'Short'
       const points: AnalysisPoint[] = level && times.length > 0 ? times.map((time) => ({ time, value: level.price })) : []
-      descriptors.push({ key, label: level ? `${sideLabel} ${level.price}` : `${sideLabel} level`, kind: 'line', side, ...(level ? { price: level.price } : {}) })
+      descriptors.push({ key, label: level ? `${sideLabel} ${level.price}` : `${sideLabel} level`, kind: 'line', side, ...(level ? { price: level.price, quantity: level.quantity, ...(level.profile === 'liquidation' ? { cumulative: true } : {}) } : {}) })
       series.push({ key, points }); pointCount += points.length
     }
   }
