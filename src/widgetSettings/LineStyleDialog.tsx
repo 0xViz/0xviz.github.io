@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FieldGroup } from '@/components/ui/field'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import type { LineChartStrokeStyle, LineChartStrokeWidth } from '@/market/lineChartStroke'
 import { LineChartStrokeSelectFields } from '@/widgetSettings/LineChartStrokeSelectFields'
 import { ColorOpacityField } from '@/widgetSettings/ColorOpacityField'
@@ -44,14 +45,17 @@ type LineStyleDialogProps = {
 function LineStyleDialogBody({
   instance,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   instance: LineInstance
   onCancel: () => void
-  onSubmit: (instanceId: string, patch: LineStyleDraftPatch) => void
+  onApply: (instanceId: string, patch: LineStyleDraftPatch) => void
 }) {
   const [initial] = useState<LineStyleDraft>(() => lineStyleDraftFromInstance(instance))
   const [draft, setDraft] = useState<LineStyleDraft>(initial)
+  const save = useSettingsPreview(draft, () =>
+    onApply(instance.id, lineStyleDraftPatch(initial, sanitizeLineStyleDraft(initial, draft))),
+  )
 
   return (
     <>
@@ -83,12 +87,10 @@ function LineStyleDialogBody({
         <Button
           type="button"
           size="sm"
-          onClick={() =>
-            onSubmit(
-              instance.id,
-              lineStyleDraftPatch(initial, sanitizeLineStyleDraft(initial, draft)),
-            )
-          }
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -106,14 +108,13 @@ export function LineStyleDialog({
   onLineWidthChange,
   onLineStyleChange,
 }: LineStyleDialogProps) {
-  const handleSave = (instanceId: string, patch: LineStyleDraftPatch) => {
+  const applyPatch = (instanceId: string, patch: LineStyleDraftPatch) => {
     if (patch.strokeColor !== undefined) onStrokeColorChange(instanceId, patch.strokeColor)
     if (patch.strokeOpacity !== undefined) {
       onStrokeOpacityChange(instanceId, patch.strokeOpacity)
     }
     if (patch.lineWidth !== undefined) onLineWidthChange(instanceId, patch.lineWidth)
     if (patch.lineStyle !== undefined) onLineStyleChange(instanceId, patch.lineStyle)
-    onOpenChange(false)
   }
 
   return (
@@ -142,7 +143,7 @@ export function LineStyleDialog({
             key={instance.id}
             instance={instance}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={applyPatch}
           />
         ) : null}
       </DialogContent>

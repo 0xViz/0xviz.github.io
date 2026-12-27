@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import { ColorOpacityField } from '@/widgetSettings/ColorOpacityField'
 import { LineChartStrokeSelectFields } from '@/widgetSettings/LineChartStrokeSelectFields'
 import {
@@ -139,8 +140,10 @@ function AnchoredVwapSettingsDialogBody({
     sanitizeAnchoredVwapDrawingSettings(savedSettings),
   )
 
+  const save = useSettingsPreview(draft, () => onSave(sanitizeAnchoredVwapDrawingSettings(draft)))
+
   const handleSave = () => {
-    onSave(sanitizeAnchoredVwapDrawingSettings(draft))
+    save()
     onClose()
   }
 

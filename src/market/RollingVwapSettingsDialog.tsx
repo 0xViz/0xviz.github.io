@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import { MAX_ROLLING_VWAP_BAND_PERCENTAGE, type RollingVwapBandType } from '@/market/rollingVwap'
 import { RollingVwapTimeWindowFields } from '@/market/RollingVwapTimeWindowFields'
 import {
@@ -57,8 +58,10 @@ function RollingVwapSettingsDialogBody({
     sanitizeRollingVwapSettings(savedSettings),
   )
 
+  const save = useSettingsPreview(draft, () => onSave(sanitizeRollingVwapSettings(draft)))
+
   const handleSave = () => {
-    onSave(sanitizeRollingVwapSettings(draft))
+    save()
     onClose()
   }
 

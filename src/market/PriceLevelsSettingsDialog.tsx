@@ -17,12 +17,12 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   DEFAULT_LIQUIDATION_LEVELS_SETTINGS,
   LIQUIDATION_LEVELS_MAX_WIDTH_PERCENT,
   LIQUIDATION_LEVELS_MIN_WIDTH_PERCENT,
   LIQUIDATION_LEVELS_WIDTH_STEP_PERCENT,
-  liquidationLevelsSettingsEqual,
   sanitizeLiquidationLevelsSettings,
   type LiquidationLevelsSettings,
 } from '@/market/liquidationLevelsSettings'
@@ -68,17 +68,18 @@ function PriceLevelsSettingsDialogBody({
   kind,
   settings,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   kind: PriceLevelKind
   settings: LiquidationLevelsSettings
   onCancel: () => void
-  onSubmit: (next: LiquidationLevelsSettings) => void
+  onApply: (next: LiquidationLevelsSettings) => void
 }) {
   const [initial] = useState<LiquidationLevelsSettings>(() => ({
     ...settings,
   }))
   const [draft, setDraft] = useState<LiquidationLevelsSettings>(initial)
+  const save = useSettingsPreview(draft, () => onApply(sanitizeLiquidationLevelsSettings(draft)))
   const tpsl = isTpslKind(kind)
   const slug = PRICE_LEVEL_KIND_SLUG[kind]
 
@@ -212,7 +213,10 @@ function PriceLevelsSettingsDialogBody({
         <Button
           type="button"
           size="sm"
-          onClick={() => onSubmit(sanitizeLiquidationLevelsSettings(draft))}
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -229,13 +233,6 @@ export function PriceLevelsSettingsDialog({
   onOpenChange,
   onSave,
 }: PriceLevelsSettingsDialogProps) {
-  const handleSave = (next: LiquidationLevelsSettings) => {
-    if (!liquidationLevelsSettingsEqual(settings, next)) {
-      onSave(next)
-    }
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -254,11 +251,11 @@ export function PriceLevelsSettingsDialog({
         </DialogHeader>
         {open ? (
           <PriceLevelsSettingsDialogBody
-            key={`${kind}|${settings.longColor}|${settings.longOpacityPercent}|${settings.shortColor}|${settings.shortOpacityPercent}|${settings.maxWidthPercent}|${settings.showCumulativeLine}|${settings.showSymmetricReadout}`}
+            key={kind}
             kind={kind}
             settings={settings}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={onSave}
           />
         ) : null}
       </DialogContent>

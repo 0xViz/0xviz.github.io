@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import type { LineChartStrokeStyle, LineChartStrokeWidth } from '@/market/lineChartStroke'
 import {
   DEFAULT_FIXED_RANGE_VP_ROW_COUNT,
@@ -164,14 +165,17 @@ function HistogramStyleFields({
 function FixedRangeVolumeProfileSettingsDialogBody({
   instance,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   instance: FixedRangeVolumeProfileInstance
   onCancel: () => void
-  onSubmit: (instanceId: string, patch: FrvpSettingsDraftPatch) => void
+  onApply: (instanceId: string, patch: FrvpSettingsDraftPatch) => void
 }) {
   const [initial] = useState<FrvpSettingsDraft>(() => frvpSettingsDraftFromInstance(instance))
   const [draft, setDraft] = useState<FrvpSettingsDraft>(initial)
+  const save = useSettingsPreview(draft, () =>
+    onApply(instance.id, frvpSettingsDraftPatch(initial, sanitizeFrvpSettingsDraft(initial, draft))),
+  )
 
   const sanitizeDraft = () => setDraft((current) => sanitizeFrvpSettingsDraft(initial, current))
 
@@ -374,12 +378,10 @@ function FixedRangeVolumeProfileSettingsDialogBody({
         <Button
           type="button"
           size="sm"
-          onClick={() =>
-            onSubmit(
-              instance.id,
-              frvpSettingsDraftPatch(initial, sanitizeFrvpSettingsDraft(initial, draft)),
-            )
-          }
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -404,7 +406,7 @@ export function FixedRangeVolumeProfileSettingsDialog({
   onLevelLineStyleChange,
   onLevelStrokeOpacityChange,
 }: FixedRangeVolumeProfileSettingsDialogProps) {
-  const handleSave = (instanceId: string, patch: FrvpSettingsDraftPatch) => {
+  const applyPatch = (instanceId: string, patch: FrvpSettingsDraftPatch) => {
     if (patch.rowCount !== undefined) onRowCountChange(instanceId, patch.rowCount)
     if (patch.valueAreaPercent !== undefined) {
       onValueAreaPercentChange(instanceId, patch.valueAreaPercent)
@@ -438,7 +440,6 @@ export function FixedRangeVolumeProfileSettingsDialog({
         onHistogramOpacityChange(instanceId, histogram.direction, histogram.opacityPercent)
       }
     }
-    onOpenChange(false)
   }
 
   return (
@@ -467,7 +468,7 @@ export function FixedRangeVolumeProfileSettingsDialog({
             key={instance.id}
             instance={instance}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={applyPatch}
           />
         ) : null}
       </DialogContent>

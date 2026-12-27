@@ -676,6 +676,8 @@ test.describe('Rolling VWAP percentage bands (#282)', () => {
       await chooseDismissal(page, dismissal)
       // Cancel/dismissal leaves storage and rendering untouched.
       expect(await readStoredRaw(page)).toBe(rawBefore)
+      // The draft was previewed on the chart, so let the old bands paint again.
+      await page.waitForTimeout(300)
       const probeAfter = await probeBands(page, { red: BAND_RED })
       expectNear(probeAfter.bands.red.upperY, probeBefore.bands.red.upperY)
     }

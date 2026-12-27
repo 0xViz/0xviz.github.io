@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Slider } from '@/components/ui/slider'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   createDefaultCandleColors,
   sanitizeCandleColors,
@@ -150,13 +151,14 @@ function CandlePartRow({
 function CandleColorsDialogBody({
   savedColors,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   savedColors: CandleColors
   onCancel: () => void
-  onSubmit: (colors: CandleColors) => void
+  onApply: (colors: CandleColors) => void
 }) {
   const [draft, setDraft] = useState<CandleColors>(() => sanitizeCandleColors(savedColors))
+  const save = useSettingsPreview(draft, () => onApply(sanitizeCandleColors(draft)))
 
   return (
     <>
@@ -194,7 +196,10 @@ function CandleColorsDialogBody({
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" size="sm" onClick={() => onSubmit(draft)}>
+        <Button type="button" size="sm" onClick={() => {
+            save()
+            onCancel()
+          }}>
           Save
         </Button>
       </DialogFooter>
@@ -229,10 +234,7 @@ export function CandleColorsDialog({
           <CandleColorsDialogBody
             savedColors={savedColors}
             onCancel={() => onOpenChange(false)}
-            onSubmit={(colors) => {
-              onSave(sanitizeCandleColors(colors))
-              onOpenChange(false)
-            }}
+            onApply={onSave}
           />
         ) : null}
       </DialogContent>
