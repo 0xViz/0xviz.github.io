@@ -14,8 +14,9 @@ import { BTC_CANDLESTICK_CHART_PRESET, BTC_VWAP_WORKSPACE_PRESET } from '../../w
 import { applyWidgetRuntimePatch } from '../../container/widgetRuntime.ts'
 import { CHART_VIEWPORT_VERSION, chartViewportFromSettings, chartViewportSettingsPatch } from './chartViewport.ts'
 import { PRICE_LABEL_INTEGER_FORMAT } from './priceLabelFormat.ts'
+import { resolveAppearance } from '../../workspace/appearance/index.ts'
 import {
-  CANDLESTICK_CHART_ID, CANDLESTICK_CHART_SUPPORTED_DATA, DEFAULT_CHART_SELECTION, EMPTY_SELECTION, alphaColor, applySelection, chartColors, chartConnectorOptions,
+  CANDLESTICK_CHART_ID, CANDLESTICK_CHART_SUPPORTED_DATA, DEFAULT_CHART_SELECTION, EMPTY_SELECTION, alphaColor, applySelection, chartCandleSeriesOptions, chartColors, chartConnectorOptions,
   chartInstrumentOptions, chartLayerSources, chartPaneChrome, chartSelectionFromConfig, chartSelectionPatch, chartWidgetSignature, compatibleConnectors, createChartInstanceStore,
   createIndicatorLayer, cssColorToRgb, defaultChartSelection, instrumentLabel, instrumentsFor, menuAvailability, persistableSelectionPatch, restorableChartLayerSources, restoreChartLayers,
   selectionRequest, serializeChartLayers, toChartCandles,
@@ -111,6 +112,51 @@ eq(darkPane.separatorColor, dark.background, 'dark pane separator rests on the c
 check(darkPane.separatorHoverColor === alphaColor(dark.text, 0.24) && darkPane.separatorHoverColor.endsWith(', 0.24)'), 'dark pane separator hover uses 24% foreground ink')
 eq(creamPane.separatorColor, cream.background, 'cream pane separator rests on the cream chart background')
 check(creamPane.separatorHoverColor === alphaColor(cream.text, 0.24) && creamPane.separatorHoverColor !== cream.paneSeparatorHover && dark.paneSeparatorHover.endsWith(', 0.2)'), 'pane chrome replaces the legacy 20% hover while the analysis layer palette stays compatible')
+
+// AP-2: Body/Border/Wick appearance maps to native candle series colors/flags; Body visibility folds into alpha.
+const themedInput = { background: '#000000', foreground: '#ffffff', mutedForeground: '#888888', up: '#00ff00', down: '#ff0000' }
+const darkOptions = chartCandleSeriesOptions(dark)
+same(darkOptions, {
+  upColor: dark.up, downColor: dark.down, borderVisible: false, borderUpColor: dark.up, borderDownColor: dark.down, wickVisible: true, wickUpColor: dark.up, wickDownColor: dark.down,
+}, 'default candle parts inherit theme --up/--down with Body+Wick visible, Border hidden and 100% exact colors')
+same([dark.candles.body.visible, dark.candles.body.opacity, dark.candles.border.visible, dark.candles.wick.visible], [true, 100, false, true], 'default candle part visibility and opacity match AP-1 defaults')
+same([cream.candles.body.rising, cream.candles.body.falling, cream.candles.wick.rising, cream.candles.wick.falling], [cream.up, cream.down, cream.up, cream.down], 'theme switch re-inherits each part color from the active theme tokens')
+const resolvedParts = resolveAppearance({
+  theme: 'neutral',
+  global: {
+    candleBody: { visible: true, risingColor: '#112233', fallingColor: '#445566', opacity: 50 },
+    candleBorder: { visible: true, risingColor: '#778899', fallingColor: '#aabbcc', opacity: 25 },
+  },
+  tools: { [CANDLESTICK_CHART_ID]: { candleWick: { visible: false, risingColor: '#010203', fallingColor: '#040506', opacity: 0 } } },
+  widgets: {},
+}, { toolId: CANDLESTICK_CHART_ID, widgetId: 'chart-1' })
+same(chartCandleSeriesOptions(chartColors({ ...themedInput, overrides: resolvedParts })), {
+  upColor: 'rgba(17, 34, 51, 0.5)', downColor: 'rgba(68, 85, 102, 0.5)', borderVisible: true,
+  borderUpColor: 'rgba(119, 136, 153, 0.25)', borderDownColor: 'rgba(170, 187, 204, 0.25)',
+  wickVisible: false, wickUpColor: 'rgba(1, 2, 3, 0)', wickDownColor: 'rgba(4, 5, 6, 0)',
+}, 'AP-1 resolved candle parts apply independent rising/falling colors, shared per-part opacity and visibility')
+const hiddenBody = chartCandleSeriesOptions(chartColors({ ...themedInput, overrides: {
+  candleBody: { visible: false, risingColor: '#112233', fallingColor: '#445566', opacity: 100 },
+  candleBorder: { visible: false, risingColor: '#778899', fallingColor: '#aabbcc', opacity: 100 },
+  candleWick: { visible: false, risingColor: '#010203', fallingColor: '#040506', opacity: 100 },
+} }))
+same(hiddenBody, {
+  upColor: 'rgba(17, 34, 51, 0)', downColor: 'rgba(68, 85, 102, 0)', borderVisible: false, borderUpColor: 'rgb(119, 136, 153)', borderDownColor: 'rgb(170, 187, 204)',
+  wickVisible: false, wickUpColor: 'rgb(1, 2, 3)', wickDownColor: 'rgb(4, 5, 6)',
+}, 'hidden Body folds visibility into alpha 0 while Border/Wick use native visibility without losing exact colors')
+const opaqueTheme = chartColors(themedInput), opacityEdge = chartCandleSeriesOptions(chartColors({ ...themedInput, overrides: {
+  candleBody: { opacity: 150 }, candleWick: { opacity: -5 },
+} }))
+same(chartCandleSeriesOptions(opaqueTheme), {
+  upColor: 'rgb(0, 255, 0)', downColor: 'rgb(255, 0, 0)', borderVisible: false, borderUpColor: 'rgb(0, 255, 0)', borderDownColor: 'rgb(255, 0, 0)',
+  wickVisible: true, wickUpColor: 'rgb(0, 255, 0)', wickDownColor: 'rgb(255, 0, 0)',
+}, '100% opacity preserves the exact theme RGB strings for every candle part')
+same([opacityEdge.upColor, opacityEdge.wickUpColor, opacityEdge.wickDownColor], ['rgb(0, 255, 0)', 'rgba(0, 255, 0, 0)', 'rgba(255, 0, 0, 0)'], 'part opacity clamps to 0-100 and 0% folds into alpha 0')
+const legacyColors = chartColors({ ...themedInput, overrides: { candleUpColor: '#123456', candleDownColor: '#abcdef' } })
+same(chartCandleSeriesOptions(legacyColors), {
+  upColor: 'rgb(18, 52, 86)', downColor: 'rgb(171, 205, 239)', borderVisible: false, borderUpColor: 'rgb(0, 255, 0)', borderDownColor: 'rgb(255, 0, 0)',
+  wickVisible: true, wickUpColor: 'rgb(0, 255, 0)', wickDownColor: 'rgb(255, 0, 0)',
+}, 'legacy candleUpColor/candleDownColor overrides keep Body colors while unset Border/Wick colors inherit theme tokens')
 
 const metadata = MODULE_METADATA.find((record) => record.id === CANDLESTICK_CHART_ID)
 check(metadata?.type === 'tool' && metadata.displayName === 'Candlestick Chart' && metadata.version === '0.1.0' && metadata.author === '0xViz', 'Candlestick Chart metadata registered')
@@ -260,6 +306,8 @@ check(headerSource.includes('contentClassName="max-h-64 min-w-[16rem]"') && head
 check(!headerSource.includes('name="layers"') && headerSource.includes("analysisMenuOptions('layer'") && headerSource.includes("group: 'Layers'") && headerSource.includes('indicatorIds.has(id) ? addIndicator(id) : addLayer(id)'), 'Layers options are grouped into the Indicators menu while retaining the existing attach paths')
 check(headerSource.includes('<ChartWalletControl') && headerSource.includes('chartLayerRuntime.setWallet(') && !toolSource.includes('w-64') && !toolSource.includes('data-chart-wallet-panel'), 'wallet picker moves from an absolute plot card to a compact header popover trigger while keeping the runtime callback')
 check(toolSource.includes('chartPaneChrome(') && toolSource.includes('separatorColor: panes.separatorColor') && toolSource.includes('separatorHoverColor: panes.separatorHoverColor'), 'native pane chrome applies the 0xDeck background separator palette over existing chart colors')
+check(toolSource.includes('chartCandleSeriesOptions(colors)') && /function candleOptions[\s\S]{0,200}chartCandleSeriesOptions\(colors\)[\s\S]{0,200}PRICE_LABEL_INTEGER_FORMAT/.test(toolSource), 'candlestick series options compose AP-2 part colors/visibility with the existing integer price format')
+check(toolSource.includes('useResolvedAppearance({ toolId: CANDLESTICK_CHART_ID, widgetId: instanceId })') && toolSource.includes('appearance.candleBody') && toolSource.includes('appearance.candleBorder') && toolSource.includes('appearance.candleWick') && toolSource.includes('series.applyOptions(candleOptions(colors))') && toolSource.includes('chart.addSeries(mod.CandlestickSeries, candleOptions(colors))') && toolSource.includes('MutationObserver(() => applyTheme(chart, series, mod))') && toolSource.includes('if (ready) applyAppearanceRef.current?.()'), 'candle appearance re-applies on chart creation, theme switch and appearance changes')
 check(toolSource.includes('attributionLogo: false') && !toolSource.includes('attributionLogo: true') && !toolSource.includes('data-chart-attribution') && !toolSource.includes('TRADINGVIEW_URL') && !toolSource.includes('ATTRIBUTION_TEXT') && !toolSource.includes('tradingview.com'), 'chart removes the TradingView attribution logo and footer link while the required NOTICE stays published')
 check(uiSource.includes("from '../primitives/dropdown-menu'") && uiSource.includes("from '../primitives/header-select'") && uiSource.includes("from '../primitives/popover'") && uiSource.includes("from '../primitives/tooltip'"), 'chart controls reuse the F0 dropdown, header-select, popover and tooltip primitives')
 check(uiSource.includes('data-chart-wallet-trigger=') && uiSource.includes('<PopoverContent') && uiSource.includes('size="icon-sm"') && uiSource.includes('data-chart-wallet-popover='), 'wallet control renders a compact 24px icon trigger with a portaled popover')
