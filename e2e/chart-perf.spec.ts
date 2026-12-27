@@ -15,7 +15,7 @@ import {
  *
  * 1. A react-grid-layout drag emits a layout change per frame and `App` stores it per frame, so
  *    `App` re-renders during the whole drag. A widget body must **not** re-render with it: its props
- *    (`panelId`, `headerSettings`) are stable, and re-rendering the lightweight-charts and Recharts
+ *    (`panelId`, `headerSettings`) are stable, and re-rendering the lightweight-charts
  *    bodies per mouse move is what made the deck janky. Budget: at most one render of a chart body
  *    over a 24-step drag (the fix renders 0; `bb42a75` rendered ~2 per step, ~48).
  * 2. Persisting a layout must not re-read + `JSON.parse` + merge the whole `0xdeck-workspace`
@@ -78,7 +78,7 @@ test('dragging a panel does not re-render chart bodies or merge the workspace en
   await mockApi(page, new Map())
 
   await page.goto('/')
-  // Six seeded panels, both chart stacks painted.
+  // Six seeded panels, both charts painted.
   await page.waitForFunction(
     () => {
       const items = document.querySelectorAll('.react-grid-item').length
@@ -125,22 +125,12 @@ test('dragging a panel does not re-render chart bodies or merge the workspace en
   console.log(
     `chart body renders — BtcPerpetualChartPanel: ${chartBodyRenders(
       'BtcPerpetualChartPanel',
-    )}, ChartPanel: ${chartBodyRenders('ChartPanel')}, DataTablePanel: ${chartBodyRenders(
-      'DataTablePanel',
     )}; envelope reads: ${envelopeReads}, envelope JSON.parse: ${parsedEnvelopes}`,
   )
 
   expect(
     chartBodyRenders('BtcPerpetualChartPanel'),
     'lightweight-charts bodies must not re-render per drag frame',
-  ).toBeLessThanOrEqual(CHART_BODY_RENDER_BUDGET)
-  expect(
-    chartBodyRenders('ChartPanel'),
-    'Recharts bodies must not re-render per drag frame',
-  ).toBeLessThanOrEqual(CHART_BODY_RENDER_BUDGET)
-  expect(
-    chartBodyRenders('DataTablePanel'),
-    'the data table body must not re-render per drag frame',
   ).toBeLessThanOrEqual(CHART_BODY_RENDER_BUDGET)
   expect(
     parsedEnvelopes,

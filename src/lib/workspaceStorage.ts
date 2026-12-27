@@ -533,7 +533,7 @@ export function updateWorkspaceState(
  * Persists `next` and returns it — or keeps `prev` when the write throws.
  *
  * Mounted widgets take their workspace id from React (`WorkspaceScopeContext`) and pass it
- * explicitly to `notesStorage` / `datasetStorage`, so a failed write cannot retarget them;
+ * explicitly to `notesStorage`, so a failed write cannot retarget them;
  * `resolveActiveWorkspaceId()` (`lib/workspaceScope.ts`) is only the fallback for unmounted and test
  * callers, and it reads the persisted envelope. Keeping `prev` therefore keeps memory and the
  * persisted per-tab active id — and therefore any fallback-scoped write — on the same workspace:

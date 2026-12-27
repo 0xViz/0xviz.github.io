@@ -63,10 +63,9 @@ const serialize = (store) =>
 
 /** Realistic catalog grids by instance-id prefix (`resolvePanelInstance` is not importable outside Vite). */
 const GRIDS = [
-  ['btc-perpetual-chart-', { w: 18, h: 14, minW: 9, minH: 10 }],
-  ['data-table-', { w: 18, h: 12, minW: 9, minH: 7 }],
-  ['kpi-card-', { w: 6, h: 4, minW: 4, minH: 3 }],
-  ['chart-', { w: 12, h: 10, minW: 9, minH: 7 }],
+  ['btc-perpetual-chart-', { w: 24, h: 32, minW: 9, minH: 10 }],
+  ['notes-', { w: 12, h: 32, minW: 8, minH: 8 }],
+  ['market-times-', { w: 10, h: 12, minW: 8, minH: 10 }],
 ]
 
 function lookupPanelGrid(instanceId) {

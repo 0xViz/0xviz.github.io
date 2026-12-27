@@ -1,8 +1,7 @@
 /**
  * Active-workspace accessor for storage keys that are scoped per workspace.
  *
- * A few values used to be single global singletons (`0xdeck-notes`, `0xdeck-data-config`). They are
- * now stored as `<key>:<workspaceId>` so each workspace keeps its own content, while the legacy
+ * `0xdeck-notes` used to be a single global value. It is now stored as `<key>:<workspaceId>` so each workspace keeps its own content, while the legacy
  * singleton keeps belonging to the pre-existing **Workspace 1**.
  *
  * Mounted widgets never resolve their scope here: they read the workspace id of the panel tree from

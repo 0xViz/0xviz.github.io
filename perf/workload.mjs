@@ -6,10 +6,10 @@
  * (`perf/compare.mjs`) and the Playwright regression spec (`e2e/chart-perf.spec.ts`):
  *
  * - the seeded `0xdeck-workspace` payload, in two variants: `single` — 6 panels (2 BTC perp
- *   charts, 2 Recharts charts, a data table and a KPI card, i.e. a realistic heavy workspace) — and
+ *   charts, 3 Market Times panels and a Notes panel) — and
  *   `multi` — the same workspace plus 4 more chart workspaces (23 panels), which is the dimension
  *   the #199 envelope cost (parse + merge + serialize) scales with,
- * - the per-widget settings (dataset / interval / time range) seeded as localStorage,
+ * - the per-widget settings (exchange / interval / indicators) seeded as localStorage,
  * - the `/api/*` mock responses (identical bytes in both runs),
  * - the in-page instrumentation (long tasks, frames, localStorage/JSON traffic, React commits).
  *
@@ -20,19 +20,19 @@
 export const PANEL_IDS = {
   btcA: 'btc-perpetual-chart-aaa111',
   btcB: 'btc-perpetual-chart-bbb222',
-  chartA: 'chart-aaa111',
-  chartB: 'chart-bbb222',
-  table: 'data-table-aaa111',
-  kpi: 'kpi-card-aaa111',
+  timesA: 'market-times-aaa111',
+  timesB: 'market-times-bbb222',
+  notes: 'notes-aaa111',
+  timesC: 'market-times-ccc333',
 }
 
 export const PANEL_ORDER = [
   PANEL_IDS.btcA,
   PANEL_IDS.btcB,
-  PANEL_IDS.chartA,
-  PANEL_IDS.chartB,
-  PANEL_IDS.table,
-  PANEL_IDS.kpi,
+  PANEL_IDS.timesA,
+  PANEL_IDS.timesB,
+  PANEL_IDS.notes,
+  PANEL_IDS.timesC,
 ]
 
 /**
@@ -45,10 +45,10 @@ export const PANEL_ORDER = [
 export const PANEL_LAYOUT = [
   { i: PANEL_IDS.btcA, x: 0, y: 0, w: 18, h: 24, minW: 9, minH: 10 },
   { i: PANEL_IDS.btcB, x: 18, y: 0, w: 18, h: 24, minW: 9, minH: 10 },
-  { i: PANEL_IDS.chartA, x: 0, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
-  { i: PANEL_IDS.chartB, x: 12, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
-  { i: PANEL_IDS.table, x: 24, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
-  { i: PANEL_IDS.kpi, x: 0, y: 38, w: 8, h: 8, minW: 3, minH: 6 },
+  { i: PANEL_IDS.timesA, x: 0, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
+  { i: PANEL_IDS.timesB, x: 12, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
+  { i: PANEL_IDS.notes, x: 24, y: 24, w: 12, h: 14, minW: 4, minH: 8 },
+  { i: PANEL_IDS.timesC, x: 0, y: 38, w: 8, h: 8, minW: 3, minH: 6 },
 ]
 
 /** Legacy (pre-multi-workspace) `0xdeck-workspace` payload, readable by both revisions. */
@@ -72,17 +72,17 @@ const EXTRA_WORKSPACES = {
   'ws-2': [
     'btc-perpetual-chart-w2a11',
     'btc-perpetual-chart-w2b22',
-    'chart-w2a11',
-    'data-table-w2a11',
+    'market-times-w2a11',
+    'notes-w2a11',
   ],
-  'ws-3': ['btc-perpetual-chart-w3a11', 'chart-w3a11', 'chart-w3b22', 'chart-w3c33', 'kpi-card-w3a11'],
+  'ws-3': ['btc-perpetual-chart-w3a11', 'market-times-w3a11', 'market-times-w3b22', 'market-times-w3c33', 'market-times-w3a11'],
   'ws-4': [
     'btc-perpetual-chart-w4a11',
     'btc-perpetual-chart-w4b22',
-    'chart-w4a11',
-    'data-table-w4a11',
+    'market-times-w4a11',
+    'notes-w4a11',
   ],
-  'ws-5': ['btc-perpetual-chart-w5a11', 'btc-perpetual-chart-w5b22', 'chart-w5a11', 'kpi-card-w5a11'],
+  'ws-5': ['btc-perpetual-chart-w5a11', 'btc-perpetual-chart-w5b22', 'market-times-w5a11', 'market-times-w5a11'],
 }
 
 /** Every panel of the multi-workspace seed, Workspace 1 included. */
@@ -125,17 +125,12 @@ export function multiWorkspacePayload() {
   }
 }
 
-/** Per-widget settings seeded in both runs (identical dataset + market interval everywhere). */
+/** Per-widget settings seeded in both runs (identical market interval everywhere). */
 export function seededSettings() {
   const panelIds = MULTI_WORKSPACE_PANEL_IDS
-  const datasetPanels = panelIds.filter(
-    (id) => id.startsWith('chart-') || id.startsWith('data-table-') || id.startsWith('kpi-card-'),
-  )
   const marketPanels = panelIds.filter((id) => id.startsWith('btc-perpetual-chart-'))
 
   return {
-    '0xdeck-widget-datasets': Object.fromEntries(datasetPanels.map((id) => [id, 'trades'])),
-    '0xdeck-widget-time-ranges': Object.fromEntries(datasetPanels.map((id) => [id, '1h'])),
     '0xdeck-widget-market-intervals': Object.fromEntries(marketPanels.map((id) => [id, '1m'])),
     '0xdeck-widget-market-exchanges': Object.fromEntries(marketPanels.map((id) => [id, 'binance'])),
     // Daily VWAP on: the initial candle request then goes through the context endpoint, which is
@@ -155,7 +150,7 @@ export const VIEWPORT = { width: 1600, height: 1000 }
 const CANDLE_COUNT = 720
 const CANDLE_BASE_TIME = 1_700_000_000
 
-/** Deterministic 1m candles + Recharts series; identical for every run and both revisions. */
+/** Deterministic 1m candles; identical for every run and both revisions. */
 export function marketCandles(interval = '1m') {
   const candles = []
   for (let i = 0; i < CANDLE_COUNT; i += 1) {
@@ -175,29 +170,6 @@ export function marketCandles(interval = '1m') {
   return candles
 }
 
-const SERIES_POINTS = marketCandles().map((candle) => ({ x: candle.time, y: candle.close }))
-
-const TABLES = [
-  { name: 'trades', kind: 'file', file_count: 1, row_count: 5000 },
-  { name: 'prediction_price', kind: 'file', file_count: 1, row_count: 5000 },
-]
-
-const PREVIEW = {
-  name: 'trades',
-  columns: ['time', 'symbol', 'price', 'size'],
-  rows: Array.from({ length: 50 }, (_, i) => [CANDLE_BASE_TIME + i, 'BTCUSDT', 30000 + i, 1.5]),
-}
-
-const SCHEMA = {
-  name: 'trades',
-  schema: [
-    { name: 'time', type: 'TIMESTAMP' },
-    { name: 'symbol', type: 'VARCHAR' },
-    { name: 'price', type: 'DOUBLE' },
-    { name: 'size', type: 'DOUBLE' },
-  ],
-}
-
 /**
  * Mock of every `/api/*` route the seeded workspace touches. Returns the response for one request
  * so both revisions receive identical bytes; `null` means "not mocked".
@@ -205,26 +177,6 @@ const SCHEMA = {
 export function mockApiResponse(pathname, search) {
   const params = new URLSearchParams(search)
   const interval = params.get('interval') ?? '1m'
-
-  if (pathname === '/api/health') return { status: 'ok', parquet_folder: '/tmp/perf-mock.parquet' }
-  if (pathname === '/api/datasets') return { datasets: TABLES }
-  if (/^\/api\/datasets\/[^/]+\/preview$/.test(pathname)) return PREVIEW
-  if (/^\/api\/datasets\/[^/]+\/series$/.test(pathname)) {
-    return { name: 'trades', x_column: 'time', y_column: 'price', points: SERIES_POINTS }
-  }
-  if (/^\/api\/datasets\/[^/]+\/schema$/.test(pathname)) return SCHEMA
-  if (/^\/api\/datasets\/[^/]+\/kpi$/.test(pathname)) {
-    return {
-      name: 'trades',
-      metric_column: 'price',
-      aggregation: 'last',
-      range: '1h',
-      value: 30500,
-      row_count: 100,
-      as_of: CANDLE_BASE_TIME,
-    }
-  }
-  if (pathname === '/api/settings') return { parquet_folder: '/tmp/perf-mock.parquet', folder_ready: true }
 
   if (pathname.endsWith('/klines/history')) {
     return { symbol: 'BTCUSDT', interval, candles: [] }

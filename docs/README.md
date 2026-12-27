@@ -8,7 +8,7 @@ Guides for building and extending the 0xDeck market research workspace canvas.
 |-------|----------------|
 | [../README.md](../README.md) | Product overview, quick start, custom widget path |
 | [WIDGET-STANDARD.md](./WIDGET-STANDARD.md) | Normative widget rules (registry, data, states, DoD) |
-| [WIDGET-GUIDE.md](./WIDGET-GUIDE.md) | How-to: add widgets, wire Parquet data |
+| [WIDGET-GUIDE.md](./WIDGET-GUIDE.md) | How-to: add widgets, wire data |
 | [CHART-OBJECT-STANDARD.md](./CHART-OBJECT-STANDARD.md) | Normative chart tool / indicator rules: capability matrix, color picker, mouse, settings, persistence, primitive redraw lifecycle, performance/cost contracts, feature parity |
 | [CHART-PERFORMANCE-AUDIT.md](./CHART-PERFORMANCE-AUDIT.md) | Per-object performance inventory and audit: what each chart object costs today, measured evidence, unmeasured risks and follow-up register |
 | [MARKETLENS-LIQUIDATION-LEVELS.md](./MARKETLENS-LIQUIDATION-LEVELS.md) | Live **price-level** profiles: Liquidation Levels plus the stop-loss / take-profit trigger-order profiles, their MarketLens Hyperliquid L4 sources and protocol (incl. verified TPSL semantics), rendering/cost contract, settings/persistence, and the PR #279 shared-module convergence note |
@@ -50,17 +50,10 @@ measured values; never widen a Linux tolerance to make another platform pass.
 
 ## Typical workflows
 
-**Load your data**
-
-1. Start backend → `uvicorn app.main:app --reload --port 57342`
-2. Start frontend → `npm run dev` (http://localhost:57341)
-3. **Data source** → absolute path to your Parquet folder → Save
-4. Registry refreshes automatically
-
 **Build a workspace**
 
-1. Add a widget: Chart, KPI Card, Data Table, Notes, Market Times, Dashboard, Reports, **BTC Perp**
-2. Use the dropdowns in the widget header for dataset, columns, time range, metric, and aggregation (BTC Perp: exchange, interval, indicators, tools)
+1. Add a widget: Notes, Market Times, **BTC Perp**
+2. Use the dropdowns in the BTC Perp header for exchange, interval, indicators and tools
 3. Drag, resize, stack panels — layout persists in `localStorage`
 4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the header **Screen Lock** button to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
 
@@ -75,24 +68,6 @@ measured values; never widen a Linux tolerance to make another platform pass.
 
 | Widget | Live data | Notes |
 |--------|-----------|-------|
-| Data Table | Parquet preview | Column picker, workspace defaults |
-| Chart | Line series | Per-widget dataset + time range |
-| KPI Card | `/kpi` API | Metric, aggregation, range dropdown |
-| Dashboard | KPI + chart + table | Combined panel |
-| Reports | Preview tab | Export mock; saved queries planned |
 | Notes | localStorage | Markdown edit + preview |
 | Market Times | — | Exchange sessions, open/close countdown |
-| BTC Perp | REST klines + WebSocket relay (Binance USD-M / Hyperliquid); Position Markers from the global Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |
-
-## Data layout
-
-```
-your-data-folder/
-├── market_ticks.parquet      # flat file dataset
-├── trades/                   # stream (nested parquet)
-│   └── **/*.parquet
-└── prediction_price/
-    └── **/*.parquet
-```
-
-Streams are auto-discovered as top-level subfolders with parquet files inside.
+| BTC Perp | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the global Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |

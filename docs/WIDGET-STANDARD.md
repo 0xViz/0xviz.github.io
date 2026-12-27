@@ -24,9 +24,9 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 
 ## Identity and instances
 
-- **`id`** is the template id only (e.g. `chart`, `my-tool`).
+- **`id`** is the template id only (e.g. `notes`, `my-tool`).
 - **Runtime instance id** = `{templateId}-{randomSuffix}` (see `createPanelInstance()` in `panels.ts`).
-- **Per-instance state** (dataset, range, KPI config, layout slot) is keyed by **`panelId`** (the instance id).
+- **Per-instance state** (settings, layout slot) is keyed by **`panelId`** (the instance id).
 - Use **`stateScope: 'workspace'`** only when state is intentionally shared across all instances (e.g. Notes workspace). Default is **`'instance'`**.
 
 ---
@@ -42,17 +42,11 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 
 - **`headerSettings` in the registry is the single source of truth** for which header fields appear.
 - Do not enable a field the body does not support.
-- Parquet widgets register live values via **`useParquetWidgetSettings({ headerSettings, panelId, … })`**.
 - BTC Perp registers exchange, interval, indicators, and tools via **`useMarketWidgetSettings`**.
 - `PanelHeaderControls` renders the shared header in the order Exchange | Timeframe | Indicators | Tools. BTC Perp sets `hideHeaderTitle` so the static title label is not rendered; the row starts with the Exchange dropdown and the close button stays right-aligned.
 
 | Field | Meaning |
 |-------|---------|
-| `dataset` | Dataset picker |
-| `timeRange` | Time range picker |
-| `columns` | Column multi-select (table) |
-| `metric` | KPI metric column |
-| `aggregation` | KPI aggregation |
 | `exchange` | Market exchange picker (BTC Perp: Binance, Hyperliquid) |
 | `interval` | Candle interval (`1m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `1d`, `1w`) for live market widgets |
 | `indicators` | Market indicator multi-select (BTC Perp; availability is interval-specific) |
@@ -71,20 +65,15 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 
 **REST query sources** (metadata labels; hooks fetch today via `api/client.ts`):
 
-- `preview` — tabular preview
-- `series` — chart series
-- `schema` — column schema
-- `kpi` — KPI endpoint
 - `candles` — Binance BTC perpetual klines (`/api/market/binance/usdm/btcusdt/klines`)
 
 **Stream:** `channel` or `channels` must match `/api/ws/{channel}` (see `src/widgets/stream/`). **BTC Perpetual** (`btc-perpetual-chart`) uses `query-and-stream`: REST klines + context endpoints for VWAP, fixed-range volume profile source (`/klines/volume-profile`), and one WebSocket relay channel per interval (`binance.usdm.btcusdt.kline.{interval}`), shared by every instance that renders it (one live connection per channel, never one per panel). Indicator availability is timeframe-specific (see README BTC Perpetual section). Instance interval, indicators, rolling VWAP, and drawing tools persist via the `0xdeck-widget-market-*` and related keys in [AGENTS.md](../AGENTS.md).
 
 ---
 
-## Data states (Parquet-backed widgets)
+## Data states
 
-- Hook state types use **`WidgetDataState<TReady>`** (`src/widgets/data/types.ts`).
-- **Non-ready** (`loading`, `offline`, `no-folder`, `empty`, `error`) → **`WidgetDataStateView`** with optional `loadingFallback`.
+- **Non-ready** (`WidgetDataNotReadyState`: `loading`, `error`) → **`WidgetDataStateView`** with optional `loadingFallback`.
 - **`ready`** content is rendered only in the widget component.
 - **Do not** show mock or placeholder market data as a fallback when real data is unavailable.
 
@@ -94,7 +83,7 @@ Non-data widgets (`data.kind: 'none'`) do not require `WidgetDataStateView`.
 
 ## Persistence
 
-- Instance settings use existing storage keyed by **`panelId`** (`0xdeck-widget-datasets`, `0xdeck-widget-time-ranges`, `0xdeck-widget-market-intervals`, etc.).
+- Instance settings use existing storage keyed by **`panelId`** (`0xdeck-widget-market-intervals`, etc.).
 - **New** workspace keys must use the **`0xdeck-`** prefix.
 - **Changing a template `id`** breaks saved layouts and stored settings that reference old instance prefixes — treat `id` as stable.
 

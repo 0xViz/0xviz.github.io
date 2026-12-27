@@ -25,12 +25,8 @@ import { MyWidgetPanel } from '@/MyWidgetPanel'
   component: MyWidgetPanel,
   grid: { x: 0, y: 0, w: 8, h: 8, minW: 6, minH: 6 },
   headerSettings: {
-    dataset: false,
-    timeRange: false,
-    columns: false,
-    metric: false,
-    aggregation: false,
     interval: false,
+    indicators: false,
   },
   stateScope: 'instance',
   data: { kind: 'none' },
@@ -39,7 +35,7 @@ import { MyWidgetPanel } from '@/MyWidgetPanel'
 
 ## When you need data
 
-- **REST** — set `data: { kind: 'rest', queries: ['preview'] }` (or `series`, `schema`, `kpi`); wire hooks per [WIDGET-GUIDE.md](../../docs/WIDGET-GUIDE.md); use `WidgetDataStateView` for non-ready states.
+- **REST** — set `data: { kind: 'rest', queries: ['candles'] }`; wire data loading per [WIDGET-GUIDE.md](../../docs/WIDGET-GUIDE.md); use `WidgetDataStateView` for non-ready states.
 - **Stream** — `data: { kind: 'stream', channel: 'your.channel' }` and `WidgetStreamClient` in [src/widgets/stream/](../../src/widgets/stream/).
 - **REST + live** — `data: { kind: 'query-and-stream', queries: [...], channel | channels }` (see **BTC Perpetual** for a full history + stream example).
 

@@ -16,7 +16,7 @@ universal budget. The normative rules this audit feeds are in
 | Not live | #264 (inactive-indicator/history-application work) and #265 (Box visible-part rendering) are **open and unmerged**. Nothing in this page describes them as shipped; where they change a contract it is marked *planned*. |
 | Audit method | read-only reading of the current source, tests and existing evidence; static counting of calls and complexity. **No benchmark, build, browser run or `npm` command was executed for this page.** |
 | Evidence used | committed `perf/evidence/rolling-vwap-band-2026-11-23T03-29-57-093Z-fbd3dce1d139.json`; the repository tests listed per object; the external research record `/srv/0xdeck-research/box-offscreen-20261123/REPORT.md` (98 raw cells under `raw/`, harness and run script hashes recorded there — not part of this repository) |
-| Out of scope | Parquet/Recharts widgets, backend providers, preview/deploy infrastructure, any colour/layout/setting change, any library upgrade |
+| Out of scope | Widgets other than BTC Perp, backend providers, preview/deploy infrastructure, any colour/layout/setting change, any library upgrade |
 
 Everything below is written against the current code. A claim about *source complexity* is a
 source-level fact; a claim about *time* is only made where an existing record measured it, with its

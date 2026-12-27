@@ -12,10 +12,8 @@ Most market tools force a fixed workflow. 0xDeck gives you a surface you can res
 
 ## What you can build
 
-- Research dashboards
 - Strategy monitoring panels
 - Bot control surfaces
-- Dataset explorers
 - Trade review workspaces
 - Custom market workflows
 
@@ -24,11 +22,10 @@ Most market tools force a fixed workflow. 0xDeck gives you a surface you can res
 | Area | Details |
 |------|---------|
 | **Canvas** | Blank draggable workspace; resize, overlap, stack, and persist panels |
-| **Backend** | FastAPI + DuckDB — flat `.parquet` files and nested **streams** (`trades`, `prediction_price`, …) |
-| **Widgets** | Data Table, Chart, KPI Card, Dashboard, Reports (preview), Notes, Market Times, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
+| **Backend** | Optional FastAPI service; the BTC chart runs without it, Binance liquidations need it |
+| **Widgets** | Notes, Market Times, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
 | **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
 | **Custom widgets** | Add your own panels through `WIDGET_REGISTRY` (`src/widgets/registry/`) |
-| **Data binding** | Per-widget dataset, columns, time range (`15m`–`7d`), KPI metric + aggregation |
 | **Themes** | 7 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light) |
 | **Persistence** | Workspace layout + widget config in `localStorage` (`0xdeck-*` keys) |
 
@@ -70,22 +67,15 @@ npm run dev
 
 Open [http://localhost:57341](http://localhost:57341).
 
-### 2. Backend (Parquet data)
+### 2. Backend (optional, Binance liquidations)
 
 ```bash
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/generate_sample.py   # optional — writes data/sample/market_ticks.parquet
 uvicorn app.main:app --reload --port 57342
 ```
-
-### 3. Connect data in the UI
-
-**Data source** → set your Parquet folder (absolute path) → **Save**. Registry refreshes automatically.
-
-Add widgets, then use the header dropdowns on each panel to set dataset, columns, time range, and aggregation.
 
 ## BTC Perpetual widget
 
@@ -164,12 +154,10 @@ The outer workspace (`main.workspace-scroller` in `App.tsx`) scrolls vertically 
 src/
   App.tsx                  Shell, grid, header
   panels.ts                Widget catalog + instance ids
-  context/ParquetDataContext.tsx
   api/client.ts            Backend client
   *Panel.tsx               Widget bodies
 backend/
   app/                     FastAPI + DuckDB
-  scripts/generate_sample.py
 docs/                      Guides (see docs/README.md)
 ```
 
@@ -180,9 +168,6 @@ docs/                      Guides (see docs/README.md)
 | `src/layoutStorage.ts` | Workspace layout persistence (app adapter over `src/lib/workspaceStorage.ts`) |
 | `src/lib/workspaceStorage.ts` | Pure workspace persistence core (grid migration, restore/patch, load/save) |
 | `src/lib/workspaceScope.ts` | Fallback active-workspace accessor for workspace-scoped storage keys (mounted widgets pass their workspace id explicitly) |
-| `src/datasetStorage.ts` | Per-widget dataset + per-workspace Data Table defaults |
-| `src/timeRangeStorage.ts` | Per-widget time range |
-| `src/kpiStorage.ts` | KPI metric + aggregation per widget |
 | `backend/.canvas-state.json` | Parquet folder path (gitignored) |
 
 ## Credits
@@ -191,7 +176,6 @@ docs/                      Guides (see docs/README.md)
 |---------|------|---------|
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable widget grid | MIT |
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
-| [Recharts](https://recharts.org) | Charts | MIT |
 
 See `package.json` for the full dependency list. Third-party packages keep their original licenses.
 
