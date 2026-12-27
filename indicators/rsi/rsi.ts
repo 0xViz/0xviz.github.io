@@ -7,6 +7,7 @@ export const RSI_ID = 'rsi'
 export const RSI_DEFAULT_PERIOD = 14
 export const RSI_DEFAULT_UPPER = 70
 export const RSI_DEFAULT_LOWER = 30
+export const RSI_DEFAULT_THRESHOLD_GLOW = true
 export const RSI_NEUTRAL = 50
 const MIN_PERIOD = 2, MAX_PERIOD = 200, MIN_LEVEL = 0, MAX_LEVEL = 100
 const INPUTS: readonly IndicatorInput[] = [{ key: 'candles', source: 'data', dataType: 'candles', fields: ['close'] }]
@@ -14,6 +15,7 @@ const PARAMETERS: readonly IndicatorParameterDefinition[] = [
   { key: 'period', label: 'Period', type: 'number', defaultValue: RSI_DEFAULT_PERIOD, min: MIN_PERIOD, max: MAX_PERIOD },
   { key: 'upper', label: 'Upper threshold', type: 'number', defaultValue: RSI_DEFAULT_UPPER, min: MIN_LEVEL, max: MAX_LEVEL },
   { key: 'lower', label: 'Lower threshold', type: 'number', defaultValue: RSI_DEFAULT_LOWER, min: MIN_LEVEL, max: MAX_LEVEL },
+  { key: 'thresholdGlow', label: 'Threshold glow', type: 'boolean', defaultValue: RSI_DEFAULT_THRESHOLD_GLOW },
 ]
 const OUTPUTS = [{ key: 'value', label: 'RSI', kind: 'line' }] as const
 const isCandle = (value: IndicatorValue): value is Candle => 'openTime' in value
@@ -27,6 +29,7 @@ function createCalculation(parameters: IndicatorParameters): IndicatorCalculatio
   const requestedPeriod = parameters.period ?? RSI_DEFAULT_PERIOD
   const upper = parameters.upper ?? RSI_DEFAULT_UPPER
   const lower = parameters.lower ?? RSI_DEFAULT_LOWER
+  const thresholdGlow = parameters.thresholdGlow ?? RSI_DEFAULT_THRESHOLD_GLOW
   if (typeof requestedPeriod !== 'number' || !Number.isInteger(requestedPeriod) || requestedPeriod < MIN_PERIOD || requestedPeriod > MAX_PERIOD) {
     throw new Error(`RSI period must be an integer between ${MIN_PERIOD} and ${MAX_PERIOD}.`)
   }
@@ -35,6 +38,7 @@ function createCalculation(parameters: IndicatorParameters): IndicatorCalculatio
     || upper < MIN_LEVEL || lower < MIN_LEVEL || upper > MAX_LEVEL || lower > MAX_LEVEL || upper <= lower) {
     throw new Error(`RSI thresholds must satisfy ${MIN_LEVEL} <= lower < upper <= ${MAX_LEVEL}.`)
   }
+  if (typeof thresholdGlow !== 'boolean') throw new Error('RSI thresholdGlow must be a boolean.')
   const times: number[] = [], closes: number[] = [], values: Array<number | null> = []
   const averageGains: number[] = [], averageLosses: number[] = []
   function recompute(from: number): void {

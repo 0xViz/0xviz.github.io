@@ -127,6 +127,7 @@ const emaLayer = createIndicatorLayer([], ema)
 same(emaLayer.attachment, { id: 'ema-1', moduleId: 'ema', placement: 'overlay', settings: { period: 13 }, visible: true }, 'adding EMA creates an overlay layer with parameter defaults'); same(emaLayer.descriptors, ema.outputs, 'indicator layer uses the module output descriptors')
 const rsiLayer = createIndicatorLayer([emaLayer], rsi), secondRsi = createIndicatorLayer([emaLayer, rsiLayer], rsi)
 same([rsiLayer.attachment.id, rsiLayer.attachment.paneOrder, secondRsi.attachment.id, secondRsi.attachment.paneOrder], ['rsi-1', 1, 'rsi-2', 2], 'pane indicators get unique ids and sequential pane order')
+same(rsiLayer.attachment.settings, { period: 14, upper: 70, lower: 30, thresholdGlow: true }, 'RSI layer seeds thresholdGlow true with parameter defaults')
 same(createIndicatorLayer([], distance).attachment.settings, {}, 'distance layer carries no own parameters; upstream defaults come from indicator metadata')
 eq(createIndicatorLayer([rsiLayer, secondRsi], rsi).attachment.id, 'rsi-3', 'adding after a removal avoids reusing an existing layer id')
 // Preset layer parsing, runtime layer defaults and persistence serialization.
