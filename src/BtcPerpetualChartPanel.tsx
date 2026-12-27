@@ -366,10 +366,10 @@ import {
   buildAggregatedLiquidationsBucketRequest,
   describeAggregatedLiquidationsBucketError,
   describeAggregatedLiquidationsBucketNotice,
-  fetchAggregatedLiquidationsBuckets,
   nextAggregatedLiquidationsBucketsAfterError,
   type AggregatedLiquidationsBucketsState,
 } from '@/market/aggregatedLiquidationsBuckets'
+import { readLiquidationBuckets, retainLiquidationBuckets } from '@/market/liquidationBuckets'
 import {
   createAggregatedLiquidationsChartOverlay,
   type AggregatedLiquidationsChartOverlay,
@@ -3787,6 +3787,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     mergeLiquidationEventMarkEventsIntoBuffer,
   ])
 
+  useEffect(() => {
+    if (liquidationsEnabled) return retainLiquidationBuckets()
+  }, [liquidationsEnabled])
+
   // The bucket query replaces its whole array, so refreshing the live edge
   // cannot double-count. A fixed interval (rather than a per-event debounce)
   // keeps the newest bucket fresh while it is still filling.
@@ -3824,12 +3828,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
     void (async () => {
       try {
-        const response = await fetchAggregatedLiquidationsBuckets({
-          interval,
-          from: request.from,
-          to: request.to,
-          signal: controller.signal,
-        })
+        const response = await readLiquidationBuckets(
+          { interval, from: request.from, to: request.to },
+          controller.signal,
+        )
         if (controller.signal.aborted) return
         if (generation !== loadGenerationRef.current) return
         setLiquidationBuckets({
@@ -3843,7 +3845,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         })
         setLiquidationCoverageNotice({
           interval,
-          message: describeAggregatedLiquidationsBucketNotice(request, response),
+          message:
+            response.historyError === undefined
+              ? describeAggregatedLiquidationsBucketNotice(request, response)
+              : describeAggregatedLiquidationsBucketError(response.historyError),
         })
       } catch (error) {
         if (controller.signal.aborted) return
