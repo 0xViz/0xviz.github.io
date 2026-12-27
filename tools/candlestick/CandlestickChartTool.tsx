@@ -3,7 +3,8 @@ import type { CandlestickData, CandlestickSeriesPartialOptions, ChartOptions, De
 import { TIMEFRAMES, candleSeriesKey, type Candle, type DataSelection, type Tool, type ToolViewProps } from '../../contracts/index.ts'
 import { moduleRegistry } from '../../app/modules.ts'
 import type { IndicatorSubscription } from '../../engine/index.ts'
-import { ChartControlProvider, ChartMenu, ChartWalletControl, DrawingSurface, LayerSurface, type LayerSourceSelect } from '../../ui/chart/ChartAnalysisUi'
+import { ChartControlProvider, ChartIndicatorsMenu, ChartMenu, ChartWalletControl, DrawingSurface, type LayerSourceSelect, type LayerSurfaceItem } from '../../ui/chart/ChartAnalysisUi'
+import { ChartObjectSettingsDialog } from '../../ui/chart/ChartObjectSettingsDialog'
 import { WalletPicker } from '../../ui/wallet-picker/index.ts'
 import { CHART_ANALYSIS_MODULES } from '../chart/analysisModules.ts'
 import { analysisMenuOptions, subscribeChartViewRedraw, type ChartLayerSeries } from '../chart/chartHost.ts'
@@ -98,6 +99,27 @@ export function resolveChartViewportRestoreRange(viewport: ChartViewport, candle
 
 // Per-logical-mount chart widget state shared by the Tool Header menus and Body; released on last unmount.
 const chartStore = createChartInstanceStore(moduleRegistry)
+interface ChartObjectViewState { readonly indicatorStates: Readonly<Record<string, { readonly status: IndicatorLayerStatus; readonly message: string }>>; readonly layerView: ChartLayerSessionSnapshot | null }
+const EMPTY_CHART_OBJECT_VIEW: ChartObjectViewState = { indicatorStates: {}, layerView: null }
+const chartObjectViews = new Map<string, { state: ChartObjectViewState; listeners: Set<() => void> }>()
+const chartLayerSessions = new Map<string, ChartLayerSession>()
+function updateChartObjectView(instanceId: string, patch: Partial<ChartObjectViewState>) {
+  const entry = chartObjectViews.get(instanceId) ?? { state: EMPTY_CHART_OBJECT_VIEW, listeners: new Set<() => void>() }
+  const next = { ...entry.state, ...patch }
+  if (next.indicatorStates === entry.state.indicatorStates && next.layerView === entry.state.layerView) return
+  chartObjectViews.set(instanceId, { state: next, listeners: entry.listeners })
+  for (const listener of [...entry.listeners]) listener()
+}
+function subscribeChartObjectView(instanceId: string, listener: () => void) {
+  const entry = chartObjectViews.get(instanceId) ?? { state: EMPTY_CHART_OBJECT_VIEW, listeners: new Set<() => void>() }
+  chartObjectViews.set(instanceId, entry)
+  entry.listeners.add(listener)
+  return () => { entry.listeners.delete(listener) }
+}
+function useChartObjectView(instanceId: string): ChartObjectViewState {
+  const subscribe = useCallback((listener: () => void) => subscribeChartObjectView(instanceId, listener), [instanceId])
+  return useSyncExternalStore(subscribe, () => chartObjectViews.get(instanceId)?.state ?? EMPTY_CHART_OBJECT_VIEW, () => EMPTY_CHART_OBJECT_VIEW)
+}
 const selectionListeners = new Map<string, Set<() => void>>()
 const restoreOptions = { registry: moduleRegistry, indicators: CHART_ANALYSIS_MODULES.indicators, layerModules: CHART_LAYER_MODULES, createLayerAttachment: createChartLayerAttachment }
 const notifySelection = (instanceId: string) => { for (const listener of selectionListeners.get(instanceId) ?? []) listener() }
@@ -142,11 +164,14 @@ function layerSourceForFamily(layers: readonly ChartLayerSeries[], family: Layer
   return { connectorId: defaults.connectorId, dataType: family === 'liquidations' ? 'liquidations' : 'priceLevels', instrument: defaults.instrument }
 }
 
-/** Tool Header menus: one 0xDeck single-row 24px header — fixed-width Exchange/Symbol/Timeframe/Indicators/Tools selects with full labels, grouped Indicators + Layers menu and the wallet popover when position markers are attached. */
+/** Tool Header menus: one 0xDeck single-row 24px header — fixed-width Exchange/Symbol/Timeframe/Indicators/Tools selects with full labels, 0xDeck Indicators menu for active indicator/layer controls and settings, and the wallet popover when position markers are attached. */
 export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
   const [selection, update] = useChartSelection(instanceId)
   const runtime = useWidgetRuntime()
   const analysis = useChartAnalysis(instanceId)
+  const { indicatorStates, layerView } = useChartObjectView(instanceId)
+  const [settingsLayerId, setSettingsLayerId] = useState<string | null>(null)
+  const indicatorsTriggerId = `chart-indicators-trigger-${instanceId}`
   const enabled = menuAvailability(selection)
   const connectors = chartConnectorOptions(moduleRegistry)
   const instruments = chartInstrumentOptions(moduleRegistry, selection.connectorId)
@@ -160,11 +185,12 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
   const positionMarkersAttached = analysis.layers.some((layer) => chartLayerDefinition(layer.attachment.moduleId)?.family === 'position-markers')
   const selectionOptions = (options: readonly { readonly value: string; readonly label: string; readonly disabled?: boolean; readonly reason?: string }[]) =>
     options.map((option) => ({ id: option.value, label: option.label, disabled: option.disabled, reason: option.reason }))
+  const persistLayers = () => runtime.update({ settings: { layers: serializeChartLayers(chartAnalysisState(instanceId).layers) } })
   const addIndicator = (moduleId: string) => {
     const indicator = CHART_ANALYSIS_MODULES.indicators.find((candidate) => candidate.identity.id === moduleId)
     if (!indicator) return
     attachAnalysisLayer(instanceId, createIndicatorLayer(analysis.layers, indicator))
-    runtime.update({ settings: { layers: serializeChartLayers(chartAnalysisState(instanceId).layers) } })
+    persistLayers()
   }
   const addLayer = (moduleId: string) => {
     const created = createChartLayerAttachment(analysis.layers, moduleId), family = chartLayerDefinition(moduleId)?.family
@@ -173,7 +199,56 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
       ? { ...created, attachment: { ...created.attachment, source: layerSourceForFamily(analysis.layers, family) as unknown as DataSelection } }
       : created
     attachAnalysisLayer(instanceId, layer)
-    runtime.update({ settings: { layers: serializeChartLayers(chartAnalysisState(instanceId).layers) } })
+    persistLayers()
+  }
+  const updateLayerSource = (family: LayerFamily, source: { readonly connectorId: string; readonly instrument: string }) => {
+    const dataType = family === 'liquidations' ? 'liquidations' : 'priceLevels'
+    for (const layer of chartAnalysisState(instanceId).layers) if (chartLayerDefinition(layer.attachment.moduleId)?.family === family) {
+      attachAnalysisLayer(instanceId, { ...layer, attachment: { ...layer.attachment, source: { ...source, dataType } as unknown as DataSelection } })
+    }
+    persistLayers()
+  }
+  const liquidationOptions = liquidationSourceOptions(metadata, selection.instrument || DEFAULT_LIQUIDATIONS_SOURCE.instrument)
+  const priceLevelsOptions = priceLevelsSourceOptions(metadata)
+  const currentLiquidationSource = layerView?.sources.liquidations ?? DEFAULT_LIQUIDATIONS_SOURCE
+  const currentPriceLevelsSource = layerView?.sources['price-levels'] ?? DEFAULT_PRICE_LEVELS_SOURCE
+  const layerItems = analysis.layers.map((layer): LayerSurfaceItem => {
+    const definition = chartLayerDefinition(layer.attachment.moduleId), indicator = CHART_ANALYSIS_MODULES.indicators.find((candidate) => candidate.identity.id === layer.attachment.moduleId), view = indicatorStates[layer.attachment.id]
+    if (definition) {
+      const layerStatus = layerView?.statuses[layer.attachment.id], status = layerStatus?.status ?? 'idle'
+      let sourceSelect: LayerSourceSelect | undefined
+      if (definition.family === 'liquidations') {
+        sourceSelect = {
+          label: `${definition.identity.displayName} source`, value: currentLiquidationSource.connectorId,
+          options: liquidationOptions.map((option) => ({ value: option.connectorId, label: option.label })),
+          onChange: (value: string) => { const option = liquidationOptions.find((candidate) => candidate.connectorId === value); if (option) { const source = { connectorId: option.connectorId, instrument: option.instrument }; chartLayerSessions.get(instanceId)?.setLiquidationsSource(source); updateLayerSource('liquidations', source) } },
+        }
+      } else if (definition.family === 'price-levels') {
+        sourceSelect = {
+          label: `${definition.identity.displayName} source`, value: currentPriceLevelsSource.connectorId,
+          options: priceLevelsOptions.map((option) => ({ value: option.connectorId, label: option.label })),
+          onChange: (value: string) => { const option = priceLevelsOptions.find((candidate) => candidate.connectorId === value); if (option) { const source = { connectorId: option.connectorId, instrument: option.instrument }; chartLayerSessions.get(instanceId)?.setPriceLevelsSource(source); updateLayerSource('price-levels', source) } },
+        }
+      }
+      return {
+        id: layer.attachment.id, kind: 'layer', label: definition.identity.displayName, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder,
+        seriesCount: layer.series.length + (layer.markers?.length ?? 0), status, statusLabel: layerStatus?.statusLabel ?? LAYER_STATUS_LABELS[status],
+        statusMessage: layerStatus?.message, statusDetail: layerStatus?.detail, source: layerStatus?.source, sourceSelect, settings: layer.attachment.settings,
+      }
+    }
+    return { id: layer.attachment.id, kind: 'indicator', label: layer.descriptors[0]?.label ?? layer.attachment.moduleId, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder, seriesCount: layer.series.length, status: view?.status, statusLabel: view ? INDICATOR_STATUS_LABELS[view.status] : undefined, statusMessage: view?.message, parameters: indicator?.parameters, settings: layer.attachment.settings }
+  })
+  const settingsItem = settingsLayerId ? layerItems.find((item) => item.id === settingsLayerId) : undefined
+  const toggleLayer = (id: string, visible: boolean) => { setAnalysisLayerVisible(instanceId, id, visible); persistLayers() }
+  const moveLayer = (id: string, direction: 'up' | 'down') => { reorderAnalysisLayer(instanceId, id, direction); persistLayers() }
+  const settingLayer = (id: string, key: string, value: string | number | boolean) => { setAnalysisLayerSetting(instanceId, id, key, value); persistLayers() }
+  const removeLayer = (id: string) => {
+    removeAnalysisLayer(instanceId, id)
+    persistLayers()
+    if (settingsLayerId === id) {
+      setSettingsLayerId(null)
+      requestAnimationFrame(() => document.getElementById(indicatorsTriggerId)?.focus())
+    }
   }
   return (
     <>
@@ -182,7 +257,7 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
           <ChartMenu name="exchange" label="Exchange" value={selection.connectorId} options={selectionOptions(connectors)} disabled={!enabled.exchange} className="w-[6.75rem]" onChange={(id) => update('connectorId', id)} />
           <ChartMenu name="symbol" label="Symbol" value={selection.instrument} options={selectionOptions(instruments)} disabled={!enabled.symbol} disabledReason="Select Exchange first." className="w-[5.25rem]" onChange={(id) => update('instrument', id)} />
           <ChartMenu name="timeframe" label="Timeframe" value={selection.timeframe} options={TIMEFRAMES.map((timeframe) => ({ id: timeframe, label: timeframe }))} disabled={!enabled.timeframe} disabledReason="Select Symbol first." className="w-[4.25rem]" onChange={(id) => update('timeframe', id)} />
-          <ChartMenu name="indicators" label="Indicators" placeholder="Indicators" value="" options={studyOptions} disabled={!enabled.indicators} disabledReason="Select Exchange, Symbol and Timeframe first." className="w-[5.5rem]" contentClassName="max-h-64 min-w-[16rem]" onChange={(id) => (indicatorIds.has(id) ? addIndicator(id) : addLayer(id))} />
+          <ChartIndicatorsMenu name="indicators" triggerId={indicatorsTriggerId} label="Indicators" placeholder="Indicators" items={layerItems} options={studyOptions} disabled={!enabled.indicators} disabledReason="Select Exchange, Symbol and Timeframe first." className="w-[5.5rem]" contentClassName="max-h-64 min-w-[16rem]" onAdd={(id) => (indicatorIds.has(id) ? addIndicator(id) : addLayer(id))} onToggle={toggleLayer} onOpenSettings={setSettingsLayerId} />
           <ChartMenu name="tools" label="Tools" value={analysis.activeDrawingToolId} options={toolOptions} disabled={!enabled.tools} disabledReason="Select Exchange, Symbol and Timeframe first." className="w-[4.25rem]" contentClassName="max-h-none min-w-[18rem]" onChange={(id) => setActiveDrawingTool(instanceId, id)} />
           {positionMarkersAttached && (
             <ChartWalletControl label="Tracked wallet">
@@ -192,6 +267,7 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
         </div>
       </ChartControlProvider>
       <span data-widget-drag-area="" aria-hidden="true" className="min-w-6 flex-1 self-stretch cursor-grab rounded-sm active:cursor-grabbing" />
+      <ChartObjectSettingsDialog item={settingsItem} open={settingsItem !== undefined} onOpenChange={(open) => { if (!open) setSettingsLayerId(null) }} returnFocusId={indicatorsTriggerId} onToggle={toggleLayer} onMove={moveLayer} onRemove={removeLayer} onSetting={settingLayer} />
     </>
   )
 }
@@ -261,7 +337,6 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
   const [status, setStatus] = useState<ChartStatus>('empty')
   const [message, setMessage] = useState('')
   const [indicatorStates, setIndicatorStates] = useState<Readonly<Record<string, { readonly status: IndicatorLayerStatus; readonly message: string }>>>({})
-  const [layerView, setLayerView] = useState<ChartLayerSessionSnapshot | null>(null)
   const appearance = useResolvedAppearance({ toolId: CANDLESTICK_CHART_ID, widgetId: instanceId })
   const appearanceRef = useRef(appearance)
   const applyAppearanceRef = useRef<(() => void) | null>(null)
@@ -277,13 +352,14 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
   useEffect(() => {
     const session = chartLayerRuntime.createSession()
     layerSessionRef.current = session
+    chartLayerSessions.set(instanceId, session)
     applyLayerSources(session, restorableChartLayerSources(runtime.widget?.settings.layers, restoreOptions))
     const applySnapshot = (snapshot: ChartLayerSessionSnapshot) => {
       for (const [id, frame] of Object.entries(snapshot.frames)) {
         if (frame.markers !== undefined) setAnalysisLayerMarkers(instanceId, id, frame.markers)
         setAnalysisLayerData(instanceId, id, frame.descriptors, frame.series)
       }
-      setLayerView(snapshot)
+      updateChartObjectView(instanceId, { layerView: snapshot })
     }
     const unsubscribe = session.subscribe(applySnapshot)
     applySnapshot(session.snapshot())
@@ -291,8 +367,11 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
       unsubscribe()
       session.dispose()
       if (layerSessionRef.current === session) layerSessionRef.current = null
+      if (chartLayerSessions.get(instanceId) === session) chartLayerSessions.delete(instanceId)
     }
   }, [instanceId])
+  useEffect(() => { updateChartObjectView(instanceId, { indicatorStates }) }, [instanceId, indicatorStates])
+  useEffect(() => () => { chartObjectViews.delete(instanceId) }, [instanceId])
 
   const configSignature = chartWidgetSignature(runtime.widget)
   useEffect(() => {
@@ -622,45 +701,6 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     }
   }, [requestKey, ready])
 
-  const persistLayers = () => runtime.update({ settings: { layers: serializeChartLayers(chartAnalysisState(instanceId).layers) } })
-  const updateLayerSource = (family: LayerFamily, source: { readonly connectorId: string; readonly instrument: string }) => {
-    const dataType = family === 'liquidations' ? 'liquidations' : 'priceLevels'
-    for (const layer of chartAnalysisState(instanceId).layers) if (chartLayerDefinition(layer.attachment.moduleId)?.family === family) {
-      attachAnalysisLayer(instanceId, { ...layer, attachment: { ...layer.attachment, source: { ...source, dataType } as unknown as DataSelection } })
-    }
-    persistLayers()
-  }
-  const metadata = moduleRegistry.list()
-  const liquidationOptions = liquidationSourceOptions(metadata, selection.instrument || DEFAULT_LIQUIDATIONS_SOURCE.instrument)
-  const priceLevelsOptions = priceLevelsSourceOptions(metadata)
-  const currentLiquidationSource = layerView?.sources.liquidations ?? DEFAULT_LIQUIDATIONS_SOURCE
-  const currentPriceLevelsSource = layerView?.sources['price-levels'] ?? DEFAULT_PRICE_LEVELS_SOURCE
-  const layerItems = analysis.layers.map((layer) => {
-    const definition = chartLayerDefinition(layer.attachment.moduleId), indicator = CHART_ANALYSIS_MODULES.indicators.find((candidate) => candidate.identity.id === layer.attachment.moduleId), view = indicatorStates[layer.attachment.id]
-    if (definition) {
-      const layerStatus = layerView?.statuses[layer.attachment.id], status = layerStatus?.status ?? 'idle'
-      let sourceSelect: LayerSourceSelect | undefined
-      if (definition.family === 'liquidations') {
-        sourceSelect = {
-          label: `${definition.identity.displayName} source`, value: currentLiquidationSource.connectorId,
-          options: liquidationOptions.map((option) => ({ value: option.connectorId, label: option.label })),
-          onChange: (value: string) => { const option = liquidationOptions.find((candidate) => candidate.connectorId === value); if (option) { const source = { connectorId: option.connectorId, instrument: option.instrument }; layerSessionRef.current?.setLiquidationsSource(source); updateLayerSource('liquidations', source) } },
-        }
-      } else if (definition.family === 'price-levels') {
-        sourceSelect = {
-          label: `${definition.identity.displayName} source`, value: currentPriceLevelsSource.connectorId,
-          options: priceLevelsOptions.map((option) => ({ value: option.connectorId, label: option.label })),
-          onChange: (value: string) => { const option = priceLevelsOptions.find((candidate) => candidate.connectorId === value); if (option) { const source = { connectorId: option.connectorId, instrument: option.instrument }; layerSessionRef.current?.setPriceLevelsSource(source); updateLayerSource('price-levels', source) } },
-        }
-      }
-      return {
-        id: layer.attachment.id, label: definition.identity.displayName, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder,
-        seriesCount: layer.series.length + (layer.markers?.length ?? 0), status, statusLabel: layerStatus?.statusLabel ?? LAYER_STATUS_LABELS[status],
-        statusMessage: layerStatus?.message, statusDetail: layerStatus?.detail, source: layerStatus?.source, sourceSelect, settings: layer.attachment.settings,
-      }
-    }
-    return { id: layer.attachment.id, label: layer.descriptors[0]?.label ?? layer.attachment.moduleId, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder, seriesCount: layer.series.length, status: view?.status, statusLabel: view ? INDICATOR_STATUS_LABELS[view.status] : undefined, statusMessage: view?.message, parameters: indicator?.parameters, settings: layer.attachment.settings }
-  })
   const drawingItems = analysis.drawings.map((drawing) => {
     const tool = CHART_ANALYSIS_MODULES.drawingTools.find((candidate) => candidate.identity.id === drawing.toolId)
     return {
@@ -675,7 +715,6 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-sm" style={{ backgroundColor: 'var(--chart-background)' }}>
         <div ref={hostRef} data-chart-canvas="" tabIndex={-1} className="h-full w-full outline-none" />
         <canvas ref={overlayRef} data-chart-drawing-overlay="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] h-full w-full" />
-        <LayerSurface items={layerItems} onToggle={(id, visible) => { setAnalysisLayerVisible(instanceId, id, visible); persistLayers() }} onMove={(id, direction) => { reorderAnalysisLayer(instanceId, id, direction); persistLayers() }} onRemove={(id) => { removeAnalysisLayer(instanceId, id); persistLayers() }} onSetting={(id, key, value) => { setAnalysisLayerSetting(instanceId, id, key, value); persistLayers() }} />
         <DrawingSurface items={drawingItems} activeToolId={analysis.activeDrawingToolId} activeToolLabel={activeDrawingTool?.identity.displayName} pendingAnchors={analysis.drawingView.pendingAnchors} status={analysis.drawingView.status} statusLabel={DRAWING_STATUS_LABELS[analysis.drawingView.status]} statusMessage={analysis.drawingView.message} persistedCount={analysis.drawingView.persisted} onSelect={(id) => drawingRuntimeRef.current?.select({ drawingId: id })} onToggle={(id, visible) => drawingRuntimeRef.current?.setVisible(id, visible)} onLock={(id, locked) => drawingRuntimeRef.current?.setLocked(id, locked)} onSetting={(id, key, value) => drawingRuntimeRef.current?.updateSetting(id, key, value)} onDelete={(id) => drawingRuntimeRef.current?.deleteDrawing(id)} onCancelTool={() => drawingRuntimeRef.current?.cancelActiveTool()} onReset={() => drawingRuntimeRef.current?.reset()} />
         {overlay && <p data-chart-overlay="" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-card/70 px-3 text-center text-xs text-muted-foreground">{overlay}</p>}
       </div>

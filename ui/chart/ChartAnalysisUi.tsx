@@ -1,9 +1,9 @@
-import { ChevronDownIcon, WalletMinimalIcon } from 'lucide-react'
+import { ChevronDownIcon, SettingsIcon, WalletMinimalIcon } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import type { AnalysisSettings, IndicatorParameterDefinition } from '../../contracts/index.ts'
 import { cn } from '../utils'
 import { Button } from '../primitives/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../primitives/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../primitives/dropdown-menu'
 import { HEADER_CONTROL_TRIGGER_CLASS } from '../primitives/header-select'
 import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../primitives/tooltip'
@@ -74,9 +74,88 @@ export function ChartWalletControl({ label, children }: ChartWalletControlProps)
     </Popover>
   )
 }
+export interface ChartIndicatorsMenuProps {
+  readonly name?: string; readonly label: string; readonly placeholder?: string; readonly triggerId?: string
+  readonly options: readonly ChartMenuOption[]; readonly items: readonly LayerSurfaceItem[]
+  readonly disabled?: boolean; readonly disabledReason?: string; readonly className?: string; readonly contentClassName?: string
+  readonly onAdd: (id: string) => void; readonly onToggle: (id: string, visible: boolean) => void; readonly onOpenSettings: (id: string) => void
+}
+function ChartIndicatorsMenuActiveItem({ item, onToggle, onOpenSettings }: { readonly item: LayerSurfaceItem; readonly onToggle: (id: string, visible: boolean) => void; readonly onOpenSettings: (id: string) => void }) {
+  const placement = item.kind === 'layer' ? (item.placement === 'overlay' ? 'Overlay' : item.paneOrder === undefined ? 'Pane' : `Pane ${item.paneOrder}`) : item.statusLabel ?? ''
+  return (
+    <>
+      <DropdownMenuCheckboxItem checked={item.visible} data-chart-menu-item={item.id} data-chart-menu-kind={item.kind ?? 'indicator'} data-chart-object-menu-visible={item.id} title={`Show ${item.label}`} onSelect={(event) => event.preventDefault()} onCheckedChange={(checked) => onToggle(item.id, checked === true)}>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate">{item.label}</span>
+          {placement && <span className="shrink-0 rounded-md bg-muted px-1.5 text-muted-foreground">{placement}</span>}
+        </span>
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuItem data-chart-object-menu-settings={item.id} aria-label={`${item.label} settings`} className="pl-8" onSelect={() => onOpenSettings(item.id)}>
+        <SettingsIcon aria-hidden="true" />
+        <span className="truncate">Settings</span>
+      </DropdownMenuItem>
+    </>
+  )
+}
+/** 0xDeck Indicators menu: active indicators/layers grouped with visibility toggles and settings actions, followed by attach options. */
+export function ChartIndicatorsMenu({ name = 'indicators', label, placeholder, triggerId, options, items, disabled, disabledReason, className, contentClassName, onAdd, onToggle, onOpenSettings }: ChartIndicatorsMenuProps) {
+  const fullText = placeholder ?? label
+  const hint = disabled ? (disabledReason ?? `${label} is unavailable.`) : fullText
+  const indicatorItems = items.filter((item) => item.kind !== 'layer'), layerItems = items.filter((item) => item.kind === 'layer')
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <button type="button" id={triggerId} data-chart-menu={name} data-chart-indicators-menu-trigger="" aria-label={label} title={hint} disabled={disabled} className={cn(MENU_TRIGGER_CLASS, className)} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+              <span className="min-w-0 truncate">{fullText}</span>
+              <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{hint}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="start" side="bottom" sideOffset={4} className={cn(MENU_CONTENT_CLASS, contentClassName)} data-chart-indicators-menu="">
+        {items.length > 0 && (
+          <>
+            {indicatorItems.length > 0 && (
+              <>
+                <DropdownMenuLabel className="px-2 py-1 text-[0.625rem] uppercase tracking-wide">Active indicators</DropdownMenuLabel>
+                {indicatorItems.map((item) => <ChartIndicatorsMenuActiveItem key={item.id} item={item} onToggle={onToggle} onOpenSettings={onOpenSettings} />)}
+              </>
+            )}
+            {layerItems.length > 0 && (
+              <>
+                <DropdownMenuLabel className="px-2 py-1 text-[0.625rem] uppercase tracking-wide">Active layers</DropdownMenuLabel>
+                {layerItems.map((item) => <ChartIndicatorsMenuActiveItem key={item.id} item={item} onToggle={onToggle} onOpenSettings={onOpenSettings} />)}
+              </>
+            )}
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem disabled title={placeholder ?? label} onSelect={() => onAdd('')}>
+          <span className="truncate text-muted-foreground">{placeholder ?? label}</span>
+        </DropdownMenuItem>
+        {options.length === 0
+          ? <DropdownMenuItem disabled>{`No ${label.toLowerCase()} available yet`}</DropdownMenuItem>
+          : options.map((option, index) => (
+            <Fragment key={option.id}>
+              {option.group && option.group !== options[index - 1]?.group && <DropdownMenuLabel className="px-2 py-1 text-[0.625rem] uppercase tracking-wide">{option.group}</DropdownMenuLabel>}
+              <DropdownMenuItem disabled={option.disabled} title={option.reason ?? option.label} data-chart-menu-option={option.id} data-chart-menu-selected="false" onSelect={() => onAdd(option.id)}>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{option.label}</span>
+                  {option.disabled && option.reason && <span className="max-w-56 truncate text-muted-foreground">{option.reason}</span>}
+                </span>
+              </DropdownMenuItem>
+            </Fragment>
+          ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 export interface LayerSourceOption { readonly value: string; readonly label: string; readonly disabled?: boolean }
 export interface LayerSourceSelect { readonly label?: string; readonly value: string; readonly options: readonly LayerSourceOption[]; readonly onChange: (value: string) => void; readonly disabled?: boolean }
-export interface LayerSurfaceItem { readonly id: string; readonly label: string; readonly placement: 'overlay' | 'pane'; readonly visible: boolean; readonly paneOrder?: number; readonly seriesCount: number; readonly status?: string; readonly statusLabel?: string; readonly statusMessage?: string; readonly statusDetail?: string; readonly source?: string; readonly sourceSelect?: LayerSourceSelect; readonly parameters?: readonly IndicatorParameterDefinition[]; readonly settings?: AnalysisSettings }
+export interface LayerSurfaceItem { readonly id: string; readonly label: string; readonly kind?: 'indicator' | 'layer'; readonly placement: 'overlay' | 'pane'; readonly visible: boolean; readonly paneOrder?: number; readonly seriesCount: number; readonly status?: string; readonly statusLabel?: string; readonly statusMessage?: string; readonly statusDetail?: string; readonly source?: string; readonly sourceSelect?: LayerSourceSelect; readonly parameters?: readonly IndicatorParameterDefinition[]; readonly settings?: AnalysisSettings }
 export interface LayerSurfaceProps { readonly items: readonly LayerSurfaceItem[]; readonly onToggle: (id: string, visible: boolean) => void; readonly onMove: (id: string, direction: 'up' | 'down') => void; readonly onRemove: (id: string) => void; readonly onSetting?: (id: string, key: string, value: string | number | boolean) => void }
 const HUD_CLASS = 'flex flex-col gap-1 overflow-auto rounded-lg bg-popover p-1.5 text-xs/relaxed text-popover-foreground shadow-md ring-1 ring-foreground/10'
 const ICON_BUTTON = 'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -187,7 +266,7 @@ export function DrawingSurface({ items, activeToolId, activeToolLabel, pendingAn
     </aside>
   )
 }
-/** Generic attachment surface listing chart layers with status, settings, visibility, pane order and removal controls. */
+/** Generic attachment surface for local preview harnesses; product chart controls live in ChartIndicatorsMenu and ChartObjectSettingsDialog. */
 export function LayerSurface({ items, onToggle, onMove, onRemove, onSetting }: LayerSurfaceProps) {
   if (items.length === 0) return null
   return (
