@@ -33,7 +33,7 @@ import {
   MARKET_SEMANTIC_NEGATIVE_COLOR,
   MARKET_SEMANTIC_POSITIVE_COLOR,
 } from './marketSemanticColors.ts'
-import { MARKET_STYLE_DEFAULTS, MARKET_STYLE_OPACITY_PERCENT, marketStyleColorWithOpacity } from './marketStylePalette.ts'
+import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
 import { marketStyleRoleDefault } from './marketStylePalette.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
 
@@ -220,13 +220,12 @@ describe('rollingVwapDistance level classification', () => {
     assert.equal(ROLLING_VWAP_DISTANCE_BELOW_COLOR, MARKET_SEMANTIC_NEGATIVE_COLOR)
   })
 
-  it('uses the secondary palette role for the level lines', () => {
+  it('draws the level lines in the secondary gray at 35 %', () => {
     const secondary = marketStyleRoleDefault('secondaryLine')
     assert.equal(
       rollingVwapDistanceReferenceLineColor(),
-      marketStyleColorWithOpacity(secondary.color, secondary.opacityPercent),
+      marketStyleColorWithOpacity(secondary.color, 35),
     )
-    assert.equal(MARKET_STYLE_DEFAULTS.secondaryLine.opacityPercent, MARKET_STYLE_OPACITY_PERCENT.secondary)
   })
 })
 

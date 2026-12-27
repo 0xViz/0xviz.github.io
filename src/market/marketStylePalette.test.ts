@@ -73,7 +73,12 @@ describe('marketStylePalette colors', () => {
 
 describe('marketStylePalette role defaults', () => {
   it('maps the primary/secondary/fill roles to palette colors and opacities', () => {
-    assert.deepEqual(MARKET_STYLE_OPACITY_PERCENT, { full: 100, secondary: 70, fill: 25 })
+    assert.deepEqual(MARKET_STYLE_OPACITY_PERCENT, {
+      full: 100,
+      secondary: 70,
+      levelLine: 35,
+      fill: 25,
+    })
     assert.deepEqual(MARKET_STYLE_DEFAULTS.primaryLine, {
       color: MARKET_STYLE_PALETTE.light,
       opacityPercent: 100,

@@ -9,7 +9,11 @@ import {
   type ISeriesApi,
   type Time,
 } from 'lightweight-charts'
-import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
+import {
+  MARKET_STYLE_DEFAULTS,
+  MARKET_STYLE_OPACITY_PERCENT,
+  marketStyleColorWithOpacity,
+} from './marketStylePalette.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
   computePaneStretchFactor,
@@ -93,8 +97,10 @@ export type RsiChartPaneBundle = {
 }
 
 function rsiLevelColor(): string {
-  const level = MARKET_STYLE_DEFAULTS.secondaryLine
-  return marketStyleColorWithOpacity(level.color, level.opacityPercent)
+  return marketStyleColorWithOpacity(
+    MARKET_STYLE_DEFAULTS.secondaryLine.color,
+    MARKET_STYLE_OPACITY_PERCENT.levelLine,
+  )
 }
 
 /** Semantic threshold color folded with the fixed fill opacity. */

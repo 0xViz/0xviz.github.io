@@ -291,10 +291,12 @@ export function rollingVwapDistanceThresholdState(
   return 'neutral'
 }
 
-/** Fixed reference-line colour (secondary palette role, dashed chrome). */
+/** Fixed reference-line colour (secondary palette gray at 35 %, like RSI's level lines). */
 export function rollingVwapDistanceReferenceLineColor(): string {
-  const line = MARKET_STYLE_DEFAULTS.secondaryLine
-  return marketStyleColorWithOpacity(line.color, line.opacityPercent)
+  return marketStyleColorWithOpacity(
+    MARKET_STYLE_DEFAULTS.secondaryLine.color,
+    MARKET_STYLE_OPACITY_PERCENT.levelLine,
+  )
 }
 
 /**
