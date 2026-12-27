@@ -14,7 +14,7 @@ import { createLiquidationsEngine, createPriceLevelsEngine } from '../../engine/
 import { chartColors } from '../candlestick/chartModel.ts'
 import { CHART_ANALYSIS_MODULES } from './analysisModules.ts'
 import {
-  attachAnalysisLayer, chartAnalysisState, createChartAnalysisHost, removeAnalysisLayer, reorderAnalysisLayer, setAnalysisLayerData, setAnalysisLayerMarkers,
+  attachAnalysisLayer, chartAnalysisState, createChartAnalysisHost, removeAnalysisLayer, reorderAnalysisLayer, setAnalysisLayerData, setAnalysisLayerEventMarks, setAnalysisLayerMarkers,
   setAnalysisLayerVisible,
 } from './analysisHost.ts'
 import { analysisMenuOptions, movePaneLayer, orderedPaneSlots, type ChartLayerSeries, type ChartMarker } from './chartHost.ts'
@@ -130,7 +130,7 @@ same(aggregatedAttachment, {
   descriptors: LIQUIDATION_DESCRIPTORS, series: [{ key: 'long', points: [] }, { key: 'short', points: [] }],
 }, 'aggregated liquidation layer attaches as a separate pane with long/short histogram descriptors')
 const eventAttachment = createChartLayerAttachment([aggregatedAttachment], LIQUIDATION_EVENT_MARKS_ID)!
-same(eventAttachment, { attachment: { id: LIQUIDATION_EVENT_MARKS_ID, moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, visible: true }, descriptors: [], series: [], markers: [] }, 'event marks layer attaches as an overlay marker layer carrying the 0xDeck default settings')
+same(eventAttachment, { attachment: { id: LIQUIDATION_EVENT_MARKS_ID, moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, visible: true }, descriptors: [], series: [], eventMarks: { marks: [], minNotionalUsd: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.minNotionalUsd, labelThresholdUsd: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.labelThresholdUsd } }, 'event marks layer attaches as an overlay primitive layer carrying the 0xDeck default settings')
 const levelAttachment = createChartLayerAttachment([aggregatedAttachment, eventAttachment], LIQUIDATION_LEVELS_ID)!
 same(levelAttachment, { attachment: { id: LIQUIDATION_LEVELS_ID, moduleId: LIQUIDATION_LEVELS_ID, placement: 'overlay', settings: {}, visible: true }, descriptors: [], series: [] }, 'price level layer attaches as an overlay series layer')
 const positionAttachment = createChartLayerAttachment([aggregatedAttachment], POSITION_MARKERS_ID)!
@@ -232,20 +232,24 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same(liveLiq.frames[AGGREGATED_LIQUIDATIONS_ID].series, [
     { key: 'long', points: [{ time: T0, value: -1_000_000 }] }, { key: 'short', points: [{ time: T0, value: 100_000 }, { time: T0 + 2 * MIN, value: 10_000_000 }] },
   ], 'histogram series are long negative below zero and short positive above zero')
-  same(liveLiq.frames[LIQUIDATION_EVENT_MARKS_ID].markers, [
-    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 2.5 },
-    { time: T0, price: 42_300, position: 'atPriceMiddle', shape: 'arrowUp', color: '#22C55E', size: 1 },
-    { time: T0 + 2 * MIN, price: 42_200, position: 'atPriceMiddle', shape: 'arrowUp', color: '#22C55E', size: 4 },
-  ], 'event marks map to candle open times with fixed semantic side shapes/colors and the bounded notional-derived size')
+  same(liveLiq.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks, {
+    marks: [
+      { time: T0, price: 42_100, side: 'long', notional: 1_000_000 },
+      { time: T0, price: 42_300, side: 'short', notional: 100_000 },
+      { time: T0 + 2 * MIN, price: 42_200, side: 'short', notional: 10_000_000 },
+    ],
+    minNotionalUsd: 100_000, labelThresholdUsd: 5_000_000,
+  }, 'event marks frame carries pre-filtered horizontal marks with raw prices and sanitized primitive settings context')
+  check(liveLiq.frames[LIQUIDATION_EVENT_MARKS_ID].markers === undefined, 'event marks layer emits no native marker payload')
   same(liveLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, 'events 3 · markers 3 · filtered 0 · skipped 0', 'event marks status reports matched markers and filtered count')
   fx.binance.emitLiquidation({ ...liq(3 * MIN, 'long', 42_050, 50), notional: 0 })
   const malformedLiq = session.snapshot()
   same([malformedLiq.statuses[AGGREGATED_LIQUIDATIONS_ID].detail, malformedLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], ['events 4 · points 3 · skipped 1', 'events 4 · markers 3 · filtered 0 · skipped 1'], 'malformed liquidation events increment skipped counts per layer without breaking mapping')
   session.setCandles([])
   const missingCandles = session.snapshot()
-  same([missingCandles.statuses[AGGREGATED_LIQUIDATIONS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].message, missingCandles.frames[LIQUIDATION_EVENT_MARKS_ID].markers], ['live', 'unavailable', 'No candles loaded to place liquidation event marks.', []], 'missing candle context keeps the histogram live while event marks report unavailable and clear')
+  same([missingCandles.statuses[AGGREGATED_LIQUIDATIONS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].message, missingCandles.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks], ['live', 'unavailable', 'No candles loaded to place liquidation event marks.', []], 'missing candle context keeps the histogram live while event marks report unavailable and clear')
   session.setCandles(candles)
-  check(session.snapshot().statuses[LIQUIDATION_EVENT_MARKS_ID].status === 'live' && session.snapshot().frames[LIQUIDATION_EVENT_MARKS_ID].markers?.length === 3, 'restoring candles remaps buffered liquidation events')
+  check(session.snapshot().statuses[LIQUIDATION_EVENT_MARKS_ID].status === 'live' && session.snapshot().frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.length === 3, 'restoring candles remaps buffered liquidation events')
   fx.marketlens.emitPriceLevels(priceSnapshot('liquidation', [level('liquidation', 'long', 41_900), level('liquidation', 'short', 42_500)]))
   const liveLiquidationLevels = session.snapshot().frames[LIQUIDATION_LEVELS_ID]
   same(liveLiquidationLevels.descriptors.map((descriptor) => descriptor.key), ['long-0', 'short-0'], 'liquidation profile emits alternating long/short level slots')
@@ -303,7 +307,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same(session.snapshot().statuses[POSITION_MARKERS_ID].status, 'live', 'the next account fill clears a transient fill error')
   session.setColors({ long: 'rgb(9, 8, 7)', short: 'rgb(6, 5, 4)' })
   const themed = session.snapshot()
-  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.[0].color, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['#EF4444', '#22C55E'], 'theme changes keep fixed semantic colors for liquidation and position markers')
+  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks[0]?.side, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['long', '#22C55E'], 'theme changes keep semantic event marks and fixed position marker colors')
   session.setIntervalMs(30_000)
   const reIntervaled = session.snapshot()
   check(reIntervaled.statuses[AGGREGATED_LIQUIDATIONS_ID].status === 'live' && reIntervaled.frames[AGGREGATED_LIQUIDATIONS_ID].series[0].points.length >= 1, 'changing the candle interval re-aggregates buffered events')
@@ -333,24 +337,24 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   session.sync({ activeLayerIds: [LIQUIDATION_EVENT_MARKS_ID], selectionReady: true, intervalMs: MIN })
   for (const event of [liq(10_000, 'long', 42_100, 1_000_000), liq(20_000, 'short', 42_300, 5_000_000), liq(30_000, 'long', 42_200, 100_000)]) fx.binance.emitLiquidation(event)
   const filtered = session.snapshot()
-  same([filtered.frames[LIQUIDATION_EVENT_MARKS_ID].markers, filtered.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[
-    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 2.5 },
-    { time: T0, price: 42_200, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 1 },
-  ], 'events 3 · markers 2 · filtered 1 · skipped 0'], 'saved event marks settings filter live markers by side and notional threshold and report filtered counts without counting them as skipped')
+  same([filtered.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks, filtered.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [{
+    marks: [{ time: T0, price: 42_100, side: 'long', notional: 1_000_000 }, { time: T0, price: 42_200, side: 'long', notional: 100_000 }],
+    minNotionalUsd: 100_000, labelThresholdUsd: 5_000_000,
+  }, 'events 3 · markers 2 · filtered 1 · skipped 0'], 'saved event marks settings filter live marks by side and notional threshold and expose sanitized primitive settings without counting filtered events as skipped')
   session.setEventMarksSettings({ minNotionalUsd: 250_000, showLong: true, showShort: true, labelThresholdUsd: 1_000_000 })
   const updated = session.snapshot()
-  same([updated.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), updated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, fx.binance.activeLiquidations(), fx.binance.liquidationRecords.length], [[
-    ['arrowDown', 42_100], ['arrowUp', 42_300],
-  ], 'events 3 · markers 2 · filtered 1 · skipped 0', 1, 1], 'live session settings updates re-filter buffered events, keep status/filter counts and reuse the shared stream')
+  same([updated.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.map((mark) => [mark.side, mark.price]), updated.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.minNotionalUsd, updated.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.labelThresholdUsd, updated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, fx.binance.activeLiquidations(), fx.binance.liquidationRecords.length], [[
+    ['long', 42_100], ['short', 42_300],
+  ], 250_000, 1_000_000, 'events 3 · markers 2 · filtered 1 · skipped 0', 1, 1], 'live session settings update marks and primitive thresholds, keep status/filter counts and reuse the shared stream')
   session.setEventMarksSettings({ minNotionalUsd: '', showLong: 'legacy', showShort: false, labelThresholdUsd: 'bogus' })
   const sanitized = session.snapshot()
-  same([sanitized.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), sanitized.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[
-    ['arrowDown', 42_100], ['arrowDown', 42_200],
-  ], 'events 3 · markers 2 · filtered 1 · skipped 0'], 'live session settings sanitize empty and legacy fields to defaults while side toggles still filter buffered events')
+  same([sanitized.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.map((mark) => [mark.side, mark.price]), sanitized.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.minNotionalUsd, sanitized.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.labelThresholdUsd, sanitized.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[
+    ['long', 42_100], ['long', 42_200],
+  ], 100_000, 5_000_000, 'events 3 · markers 2 · filtered 1 · skipped 0'], 'live session settings sanitize empty and legacy fields to defaults while side toggles still filter buffered events')
   session.setLiquidationsSource({ connectorId: 'lighter', instrument: 'BTCUSDT' })
   fx.lighter.emitLiquidation({ ...liq(40_000, 'long', 42_400, 500_000), venue: 'lighter' })
   const recreated = session.snapshot()
-  same([fx.binance.activeLiquidations(), fx.lighter.activeLiquidations(), recreated.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), recreated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [0, 1, [['arrowDown', 42_400]], 'events 1 · markers 1 · filtered 0 · skipped 0'], 'recreating the controller on a source switch keeps the current sanitized event marks settings')
+  same([fx.binance.activeLiquidations(), fx.lighter.activeLiquidations(), recreated.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.map((mark) => [mark.side, mark.price]), recreated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [0, 1, [['long', 42_400]], 'events 1 · markers 1 · filtered 0 · skipped 0'], 'recreating the controller on a source switch keeps the current sanitized event marks settings')
   session.dispose()
   same([fx.binance.activeLiquidations(), fx.lighter.activeLiquidations()], [0, 0], 'disposing a settings-filtered session releases the liquidations stream')
 }
@@ -360,7 +364,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   session.sync({ activeLayerIds: [LIQUIDATION_EVENT_MARKS_ID], selectionReady: true, intervalMs: MIN })
   for (const event of [liq(10_000, 'long', 42_100, 1_000_000), liq(20_000, 'short', 42_300, 5_000_000), liq(30_000, 'long', 42_200, 100_000)]) fx.binance.emitLiquidation(event)
   const snapshot = session.snapshot()
-  same([snapshot.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), snapshot.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[['arrowUp', 42_300]], 'events 3 · markers 1 · filtered 2 · skipped 0'], 'settings applied before layers activate seed the live controller once it starts')
+  same([snapshot.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.map((mark) => [mark.side, mark.price]), snapshot.frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.minNotionalUsd, snapshot.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[['short', 42_300]], 250_000, 'events 3 · markers 1 · filtered 2 · skipped 0'], 'settings applied before layers activate seed the live controller once it starts')
   session.dispose()
   eq(fx.binance.activeLiquidations(), 0, 'disposing an early-settings session releases the liquidations stream')
 }
@@ -411,7 +415,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same([first.snapshot().statuses[POSITION_MARKERS_ID].status, first.snapshot().statuses[POSITION_MARKERS_ID].message, first.snapshot().statuses[POSITION_MARKERS_ID].source], ['unavailable', 'Tracked wallet selection must be a read-only public address for a supported venue.', 'accountFills · BTC'], 'invalid or credential-shaped wallet selections are rejected without opening a stream')
   fx.runtime.setWallet({ venue: 'hyperliquid', address: ADDRESS })
   first.setCandles([]); second.setCandles([])
-  same([first.snapshot().frames[AGGREGATED_LIQUIDATIONS_ID].series[0].points.length, first.snapshot().frames[LIQUIDATION_EVENT_MARKS_ID].markers?.length], [0, 0], 'missing candles clear mapped data for a session')
+  same([first.snapshot().frames[AGGREGATED_LIQUIDATIONS_ID].series[0].points.length, first.snapshot().frames[LIQUIDATION_EVENT_MARKS_ID].eventMarks?.marks.length], [0, 0], 'missing candles clear mapped data for a session')
   first.setCandles(candles); second.setCandles(candles)
   second.dispose()
   same([fx.binance.activeLiquidations(), fx.marketlens.activePriceLevels(), fx.hyperliquid.activeFills()], [1, 3, 1], 'disposing one shared session keeps the upstream alive for the remaining consumer')
@@ -458,8 +462,11 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   attachAnalysisLayer(instance, aggregatedAttachment); attachAnalysisLayer(instance, eventAttachment); attachAnalysisLayer(instance, levelAttachment); attachAnalysisLayer(instance, positionAttachment)
   same(chartAnalysisState(instance).layers.map((layer) => layer.attachment.id), [AGGREGATED_LIQUIDATIONS_ID, LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_LEVELS_ID, POSITION_MARKERS_ID], 'layer attachments register into shared chart analysis state')
   setAnalysisLayerData(instance, AGGREGATED_LIQUIDATIONS_ID, LIQUIDATION_DESCRIPTORS, [{ key: 'long', points: [{ time: T0, value: -10 }] }, { key: 'short', points: [] }])
+  setAnalysisLayerEventMarks(instance, LIQUIDATION_EVENT_MARKS_ID, { marks: [{ time: T0, price: 42_100, side: 'long', notional: 1_000_000 }], minNotionalUsd: 100_000, labelThresholdUsd: 5_000_000 })
   setAnalysisLayerMarkers(instance, POSITION_MARKERS_ID, [{ time: T0, price: 42_000, position: 'belowBar', shape: 'arrowUp', color: '#22C55E' }])
-  same([chartAnalysisState(instance).layers[0].series[0].points, chartAnalysisState(instance).layers[3].markers?.[0].shape], [[{ time: T0, value: -10 }], 'arrowUp'], 'layer data and marker state updates flow through shared analysis state')
+  same([chartAnalysisState(instance).layers[0].series[0].points, chartAnalysisState(instance).layers[1].eventMarks?.marks[0].price, chartAnalysisState(instance).layers[3].markers?.[0].shape], [[{ time: T0, value: -10 }], 42_100, 'arrowUp'], 'layer data, Event Marks primitive context and marker state updates flow through shared analysis state')
+  setAnalysisLayerEventMarks(instance, LIQUIDATION_EVENT_MARKS_ID, undefined)
+  check(chartAnalysisState(instance).layers[1].eventMarks === undefined && chartAnalysisState(instance).layers[3].markers?.length === 1, 'clearing Event Marks context leaves sibling layer state intact')
   setAnalysisLayerVisible(instance, POSITION_MARKERS_ID, false)
   eq(chartAnalysisState(instance).layers[3].attachment.visible, false, 'layer visibility controls toggle analysis attachments')
   reorderAnalysisLayer(instance, AGGREGATED_LIQUIDATIONS_ID, 'up')
@@ -468,14 +475,22 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   check(!chartAnalysisState(instance).layers.some((layer) => layer.attachment.id === LIQUIDATION_LEVELS_ID) && chartAnalysisState(instance).layers.length === 3, 'removal controls drop one layer while preserving sibling layers')
 }
 
-// Chart host adapter: marker plugins, visibility, per-layer palettes and pane lifecycle.
+// Chart host adapter: marker plugins, Event Marks primitive lifecycle, visibility, per-layer palettes and pane lifecycle.
 {
+  interface FakePrimitive { attached?(param: { chart: unknown; series: unknown; requestUpdate: () => void }): void; update?(): void; paneViews?(): readonly { zOrder?(): string; renderer(): { draw(target: never): void } | null }[] }
+  interface FakeSeries { definition: unknown; options: Record<string, unknown>; data: unknown[]; updates: number; attachedPrimitives: FakePrimitive[]; detachedPrimitives: unknown[]; priceToCoordinate?(price: number): number | null; setData(data: unknown[]): void; applyOptions(options: Record<string, unknown>): void; getPane(): unknown; attachPrimitive(primitive: FakePrimitive): void; detachPrimitive(primitive: unknown): void }
   interface FakePane { height: number; paneIndex(): number; moveTo(index: number): void; getHeight(): number; setHeight(height: number): void; addSeries(definition: unknown, options: Record<string, unknown>): never; getHTMLElement(): null }
   const panes: FakePane[] = []
-  const allSeries: Array<{ definition: unknown; options: Record<string, unknown>; data: unknown[]; setData(data: unknown[]): void; applyOptions(options: Record<string, unknown>): void; getPane(): unknown }> = []
+  const allSeries: FakeSeries[] = []
   const moveLog: number[] = [], markerPluginRecords: Array<{ markers: unknown[]; setCalls: number; detached: number }> = [], markerPlugins: Array<{ setMarkers(markers: unknown[]): void; detach(): void }> = []
+  const timeScale = { options: () => ({ barSpacing: 10 }), timeToCoordinate: () => 100, coordinateToTime: () => null }
   const createSeries = (definition: unknown, options: Record<string, unknown>, pane: unknown) => {
-    const record = { definition, options: { ...options }, data: [] as unknown[], setData(data: unknown[]) { record.data = data }, applyOptions(next: Record<string, unknown>) { record.options = { ...record.options, ...next } }, getPane: () => pane }
+    const record: FakeSeries = {
+      definition, options: { ...options }, data: [] as unknown[], updates: 0, attachedPrimitives: [], detachedPrimitives: [],
+      setData(data: unknown[]) { record.data = data }, applyOptions(next: Record<string, unknown>) { record.options = { ...record.options, ...next } }, getPane: () => pane,
+      attachPrimitive(primitive) { record.attachedPrimitives.push(primitive); primitive.attached?.({ chart, series: record, requestUpdate: () => { record.updates += 1 } }) },
+      detachPrimitive(primitive) { record.detachedPrimitives.push(primitive) },
+    }
     allSeries.push(record)
     return record
   }
@@ -498,10 +513,12 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
     addPane: (_atBottom?: boolean) => createPane(panes.length),
     removePane: (index: number) => { panes.splice(index, 1) },
     addSeries: (definition: unknown, options: Record<string, unknown>, paneIndex = 0) => createSeries(definition, options, panes[paneIndex]),
-    removeSeries: (api: unknown) => { const index = allSeries.indexOf(api as typeof allSeries[number]); if (index >= 0) allSeries.splice(index, 1) },
-    subscribeClick: () => {}, unsubscribeClick: () => {},
+    removeSeries: (api: unknown) => { const index = allSeries.indexOf(api as FakeSeries); if (index >= 0) allSeries.splice(index, 1) },
+    subscribeClick: () => {}, unsubscribeClick: () => {}, subscribeCrosshairMove: () => {}, unsubscribeCrosshairMove: () => {},
+    timeScale: () => timeScale,
   }
   const priceSeries = createSeries('candles', {}, pricePane)
+  priceSeries.priceToCoordinate = (price) => 100 - (price - 42_000) / 10
   const lwc = {
     LineSeries: 'Line', AreaSeries: 'Area', HistogramSeries: 'Histogram',
     createSeriesMarkers: (_series: unknown, markers: unknown[]) => {
@@ -512,38 +529,62 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
     },
   }
   const host = createChartAnalysisHost({ chart: chart as never, priceSeries: priceSeries as never, lwc: lwc as never })
+  let fills: Array<[number, number, number, number, string]> = [], labels: string[] = []
+  const canvas = {
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', font: '', textBaseline: '',
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    fillRect(x: number, y: number, width: number, height: number) { fills.push([x, y, width, height, String(canvas.fillStyle)]) },
+    fillText(text: string) { labels.push(text) },
+    measureText: () => ({ width: 24 }),
+  }
+  const drawPrimitive = (primitive: FakePrimitive) => {
+    fills = []; labels = []
+    const target = { useBitmapCoordinateSpace(fn: (scope: { context: typeof canvas; bitmapSize: { width: number; height: number }; mediaSize: { width: number; height: number }; horizontalPixelRatio: number; verticalPixelRatio: number }) => unknown) { return fn({ context: canvas, bitmapSize: { width: 400, height: 200 }, mediaSize: { width: 400, height: 200 }, horizontalPixelRatio: 1, verticalPixelRatio: 1 }) } }
+    primitive.paneViews?.()[0]?.renderer()?.draw(target as never)
+    return { fills: [...fills], labels: [...labels] }
+  }
   const palette = chartLayerAnalysisColors(themedColors)
   host.applyColors({ series: palette.series, paneSeparator: palette.paneSeparator, paneSeparatorHover: palette.paneSeparatorHover, lineWidth: palette.lineWidth, layers: palette.layers })
   const overlayIndicator: ChartLayerSeries = { attachment: { id: 'ema-1', moduleId: 'ema', placement: 'overlay', settings: {}, visible: true }, descriptors: [{ key: 'value', label: 'EMA', kind: 'line' }], series: [{ key: 'value', points: [{ time: T0, value: 42_000 }] }] }
   const aggregatedLayer: ChartLayerSeries = { ...aggregatedAttachment, series: [{ key: 'long', points: [{ time: T0, value: -100 }] }, { key: 'short', points: [{ time: T0, value: 100 }] }] }
   const priceLevelLayer: ChartLayerSeries = { attachment: levelAttachment.attachment, descriptors: [{ key: 'long-0', label: 'Long 41900', kind: 'line' }, { key: 'short-0', label: 'Short 42500', kind: 'line' }, { key: 'long-1', label: 'Long 41700', kind: 'line' }, { key: 'short-1', label: 'Short 42700', kind: 'line' }], series: [{ key: 'long-0', points: [] }, { key: 'short-0', points: [] }, { key: 'long-1', points: [] }, { key: 'short-1', points: [] }] }
-  const eventMarker: ChartMarker = { time: T0 + 30_000, price: 42_000, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long }
+  const eventLayer: ChartLayerSeries = { ...eventAttachment, eventMarks: { marks: [{ time: T0, price: 42_100, side: 'long', notional: 1_000_000 }], minNotionalUsd: 100_000, labelThresholdUsd: 5_000_000 } }
+  const nextEventLayer: ChartLayerSeries = { ...eventAttachment, eventMarks: { marks: [{ time: T0 + 30_000, price: 42_300, side: 'short', notional: 5_000_000 }], minNotionalUsd: 100_000, labelThresholdUsd: 5_000_000 } }
   const positionMarker: ChartMarker = { time: T0 + 40_000, price: 42_100, position: 'belowBar', shape: 'arrowUp', color: '#22C55E' }
-  const eventMarksLayer: ChartLayerSeries = { ...eventAttachment, markers: [eventMarker] }
   const positionMarkersLayer: ChartLayerSeries = { ...positionAttachment, markers: [positionMarker] }
-  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, positionMarkersLayer])
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventLayer, positionMarkersLayer])
   check(panes.length === 2 && host.panes().map((pane) => pane.id).join(',') === 'price,aggregated-liquidations', 'pane layer adds a separate native pane below the price pane')
   const byDefinition = (definition: unknown) => allSeries.filter((series) => series.definition === definition)
   same(byDefinition('Line').map((series) => series.options.color), [palette.series[0], palette.layers[LIQUIDATION_LEVELS_ID][0], palette.layers[LIQUIDATION_LEVELS_ID][1], palette.layers[LIQUIDATION_LEVELS_ID][0], palette.layers[LIQUIDATION_LEVELS_ID][1]], 'indicator lines keep the default palette while price level slots alternate semantic long/short colors')
   same(byDefinition('Histogram').map((series) => series.options.color), [palette.layers[AGGREGATED_LIQUIDATIONS_ID][0], palette.layers[AGGREGATED_LIQUIDATIONS_ID][1]], 'aggregated liquidation histogram slots use semantic long/short colors')
-  same([markerPluginRecords.length, markerPlugins.length], [2, 2], 'each visible marker layer attaches one native series markers plugin')
+  same([markerPluginRecords.length, markerPlugins.length], [1, 1], 'only the position marker layer attaches one native series markers plugin')
   same(markerPluginRecords.map((record) => record.markers), [
-    [{ time: Math.floor((T0 + 30_000) / 1000), position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long, price: 42_000, size: 1 }],
     [{ time: Math.floor((T0 + 40_000) / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', price: 42_100, size: 1 }],
-  ], 'host adapter converts layer markers from UTC milliseconds to native seconds with shapes and colors')
+  ], 'host adapter keeps native marker conversion for remaining marker layers without liquidation arrows')
+  const firstPrimitive = priceSeries.attachedPrimitives[0]
+  same([priceSeries.attachedPrimitives.length, firstPrimitive?.paneViews?.()[0]?.zOrder?.()], [1, 'top'], 'visible Event Marks layer attaches one custom primitive above the candle series')
+  const initialDraw = drawPrimitive(firstPrimitive)
+  same([initialDraw.fills.length, initialDraw.fills[0]?.[4], initialDraw.labels], [1, '#EF4444', []], 'Event Marks primitive paints the pre-filtered long mark red without a label below the threshold')
   const nextPosition: ChartMarker = { time: T0 + 90_000, price: 42_200, position: 'belowBar', shape: 'arrowUp', color: '#22C55E', size: 2 }
-  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, { ...positionMarkersLayer, markers: [nextPosition] }])
-  same([markerPluginRecords.length, markerPluginRecords[1].setCalls, markerPluginRecords[1].markers[0]].slice(0, 3), [2, 2, { time: Math.floor((T0 + 90_000) / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', price: 42_200, size: 2 }], 'marker updates reuse the native plugin through setMarkers')
-  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, { ...positionMarkersLayer, attachment: { ...positionMarkersLayer.attachment, visible: false } }])
-  same([markerPluginRecords[1].detached, markerPluginRecords[0].detached], [1, 0], 'hiding a marker layer detaches only its native plugin')
-  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, positionMarkersLayer])
-  same([markerPluginRecords.length, markerPluginRecords[2].markers.length], [3, 1], 'showing a marker layer re-attaches a native plugin with current markers')
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, nextEventLayer, { ...positionMarkersLayer, markers: [nextPosition] }])
+  same([markerPluginRecords.length, markerPluginRecords[0].setCalls, markerPluginRecords[0].markers[0]], [1, 2, { time: Math.floor((T0 + 90_000) / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', price: 42_200, size: 2 }], 'marker updates reuse the native plugin through setMarkers')
+  const updatedDraw = drawPrimitive(priceSeries.attachedPrimitives[0])
+  same([priceSeries.attachedPrimitives.length, priceSeries.updates > 0, updatedDraw.fills.length, updatedDraw.fills[0]?.[4], updatedDraw.labels], [1, true, 1, '#22C55E', ['$5M']], 'Event Marks context updates reuse the primitive and repaint side/notional with threshold labels')
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, nextEventLayer, { ...positionMarkersLayer, attachment: { ...positionMarkersLayer.attachment, visible: false } }])
+  same([markerPluginRecords[0].detached, priceSeries.detachedPrimitives.length], [1, 0], 'hiding a marker layer detaches only its native plugin')
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, nextEventLayer, positionMarkersLayer])
+  same([markerPluginRecords.length, markerPluginRecords[1].markers.length, priceSeries.attachedPrimitives.length], [2, 1, 1], 'showing a marker layer re-attaches a native plugin with current markers')
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, { ...nextEventLayer, attachment: { ...nextEventLayer.attachment, visible: false } }, positionMarkersLayer])
+  same([priceSeries.detachedPrimitives.length, markerPluginRecords[1].detached], [1, 0], 'hiding Event Marks layer detaches only its custom primitive')
+  host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, nextEventLayer, positionMarkersLayer])
+  same([priceSeries.attachedPrimitives.length, priceSeries.detachedPrimitives.length, priceSeries.attachedPrimitives[1]?.paneViews?.()[0]?.zOrder?.()], [2, 1, 'top'], 'showing Event Marks layer re-attaches one custom primitive above candles')
+  const updatesBeforeTheme = priceSeries.updates
   host.applyColors({ series: ['#aaa'], paneSeparator: 'sep', paneSeparatorHover: 'hover', lineWidth: 3, layers: { [AGGREGATED_LIQUIDATIONS_ID]: ['#L2', '#S2'], [LIQUIDATION_LEVELS_ID]: ['#L2', '#S2'] } })
-  same([allSeries.find((series) => series.definition === 'Line')!.options.color, byDefinition('Histogram').map((series) => series.options.color)], ['#aaa', ['#L2', '#S2']], 'theme updates recolor default indicator lines and semantic layer series')
-  host.applyLayers([overlayIndicator, priceLevelLayer, eventMarksLayer, positionMarkersLayer])
+  same([allSeries.find((series) => series.definition === 'Line')!.options.color, byDefinition('Histogram').map((series) => series.options.color), priceSeries.updates > updatesBeforeTheme], ['#aaa', ['#L2', '#S2'], true], 'theme updates recolor indicator/layer series and repaint Event Marks without changing fixed semantic colors')
+  host.applyLayers([overlayIndicator, priceLevelLayer, nextEventLayer, positionMarkersLayer])
   same([panes.length, host.panes().map((pane) => pane.id).join(',')], [1, 'price'], 'removing a pane layer removes its native pane')
   host.dispose()
-  same(markerPluginRecords.map((record) => record.detached), [1, 1, 1], 'host disposal detaches every native marker plugin')
+  same([markerPluginRecords.map((record) => record.detached), priceSeries.attachedPrimitives.length, priceSeries.detachedPrimitives.length], [[1, 1], 2, 2], 'host disposal detaches every native marker plugin and Event Marks primitive')
 }
 
 // Source boundaries and shipped chart/UI wiring.
@@ -555,13 +596,14 @@ check(toolSource.includes("analysisMenuOptions('layer'") && toolSource.includes(
 check(toolSource.includes('chartLayerRuntime.createSession()') && toolSource.includes('session.sync({') && toolSource.includes('session.dispose()'), 'chart Body owns one layer session lifecycle per chart instance')
 check(toolSource.includes('layerSessionRef.current?.setCandles(') && toolSource.includes('timeframeIntervalMs('), 'chart Body feeds shared candles and interval mapping into the layer session')
 check(toolSource.includes('WalletPicker') && toolSource.includes('chartLayerRuntime.setWallet('), 'chart Body mounts the existing wallet picker and forwards live tracked-wallet selections')
-check(toolSource.includes('chartLayerAnalysisColors(') && toolSource.includes('setAnalysisLayerData(') && toolSource.includes('setAnalysisLayerMarkers('), 'chart Tool wires layer palettes, series, descriptors and markers into the chart analysis host')
+check(toolSource.includes('chartLayerAnalysisColors(') && toolSource.includes('setAnalysisLayerData(') && toolSource.includes('setAnalysisLayerMarkers(') && toolSource.includes('setAnalysisLayerEventMarks('), 'chart Tool wires layer palettes, series, descriptors, markers and Event Marks primitives into the chart analysis host')
 const runtimeSource = readFileSync(new URL('./layerRuntime.ts', import.meta.url), 'utf8')
 check(!/from\s*['"](?:lightweight-charts|ccxt)/.test(runtimeSource) && !/(?<!createCcxtLazyLoader\()import\(\s*['"]lightweight-charts['"]\s*\)/.test(runtimeSource), 'layer runtime has no static chart-library or CCXT import')
 check(/createCcxtLazyLoader[<(]/.test(runtimeSource) && /import\('ccxt\/pro\/(?:hyperliquid|lighter)\.js'\)/.test(runtimeSource), 'layer runtime keeps CCXT imports lazy through the shared loader')
 check(runtimeSource.includes('quietExchange(') && runtimeSource.includes("'unWatchMyTrades'") && runtimeSource.includes("'unWatchLiquidations'"), 'layer runtime suppresses racing async unwatch sends before socket close')
 check(!/\bWebSocket\b/.test(runtimeSource), 'layer runtime opens no direct WebSocket')
 check(runtimeSource.includes('createLiquidationLayers(') && runtimeSource.includes('createPriceLevelsLayers(') && runtimeSource.includes('createPositionMarkersLayers('), 'layer runtime reuses all three existing layer controllers')
+check(runtimeSource.includes('eventMarks: eventMarksContext(') && !runtimeSource.includes('liquidationChartMarkers') && !runtimeSource.includes('liquidationMarkerShape'), 'layer runtime emits pre-filtered Event Marks primitive contexts instead of native liquidation arrows')
 check(runtimeSource.includes('createLiquidationsEngine(') && runtimeSource.includes('createPriceLevelsEngine(') && runtimeSource.includes('createAccountFillsEngine('), 'layer runtime reuses the shared Liquidations, Price Levels and Account Fills engines')
 check(runtimeSource.includes('createBinanceUsdmConnector(') && runtimeSource.includes('createMarketLensConnector(') && runtimeSource.includes('createHyperliquidConnector(') && runtimeSource.includes('createLighterConnector('), 'layer runtime uses the existing Binance, MarketLens, Hyperliquid and Lighter connectors')
 check(runtimeSource.includes('runtime.subscribeWallet(') && runtimeSource.includes('positionController?.setWallet('), 'layer runtime keeps live wallet selections synchronized across chart sessions')

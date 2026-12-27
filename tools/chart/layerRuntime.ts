@@ -11,7 +11,7 @@ import { createMarketLensConnector } from '../../connectors/marketlens/connector
 import { createCcxtLazyLoader } from '../../connectors/shared/ccxtLoader.ts'
 import { loadWalletSelection, type TrackedWalletSelection } from '../../workspace/wallets/index.ts'
 import { TIMEFRAME_MS, type CandleOpenTime } from '../layers/liquidations/aggregation.ts'
-import { DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, liquidationMarkerColor, liquidationMarkerShape, type LiquidationEventMark } from '../layers/liquidations/eventMarks.ts'
+import { DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, sanitizeLiquidationEventMarksSettings, type LiquidationEventMark } from '../layers/liquidations/eventMarks.ts'
 import {
   AGGREGATED_LIQUIDATIONS_ID, AGGREGATED_LIQUIDATIONS_NAME, LIQUIDATION_DESCRIPTORS, LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_EVENT_MARKS_NAME,
   createLiquidationLayers, liquidationAnalysisColors,
@@ -26,7 +26,7 @@ import {
   POSITION_MARKERS_ID, POSITION_MARKERS_NAME, createPositionMarkersLayers, positionMarkerColor, positionMarkerPosition, positionMarkerShape,
   type PositionMarker, type PositionMarkersController, type PositionMarkersLayerState,
 } from '../layers/position-markers/layers.ts'
-import type { ChartLayerModule, ChartLayerSeries, ChartMarker } from './chartHost.ts'
+import type { ChartEventMarksContext, ChartLayerModule, ChartLayerSeries, ChartMarker } from './chartHost.ts'
 
 export type ChartLayerFamily = 'liquidations' | 'price-levels' | 'position-markers'
 /** Static chart layer registration matching module metadata order. */
@@ -88,7 +88,8 @@ export function createChartLayerAttachment(layers: readonly ChartLayerSeries[], 
   const settings = moduleId === LIQUIDATION_EVENT_MARKS_ID ? { ...DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS } : {}
   const attachment: LayerAttachment = { id: moduleId, moduleId, placement: definition.placement, settings, visible: true, ...(definition.placement === 'pane' ? { paneOrder } : {}) }
   if (moduleId === AGGREGATED_LIQUIDATIONS_ID) return { attachment, descriptors: LIQUIDATION_DESCRIPTORS, series: LIQUIDATION_DESCRIPTORS.map((descriptor) => ({ key: descriptor.key, points: [] })) }
-  if (moduleId === LIQUIDATION_EVENT_MARKS_ID || moduleId === POSITION_MARKERS_ID) return { attachment, descriptors: [], series: [], markers: [] }
+  if (moduleId === LIQUIDATION_EVENT_MARKS_ID) return { attachment, descriptors: [], series: [], eventMarks: eventMarksContext([], attachment.settings) }
+  if (moduleId === POSITION_MARKERS_ID) return { attachment, descriptors: [], series: [], markers: [] }
   return { attachment, descriptors: [], series: [] }
 }
 
@@ -165,7 +166,7 @@ export interface ChartLayerStatusView {
 }
 export interface ChartLayerFrame {
   readonly descriptors: readonly AnalysisSeriesDescriptor[]; readonly series: readonly AnalysisSeries[]
-  readonly markers?: readonly ChartMarker[]
+  readonly markers?: readonly ChartMarker[]; readonly eventMarks?: ChartEventMarksContext
 }
 export interface ChartLayerSessionSnapshot {
   readonly frames: Readonly<Record<string, ChartLayerFrame>>
@@ -229,15 +230,20 @@ export function createChartLayerRuntime(options: ChartLayerRuntimeOptions = {}):
 }
 
 const sourceText = (...parts: readonly (string | undefined)[]): string => parts.filter((part) => part !== undefined && part !== '').join(' · ')
-const liquidationChartMarkers = (marks: readonly LiquidationEventMark[]): ChartMarker[] => marks.map((mark) => ({
-  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side), size: mark.size,
-}))
+const eventMarksContext = (marks: readonly LiquidationEventMark[], settings: unknown): ChartEventMarksContext => {
+  const sanitized = sanitizeLiquidationEventMarksSettings(settings)
+  return {
+    marks: marks.map(({ time, price, side, notional }) => ({ time, price, side, notional })),
+    minNotionalUsd: sanitized.minNotionalUsd, labelThresholdUsd: sanitized.labelThresholdUsd,
+  }
+}
 const positionChartMarkers = (marks: readonly PositionMarker[]): ChartMarker[] => marks.map((mark) => ({
   time: mark.time, price: mark.price, position: positionMarkerPosition(mark.side), shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side), size: 1,
 }))
-const emptyFrame = (moduleId: string): ChartLayerFrame => {
+const emptyFrame = (moduleId: string, eventMarksSettings?: unknown): ChartLayerFrame => {
   if (moduleId === AGGREGATED_LIQUIDATIONS_ID) return { descriptors: LIQUIDATION_DESCRIPTORS, series: LIQUIDATION_DESCRIPTORS.map((descriptor) => ({ key: descriptor.key, points: [] })) }
-  if (moduleId === LIQUIDATION_EVENT_MARKS_ID || moduleId === POSITION_MARKERS_ID) return { descriptors: [], series: [], markers: [] }
+  if (moduleId === LIQUIDATION_EVENT_MARKS_ID) return { descriptors: [], series: [], eventMarks: eventMarksContext([], eventMarksSettings) }
+  if (moduleId === POSITION_MARKERS_ID) return { descriptors: [], series: [], markers: [] }
   return { descriptors: [], series: [] }
 }
 
@@ -264,7 +270,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
     const frames: Record<string, ChartLayerFrame> = {}, statuses: Record<string, ChartLayerStatusView> = {}
     const activeDefinitions = CHART_LAYER_MODULES.filter((definition) => activeSet.has(definition.moduleId))
     const pushFallback = (definition: ChartLayerDefinition, message: string) => {
-      if (!frames[definition.moduleId]) frames[definition.moduleId] = emptyFrame(definition.moduleId)
+      if (!frames[definition.moduleId]) frames[definition.moduleId] = emptyFrame(definition.moduleId, eventMarksSettings)
       if (statuses[definition.moduleId]) return
       const source = definition.family === 'liquidations'
         ? sourceText(liquidationSource.connectorId, 'liquidations', liquidationSource.instrument)
@@ -288,7 +294,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
         }
       }
       if (activeSet.has(LIQUIDATION_EVENT_MARKS_ID)) {
-        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], markers: liquidationChartMarkers(snapshot.eventMarks.marks) }
+        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], eventMarks: eventMarksContext(snapshot.eventMarks.marks, snapshot.eventMarks.attachment.settings) }
         const status = snapshot.statuses[1], definition = definitions.get(LIQUIDATION_EVENT_MARKS_ID)!
         statuses[LIQUIDATION_EVENT_MARKS_ID] = {
           id: LIQUIDATION_EVENT_MARKS_ID, label: definition.identity.displayName, source: sourceText(status.source.connectorId, status.source.dataType, status.source.instrument),

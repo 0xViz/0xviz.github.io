@@ -13,7 +13,7 @@ import { LIQUIDATION_EVENT_MARKS_PARAMETERS, sanitizeLiquidationEventMarksSettin
 import { classifyIndicatorOutput, chartIndicatorRuntime, INDICATOR_STATUS_LABELS, INDICATOR_STATUS_MESSAGES, type IndicatorLayerStatus } from '../chart/indicatorRuntime.ts'
 import {
   attachAnalysisLayer, chartAnalysisState, createChartAnalysisHost, installChartTestHarness, registerDrawingHost, registerPaneReader, removeAnalysisLayer, reorderAnalysisLayer,
-  setActiveDrawingTool, setAnalysisLayerData, setAnalysisLayerMarkers, setAnalysisLayerSeries, setAnalysisLayerSetting, setAnalysisLayerVisible, useChartAnalysis, type ChartAnalysisHost,
+  setActiveDrawingTool, setAnalysisLayerData, setAnalysisLayerEventMarks, setAnalysisLayerMarkers, setAnalysisLayerSeries, setAnalysisLayerSetting, setAnalysisLayerVisible, useChartAnalysis, type ChartAnalysisHost,
 } from '../chart/analysisHost.ts'
 import {
   CHART_LAYER_MODULES, chartLayerAnalysisColors, chartLayerDefinition, chartLayerRuntime, createChartLayerAttachment, DEFAULT_LIQUIDATIONS_SOURCE, DEFAULT_PRICE_LEVELS_SOURCE,
@@ -240,7 +240,7 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
       const eventMarks = isLiquidationEventMarks(definition.moduleId)
       return {
         id: layer.attachment.id, kind: 'layer', label: definition.identity.displayName, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder,
-        seriesCount: layer.series.length + (layer.markers?.length ?? 0), status, statusLabel: layerStatus?.statusLabel ?? LAYER_STATUS_LABELS[status],
+        seriesCount: layer.series.length + (layer.markers?.length ?? 0) + (layer.eventMarks?.marks.length ?? 0), status, statusLabel: layerStatus?.statusLabel ?? LAYER_STATUS_LABELS[status],
         statusMessage: layerStatus?.message, statusDetail: layerStatus?.detail, source: layerStatus?.source, sourceSelect,
         ...(eventMarks ? { parameters: LIQUIDATION_EVENT_MARKS_PARAMETERS, settings: sanitizeEventMarksLayerSettings(layer.attachment.settings) } : { settings: layer.attachment.settings }),
       }
@@ -376,6 +376,7 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     const applySnapshot = (snapshot: ChartLayerSessionSnapshot) => {
       for (const [id, frame] of Object.entries(snapshot.frames)) {
         if (frame.markers !== undefined) setAnalysisLayerMarkers(instanceId, id, frame.markers)
+        if (frame.eventMarks !== undefined) setAnalysisLayerEventMarks(instanceId, id, frame.eventMarks)
         setAnalysisLayerData(instanceId, id, frame.descriptors, frame.series)
       }
       updateChartObjectView(instanceId, { layerView: snapshot })

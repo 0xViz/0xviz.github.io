@@ -27,7 +27,10 @@ export type ChartMarkerPosition = 'aboveBar' | 'belowBar' | 'inBar' | 'atPriceTo
 export type ChartMarkerShape = 'circle' | 'square' | 'arrowUp' | 'arrowDown'
 /** Generic price-anchored marker declaration mapped onto the native series markers plugin. */
 export interface ChartMarker { readonly time: number; readonly price: number; readonly position: ChartMarkerPosition; readonly shape: ChartMarkerShape; readonly color: string; readonly size?: number }
-export interface ChartLayerSeries { readonly attachment: LayerAttachment; readonly descriptors: readonly AnalysisSeriesDescriptor[]; readonly series: readonly AnalysisSeries[]; readonly markers?: readonly ChartMarker[] }
+/** Pre-filtered Event Marks context rendered by the custom series primitive instead of native marker arrows. */
+export interface ChartEventMark { readonly time: number; readonly price: number; readonly side: 'long' | 'short'; readonly notional: number }
+export interface ChartEventMarksContext { readonly marks: readonly ChartEventMark[]; readonly minNotionalUsd: number; readonly labelThresholdUsd: number }
+export interface ChartLayerSeries { readonly attachment: LayerAttachment; readonly descriptors: readonly AnalysisSeriesDescriptor[]; readonly series: readonly AnalysisSeries[]; readonly markers?: readonly ChartMarker[]; readonly eventMarks?: ChartEventMarksContext }
 const paneOrder = (layer: ChartLayerSeries): number => layer.attachment.paneOrder ?? 1
 export function orderedPaneLayers(layers: readonly ChartLayerSeries[]): ChartLayerSeries[] {
   return layers.filter((layer) => layer.attachment.placement === 'pane').sort((a, b) => paneOrder(a) - paneOrder(b) || a.attachment.id.localeCompare(b.attachment.id))
