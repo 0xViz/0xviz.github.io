@@ -11,6 +11,7 @@ import {
   adoptExternalWorkspaces,
   createWorkspaceStorage,
   createWorkspace as createWorkspaceInStore,
+  renameWorkspace as renameWorkspaceInStore,
   saveWorkspaceChange,
   selectWorkspace as selectWorkspaceInStore,
   updateWorkspaceState as updateWorkspaceStateInStore,
@@ -48,17 +49,18 @@ const workspaceStorage = createWorkspaceStorage({
  */
 let knownStore: WorkspaceStore | null = null
 
-/** Ids whose state this tab changed since it last read/wrote storage. */
+/** Ids whose state or name this tab changed since it last read/wrote storage. */
 function changedWorkspaceIds(
   baseline: WorkspaceStore | null,
   next: WorkspaceStore,
 ): Set<string> {
   if (!baseline) return new Set(next.workspaces.map((entry) => entry.id))
 
-  const baselineStates = new Map(baseline.workspaces.map((entry) => [entry.id, entry.state]))
+  const baselineEntries = new Map(baseline.workspaces.map((entry) => [entry.id, entry]))
   const changed = new Set<string>()
   for (const entry of next.workspaces) {
-    if (baselineStates.get(entry.id) !== entry.state) changed.add(entry.id)
+    const known = baselineEntries.get(entry.id)
+    if (known?.state !== entry.state || known.name !== entry.name) changed.add(entry.id)
   }
   return changed
 }
@@ -124,6 +126,15 @@ export function updateWorkspaceState(
   update: (state: WorkspaceState) => WorkspaceState,
 ): WorkspaceStore {
   return updateWorkspaceStateInStore(store, workspaceId, update)
+}
+
+/** Names one workspace; an empty name restores the default. */
+export function renameWorkspace(
+  store: WorkspaceStore,
+  workspaceId: string,
+  name: string,
+): WorkspaceStore {
+  return renameWorkspaceInStore(store, workspaceId, name)
 }
 
 export function lgLayoutEqual(a: Layout = [], b: Layout = []): boolean {

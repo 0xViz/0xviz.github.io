@@ -30,6 +30,7 @@ import {
   lgLayoutEqual,
   loadWorkspaces,
   reloadWorkspaces,
+  renameWorkspace,
   removePanel,
   saveWorkspaceChangeOrKeepPrevious,
   saveWorkspaces,
@@ -465,6 +466,12 @@ function App() {
     setWorkspaces((prev) => saveWorkspaceChangeOrKeepPrevious(prev, createWorkspace(prev)))
   }, [])
 
+  const handleRenameWorkspace = useCallback((workspaceId: string, name: string) => {
+    setWorkspaces((prev) =>
+      saveWorkspaceChangeOrKeepPrevious(prev, renameWorkspace(prev, workspaceId, name)),
+    )
+  }, [])
+
   const handleThemeChange = useCallback((next: Theme) => {
     setTheme(next)
   }, [])
@@ -526,9 +533,10 @@ function App() {
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:flex-nowrap">
         <div className="flex min-w-0 grow shrink basis-auto items-center gap-2">
           <WorkspaceSwitcher
-            workspaceIds={workspaces.workspaces.map((entry) => entry.id)}
+            workspaces={workspaces.workspaces}
             activeWorkspaceId={activeWorkspaceId}
             onSelect={handleSelectWorkspace}
+            onRename={handleRenameWorkspace}
             onCreate={handleCreateWorkspace}
           />
         </div>

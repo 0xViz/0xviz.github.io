@@ -7,6 +7,7 @@ import {
   createWorkspace,
   createWorkspaceStorage,
   needsLegacyColMigration,
+  renameWorkspace,
   saveWorkspaceChange,
   selectWorkspace,
   updateWorkspaceState,
@@ -847,5 +848,20 @@ describe('save hot path (no envelope parse when this tab owns the stored payload
 
     // `load` has to parse the payload it just read; the following save does not parse it again.
     assert.equal(parses, 1)
+  })
+
+  it('persists a trimmed name, keeps it through layout edits and drops an empty one', () => {
+    const stub = createStorageStub(envelopeWithTwoWorkspaces())
+    const core = createCore(stub)
+    const names = () => core.load().workspaces.map((entry) => entry.name)
+    assert.deepEqual(names(), [undefined, undefined])
+
+    const named = renameWorkspace(core.load(), 'ws-2', '  Scalp  ')
+    core.save(movePanel(named, 'ws-2', 5), new Set(['ws-2']))
+    assert.deepEqual(names(), [undefined, 'Scalp'])
+
+    assert.equal(renameWorkspace(named, 'ws-2', 'Scalp'), named)
+    core.save(renameWorkspace(core.load(), 'ws-2', '   '), new Set(['ws-2']))
+    assert.deepEqual(names(), [undefined, undefined])
   })
 })

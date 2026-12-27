@@ -24,6 +24,8 @@ export type WorkspaceLayoutItem = object
 /** Persisted per-workspace layout payload (`lg` only, plus the grid migration version). */
 export type WorkspaceSnapshot<Item extends WorkspaceLayoutItem = WorkspaceLayoutItem> =
   WorkspaceHasId & {
+    /** User-given name; absent means the default `Workspace N`. */
+    name?: string
     activePanels: string[]
     layout: Item[]
     gridVersion?: number
@@ -59,13 +61,23 @@ function toGridVersion(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
+export const WORKSPACE_NAME_MAX_LENGTH = 40
+
+/** Trimmed, bounded name; `undefined` (default name) for anything empty or invalid. */
+export function sanitizeWorkspaceName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  return value.trim().slice(0, WORKSPACE_NAME_MAX_LENGTH).trim() || undefined
+}
+
 function parseSnapshot(value: unknown): WorkspaceSnapshot | null {
   if (!isRecord(value)) return null
   if (typeof value.id !== 'string' || value.id.length === 0) return null
   if (!Array.isArray(value.activePanels)) return null
 
+  const name = sanitizeWorkspaceName(value.name)
   return {
     id: value.id,
+    ...(name === undefined ? {} : { name }),
     activePanels: toPanelIds(value.activePanels),
     layout: toLayoutItems(value.layout),
     gridVersion: toGridVersion(value.gridVersion),
@@ -169,6 +181,7 @@ export function serializeWorkspaceCollection(
     activeWorkspaceId: collection.activeWorkspaceId,
     workspaces: collection.workspaces.map((snapshot) => ({
       id: snapshot.id,
+      name: snapshot.name,
       activePanels: [...snapshot.activePanels],
       layout: [...snapshot.layout],
       gridVersion: snapshot.gridVersion,
