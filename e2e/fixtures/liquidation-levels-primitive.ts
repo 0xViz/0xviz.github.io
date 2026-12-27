@@ -29,7 +29,7 @@ import type { LiquidationLevelBook } from '../../src/market/liquidationLevelsPro
  *  - `requestUpdate()` callbacks the primitive receives (requests, not frames);
  *  - library-driven `updateAllViews()` calls;
  *  - animation-frame callbacks;
- *  - real canvas `fillRect`/`strokeRect`/`fillText` calls, per frame and style;
+ *  - real canvas `fillRect`/`strokeRect`/`arc` calls, per frame and style;
  *  - real canvas path strokes (`beginPath`/`moveTo`/`lineTo`/`stroke`) with their
  *    bitmap `lineWidth`, so the cumulative line and its paired marker are
  *    observed as painted geometry rather than inferred from the model.
@@ -134,7 +134,7 @@ let viewUpdates = 0
 let fills: FillRecord[] = []
 let strokes: StrokeRecord[] = []
 let pathStrokes: PathStrokeRecord[] = []
-let texts: Array<{ text: string; x: number; y: number; frame: number }> = []
+let dots: Array<{ style: string; x: number; y: number; frame: number }> = []
 /** Current 2D path, as the renderer built it (bitmap pixels). */
 let currentPath: Array<{ x: number; y: number }> = []
 
@@ -173,15 +173,11 @@ CanvasRenderingContext2D.prototype.fillRect = function (
   return originalFillRect.call(this, x, y, w, h)
 }
 
-const originalFillText = CanvasRenderingContext2D.prototype.fillText
-CanvasRenderingContext2D.prototype.fillText = function (
-  this: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-) {
-  texts.push({ text: String(text), x, y, frame: frames })
-  return originalFillText.call(this, text, x, y)
+// The status dot is the only arc the primitive paints.
+const originalArc = CanvasRenderingContext2D.prototype.arc
+CanvasRenderingContext2D.prototype.arc = function (this: CanvasRenderingContext2D, ...args) {
+  dots.push({ style: String(this.fillStyle), x: args[0], y: args[1], frame: frames })
+  return originalArc.apply(this, args)
 }
 
 // Path strokes: the cumulative lines and the paired marker are `stroke()` calls,
@@ -385,7 +381,7 @@ window.__liquidationLevelsHarness = {
     fills = []
     strokes = []
     pathStrokes = []
-    texts = []
+    dots = []
     currentPath = []
     frames = 0
     requestUpdates = 0
@@ -438,7 +434,6 @@ window.__liquidationLevelsHarness = {
       selected,
       label: () => ({
         text: 'LEV LIQ · HYPERLIQUID · LIVE 1s ago',
-        compactText: 'LEV LIQ · HL · LIVE 1s ago',
         tone: 'live',
       }),
     }))
@@ -468,7 +463,7 @@ window.__liquidationLevelsHarness = {
     fills = []
     strokes = []
     pathStrokes = []
-    texts = []
+    dots = []
     currentPath = []
   },
 
@@ -479,7 +474,7 @@ window.__liquidationLevelsHarness = {
     fills = []
     strokes = []
     pathStrokes = []
-    texts = []
+    dots = []
     currentPath = []
   },
 
@@ -500,7 +495,6 @@ window.__liquidationLevelsHarness = {
         style.startsWith('rgba(239, 68, 68')
       )
     })
-    const profileTexts = texts.filter((text) => text.text.includes('LEV LIQ'))
     const profile = candle
       ? (() => {
           const pane = resolvePane()
@@ -525,13 +519,12 @@ window.__liquidationLevelsHarness = {
       allStrokeCalls: strokes.length,
       strokeStyles: [...new Set(strokes.map((stroke) => stroke.style))].slice(0, 8),
       strokeCount: profileStrokes.length,
-      textFills: profileTexts.length,
+      dots: dots.length,
       framesWithFills: new Set(bars.map((fill) => fill.frame)).size,
       lastFrameFills: bars.filter((fill) => fill.frame === lastFrame).length,
       greenFills: bars.filter((fill) => fill.style === GREEN).length,
       redFills: bars.filter((fill) => fill.style === RED).length,
-      lastFrameText:
-        profileTexts.length > 0 ? profileTexts[profileTexts.length - 1].text : null,
+      lastDotStyle: dots.at(-1)?.style ?? null,
       lineStrokes: lineStrokes.length,
       markerStrokes: markerStrokes.length,
       lineWidthCss: lineStrokes.length > 0 ? lineStrokes[0].lineWidthCss : 0,

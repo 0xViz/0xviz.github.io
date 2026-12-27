@@ -256,12 +256,11 @@ export type MarketSourceToken = {
   /** Pane-label token, e.g. `HYPERLIQUID`. */
   label: string
   /** Narrow-pane fallback for `label`, e.g. `HL`. */
-  compactLabel: string
 }
 
 export const MARKET_EXCHANGE_SOURCE_TOKEN: Record<MarketExchange, MarketSourceToken> = {
-  binance: { label: 'BINANCE', compactLabel: 'BIN' },
-  hyperliquid: { label: 'HYPERLIQUID', compactLabel: 'HL' },
+  binance: { label: 'BINANCE' },
+  hyperliquid: { label: 'HYPERLIQUID' },
 }
 
 /** Pane-label token of an indicator's feed, or `null` for chart-derived data. */

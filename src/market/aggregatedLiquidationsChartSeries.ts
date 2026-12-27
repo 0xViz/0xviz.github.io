@@ -17,7 +17,7 @@ import {
 } from './marketStylePalette.ts'
 import type { AggregatedLiquidationBucket } from './aggregatedLiquidations.ts'
 import type { AggregatedLiquidationsPosition } from './aggregatedLiquidationsSettings.ts'
-import { paintPaneStatusLabel, type PaneStatusLabel } from './paneStatusLabel.ts'
+import { paintPaneStatusDot, type PaneStatusLabel } from './paneStatusLabel.ts'
 import {
   AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX,
   resolveAggregatedLiquidationsPaneLayout,
@@ -105,17 +105,14 @@ class AggregatedLiquidationsRenderer implements IPrimitivePaneRenderer {
         )
       }
 
-      // Pane chrome: the same painter, font, insets, alignment and tone colours
-      // the price-level profiles use, so the chart body states its data source
-      // on every pane instead of only in the Indicators menu. Painted last (over
-      // the bars) and always, because an empty window must still read as a live
-      // pane with nothing to draw rather than as a disabled indicator.
-      paintPaneStatusLabel({
+      // Painted always, because an empty window must still read as a live pane
+      // with nothing to draw rather than as a disabled indicator.
+      paintPaneStatusDot({
         context,
         horizontalPixelRatio,
         verticalPixelRatio,
         bitmapWidth: bitmapSize.width,
-        label: this._label,
+        tone: this._label.tone,
       })
 
       context.restore()

@@ -2,21 +2,15 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
-  LIQUIDATION_EVENT_MARKS_LABEL_ROW,
-  LIQUIDATION_EVENT_MARKS_LABEL_TITLE,
-  LIQUIDATION_EVENT_MARKS_LABEL_TITLE_COMPACT,
   LIQUIDATION_EVENT_MARKS_SOURCE_LABEL,
   LIQUIDATION_EVENT_MARKS_SOURCE_NOTE,
   liquidationEventMarksHoverSourceLine,
-  liquidationEventMarksPaneLabel,
 } from './liquidationEventMarksLabel.ts'
 import {
   indicatorDataSource,
   indicatorDataSourceLabel,
-  indicatorDataSourceToken,
   marketIndicatorListLabel,
 } from './indicators.ts'
-import { PRICE_LEVEL_PAINT_ORDER } from './priceLevelsKind.ts'
 import { DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS } from './liquidationEventMarksSettings.ts'
 import { MARKET_EXCHANGES } from './types.ts'
 
@@ -64,36 +58,6 @@ describe('liquidation event marks source labelling (Issue #301)', () => {
     assert.match(line, /^Binance liquidations/)
     assert.match(line, /raw Binance execution price/)
     assert.doesNotMatch(line, /Hyperliquid liquidation/i)
-  })
-
-  it('paints the source on the chart itself as LIQ EVT · BINANCE', () => {
-    const label = liquidationEventMarksPaneLabel()
-    assert.equal(label.text, 'LIQ EVT · BINANCE')
-    assert.equal(label.compactText, 'EVT · BIN')
-    assert.equal(label.tone, 'live')
-    // Nothing in the on-chart label may read as Hyperliquid data.
-    assert.doesNotMatch(label.text, /HYPERLIQUID/)
-    assert.doesNotMatch(label.compactText, /HL/)
-  })
-
-  it('takes both label tokens from the one venue table', () => {
-    // No second hard-coded venue: the pane token is the registry's own token, so
-    // the menu suffix and the pane label can never name different feeds.
-    const token = indicatorDataSourceToken('liquidation-event-marks')
-    assert.deepEqual(token, { label: 'BINANCE', compactLabel: 'BIN' })
-    const label = liquidationEventMarksPaneLabel()
-    assert.equal(label.text, `${LIQUIDATION_EVENT_MARKS_LABEL_TITLE} · ${token?.label}`)
-    assert.equal(
-      label.compactText,
-      `${LIQUIDATION_EVENT_MARKS_LABEL_TITLE_COMPACT} · ${token?.compactLabel}`,
-    )
-  })
-
-  it('stacks below the three price-level label lines in the candle pane', () => {
-    // The profiles own rows 0–2 (`PRICE_LEVEL_PAINT_ORDER`), so a fixed row keeps
-    // either label set from moving when the other indicator is toggled.
-    assert.equal(PRICE_LEVEL_PAINT_ORDER.length, 3)
-    assert.equal(LIQUIDATION_EVENT_MARKS_LABEL_ROW, PRICE_LEVEL_PAINT_ORDER.length)
   })
 
   it('keeps the persisted settings free of any exchange-specific field', () => {

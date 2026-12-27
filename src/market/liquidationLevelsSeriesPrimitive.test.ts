@@ -40,18 +40,12 @@ interface Line {
   points: Array<{ x: number; y: number }>
 }
 
-/**
- * Deterministic glyph advance of the fake canvas, relative to the font size.
- * The primitive's fit check measures the real canvas; the fake only has to be
- * predictable so the degradation branch is pinned in pixels.
- */
-const FAKE_GLYPH_WIDTH_RATIO = 0.6
 
 function fakeCanvas(width: number, height: number, dpr = 1) {
   const fills: Fill[] = []
   const strokes: Stroke[] = []
   const lines: Line[] = []
-  const texts: Array<{ text: string; x: number; y: number }> = []
+  const dots: Array<{ style: string; x: number; y: number }> = []
   let currentPath: Array<{ x: number; y: number }> = []
   const context = {
     fillStyle: '',
@@ -96,15 +90,10 @@ function fakeCanvas(width: number, height: number, dpr = 1) {
     strokeRect(x: number, y: number, w: number, h: number) {
       strokes.push({ style: String(this.strokeStyle), x, y, width: w, height: h })
     },
-    fillText(text: string, x: number, y: number) {
-      texts.push({ text, x, y })
+    arc(x: number, y: number) {
+      dots.push({ style: String(this.fillStyle), x, y })
     },
-    measureText(text: string) {
-      // Widths are reported in the context's own units, exactly like a browser
-      // bitmap-space context: font size × glyph count × a fixed ratio.
-      const fontPx = Number.parseFloat(String(this.font))
-      return { width: String(text).length * fontPx * FAKE_GLYPH_WIDTH_RATIO }
-    },
+    fill() {},
   }
   const target = {
     useBitmapCoordinateSpace: (
@@ -122,7 +111,7 @@ function fakeCanvas(width: number, height: number, dpr = 1) {
         bitmapSize: { width: width * dpr, height: height * dpr },
       }),
   }
-  return { target, fills, strokes, lines, texts }
+  return { target, fills, strokes, lines, dots }
 }
 
 function bookWith(rows: Array<[string, number, number]>): LiquidationLevelBook {
@@ -272,8 +261,8 @@ describe('liquidation level series primitive', () => {
     // 10 vs 4 on one scale: the short bar is 40% of the long bar.
     assert.equal(longFill.width, Math.round(h.plotWidth * 0.25))
     assert.equal(shortFill.width, Math.round((4 / 10) * h.plotWidth * 0.25))
-    assert.equal(canvas.texts.length, 1)
-    assert.equal(canvas.texts[0].text, 'LEV LIQ · HYPERLIQUID · LIVE 2s ago')
+    assert.equal(canvas.dots.length, 1)
+    assert.equal(canvas.dots[0].style, 'rgba(34, 197, 94, 0.9)')
   })
 
   it('caps DPR-2 bitmap geometry at the same CSS extent', () => {
@@ -298,7 +287,7 @@ describe('liquidation level series primitive', () => {
     const canvas = fakeCanvas(empty.plotWidth, empty.paneHeight)
     renderer.draw(canvas.target as never)
     assert.equal(canvas.fills.length, 0)
-    assert.equal(canvas.texts.length, 1)
+    assert.equal(canvas.dots.length, 1)
   })
 
   it('draws nothing when disabled or the price scale cannot be read', () => {
@@ -461,47 +450,22 @@ describe('liquidation level series primitive', () => {
     const canvas = fakeCanvas(h.plotWidth, h.paneHeight)
     renderer.draw(canvas.target as never)
     assert.equal(canvas.fills.length, 0)
-    assert.equal(canvas.texts.length, 1)
-    assert.equal(canvas.texts[0].text, 'LEV LIQ · HYPERLIQUID · LIVE 2s ago')
+    assert.equal(canvas.dots.length, 1)
+    assert.equal(canvas.dots[0].style, 'rgba(34, 197, 94, 0.9)')
   })
 
-  it('states the data source in the pane label and degrades it, never drops it', () => {
-    const drawLabel = (plotWidth: number) => {
+  it('keeps the status dot in the top-right corner at every width', () => {
+    for (const plotWidth of [800, 200, 120]) {
       const h = setup({ plotWidth })
       h.primitive.updateAllViews()
       const renderer = h.primitive.paneViews()[0].renderer()
       assert.ok(renderer)
       const canvas = fakeCanvas(plotWidth, h.paneHeight)
       renderer.draw(canvas.target as never)
-      assert.equal(canvas.texts.length, 1)
-      return canvas.texts[0]
+      assert.equal(canvas.dots.length, 1)
+      assert.equal(canvas.dots[0].x, plotWidth - 8)
+      assert.equal(canvas.dots[0].y, 9)
     }
-
-    // Wide pane: the full venue token, still right- and top-aligned.
-    const wide = drawLabel(800)
-    assert.equal(wide.text, 'LEV LIQ · HYPERLIQUID · LIVE 2s ago')
-    assert.equal(wide.x, 800 - 4)
-    assert.equal(wide.y, 4)
-
-    const fullText = 'LEV LIQ · HYPERLIQUID · LIVE 2s ago'
-    const compactText = 'LEV LIQ · HL · LIVE 2s ago'
-    const widthOf = (text: string, fontPx = 10) =>
-      text.length * fontPx * FAKE_GLYPH_WIDTH_RATIO
-    // Sanity: 200 px really is narrower than the full label and wide enough for
-    // the compact one, so the assertion below is about the fit branch.
-    assert.ok(widthOf(fullText) > 200 - 12)
-    assert.ok(widthOf(compactText) <= 200 - 12)
-
-    // Narrow pane: the compact token, so the source survives the shrink.
-    const narrow = drawLabel(200)
-    assert.equal(narrow.text, compactText)
-    assert.equal(narrow.x, 200 - 4)
-
-    // Even narrower than the compact label: still the compact label, never a
-    // label without a source.
-    const veryNarrow = drawLabel(120)
-    assert.equal(veryNarrow.text, compactText)
-    assert.match(veryNarrow.text, / · HL · /)
   })
 
   it('paints both sides of a mixed row with equal extents and parity', () => {
@@ -530,9 +494,9 @@ describe('liquidation level series primitive', () => {
     assert.equal(red.alpha, 0.5)
   })
 
-  it('stacks one status label per enabled profile', () => {
+  it('stacks one status dot per enabled profile', () => {
     const h = setup()
-    const texts = [0, 1, 2].map((labelRow) => {
+    const dots = [0, 1, 2].map((labelRow) => {
       const primitive = new LiquidationLevelsSeriesPrimitive(() => ({
         ...h.context,
         labelRow,
@@ -547,21 +511,16 @@ describe('liquidation level series primitive', () => {
       assert.ok(renderer)
       const canvas = fakeCanvas(h.plotWidth, h.paneHeight)
       renderer.draw(canvas.target as never)
-      assert.equal(canvas.texts.length, 1)
-      const text = canvas.texts[0]
+      assert.equal(canvas.dots.length, 1)
+      const dot = canvas.dots[0]
       primitive.detached()
-      return text
+      return dot
     })
     // Fixed 12 CSS px rows, never the same line for two profiles.
     assert.deepEqual(
-      texts.map((text) => text.y),
-      [4, 16, 28],
+      dots.map((dot) => dot.y),
+      [9, 21, 33],
     )
-    // Every stacked line states the same source, so three enabled profiles read
-    // as one feed instead of three unnamed ones.
-    for (const text of texts) {
-      assert.match(text.text, /^LEV LIQ · HYPERLIQUID · /)
-    }
   })
 
   it('labels a trigger-order profile with its own prefix and its source', () => {
@@ -575,7 +534,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'SL · HYPERLIQUID · LIVE 3s ago',
-        compactText: 'SL · HL · LIVE 3s ago',
         tone: 'live',
       },
     )
@@ -589,7 +547,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'TP · HYPERLIQUID · LIVE 39s ago',
-        compactText: 'TP · HL · LIVE 39s ago',
         tone: 'live',
       },
     )
@@ -605,7 +562,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'SL · HYPERLIQUID · STALE 39s',
-        compactText: 'SL · HL · STALE 39s',
         tone: 'stale',
       },
     )
@@ -625,7 +581,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'LEV LIQ · HYPERLIQUID · LIVE 3s ago',
-        compactText: 'LEV LIQ · HL · LIVE 3s ago',
         tone: 'live',
       },
     )
@@ -639,7 +594,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'LEV LIQ · HYPERLIQUID · STALE 42s',
-        compactText: 'LEV LIQ · HL · STALE 42s',
         tone: 'stale',
       },
     )
@@ -653,7 +607,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'LEV LIQ · HYPERLIQUID · SYNCING',
-        compactText: 'LEV LIQ · HL · SYNCING',
         tone: 'pending',
       },
     )
@@ -667,7 +620,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'LEV LIQ · HYPERLIQUID · SYNCING',
-        compactText: 'LEV LIQ · HL · SYNCING',
         tone: 'pending',
       },
     )
@@ -682,7 +634,6 @@ describe('liquidation level series primitive', () => {
       }),
       {
         text: 'LEV LIQ · LIVE 3s ago',
-        compactText: 'LEV LIQ · LIVE 3s ago',
         tone: 'live',
       },
     )

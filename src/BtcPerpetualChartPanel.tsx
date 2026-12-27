@@ -455,7 +455,6 @@ import {
 } from '@/market/liquidationEventMarks'
 import {
   liquidationEventMarksHoverSourceLine,
-  liquidationEventMarksPaneLabel,
 } from '@/market/liquidationEventMarksLabel'
 import {
   LIQUIDATION_EVENT_MARKS_HISTORY_FAILURE_NOTICE,
@@ -3967,12 +3966,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   }, [chartReady, liquidationsEnabled])
 
   /**
-   * The Aggregated Liquidations pane label (title · data source · feed status)
-   * reads the pane's own `source` **setting** and its applied bucket window,
-   * never the candle exchange, so a Hyperliquid chart states
-   * `AGG LIQ · BINANCE` with the Indicators menu closed (Issue #306). Only the
-   * inputs are kept current here; the overlay composes the label per paint, so
-   * the age is never older than the frame.
+   * Whether the Aggregated Liquidations pane is on, so its status dot is kept
+   * current while it is shown.
    */
   useEffect(() => {
     liquidationLabelSourceRef.current = {
@@ -4058,10 +4053,6 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         intervalDurationSeconds: candleIntervalDurationSeconds(
           activeIntervalRef.current,
         ),
-        // The pane label states the feed (Issue #301): the marks are Binance data
-        // on either candle exchange, so the chart body never reads as Hyperliquid
-        // liquidations while the Indicators menu is closed.
-        label: liquidationEventMarksPaneLabel,
       }),
     )
     liquidationEventMarksAttachmentRef.current = attachment

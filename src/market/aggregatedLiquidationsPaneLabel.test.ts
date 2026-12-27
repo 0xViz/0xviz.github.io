@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 
 import {
   AGGREGATED_LIQUIDATIONS_PANE_TITLE,
-  AGGREGATED_LIQUIDATIONS_PANE_TITLE_COMPACT,
   aggregatedLiquidationsPaneLabel,
   aggregatedLiquidationsSourceToken,
 } from './aggregatedLiquidationsPaneLabel.ts'
@@ -32,12 +31,10 @@ describe('aggregated liquidations pane label (Issue #306)', () => {
       }),
       {
         text: 'AGG LIQ · BINANCE · LIVE 2s ago',
-        compactText: 'LIQ · BIN · LIVE 2s ago',
         tone: 'live',
       },
     )
     assert.equal(AGGREGATED_LIQUIDATIONS_PANE_TITLE, 'AGG LIQ')
-    assert.equal(AGGREGATED_LIQUIDATIONS_PANE_TITLE_COMPACT, 'LIQ')
   })
 
   it('never claims a live read before a window applied', () => {
@@ -49,7 +46,6 @@ describe('aggregated liquidations pane label (Issue #306)', () => {
       }),
       {
         text: 'AGG LIQ · BINANCE · SYNCING',
-        compactText: 'LIQ · BIN · SYNCING',
         tone: 'pending',
       },
     )
@@ -68,7 +64,6 @@ describe('aggregated liquidations pane label (Issue #306)', () => {
         // fresh window means no fresh timestamp. The label is composed at paint
         // time from the paint clock, never stored as a finished string.
         text: 'AGG LIQ · BINANCE · STALE 20s',
-        compactText: 'LIQ · BIN · STALE 20s',
         tone: 'stale',
       },
     )
@@ -99,7 +94,6 @@ describe('aggregated liquidations pane label (Issue #306)', () => {
     assert.equal(paintedAt(12_000).text, 'AGG LIQ · BINANCE · LIVE 12s ago')
     assert.deepEqual(paintedAt(16_000), {
       text: 'AGG LIQ · BINANCE · STALE 16s',
-      compactText: 'LIQ · BIN · STALE 16s',
       tone: 'stale',
     })
   })
@@ -109,11 +103,9 @@ describe('aggregated liquidations pane label (Issue #306)', () => {
     // store can serve is Binance, so a Hyperliquid chart reads `BINANCE`.
     assert.deepEqual(aggregatedLiquidationsSourceToken('binance'), {
       label: 'BINANCE',
-      compactLabel: 'BIN',
     })
     assert.deepEqual(aggregatedLiquidationsSourceToken('hyperliquid'), {
       label: 'HYPERLIQUID',
-      compactLabel: 'HL',
     })
     // No single venue: no token claimed.
     assert.equal(aggregatedLiquidationsSourceToken('both'), null)

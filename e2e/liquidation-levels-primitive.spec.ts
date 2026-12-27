@@ -31,9 +31,8 @@ type Stats = {
   lastFrameFills: number
   greenFills: number
   redFills: number
-  textFills: number
-  lastFrameTexts: number
-  lastFrameText: string | null
+  dots: number
+  lastDotStyle: string | null
   lastFrameFillXMax: number
   lineStrokes: number
   markerStrokes: number
@@ -358,7 +357,7 @@ test.describe('liquidation level primitive — DPR 1', () => {
     const painted = await stats(page)
     expect(painted.greenFills).toBeGreaterThan(0)
     expect(painted.redFills).toBeGreaterThan(0)
-    expect(painted.lastFrameText).toContain('LEV LIQ')
+    expect(painted.dots).toBeGreaterThan(0)
     const bars = await page.evaluate(() => window.__liquidationLevelsHarness.lastFrameBars())
     expectRightAligned(bars, painted.plotWidthCss)
 
@@ -428,7 +427,7 @@ test.describe('liquidation level primitive — DPR 1', () => {
     const panned = await stats(page)
     expect(panned.requestUpdates).toBe(0)
     expect(panned.fillCount).toBeGreaterThan(0)
-    expect(panned.lastFrameText).toContain('LEV LIQ')
+    expect(panned.dots).toBeGreaterThan(0)
     expectRightAligned(
       await page.evaluate(() => window.__liquidationLevelsHarness.lastFrameBars()),
       panned.plotWidthCss,
@@ -544,7 +543,7 @@ test.describe('liquidation level primitive — DPR 1', () => {
     const disabled = await stats(page)
     expect(disabled.fillCount).toBe(0)
     expect(disabled.strokeCount).toBe(0)
-    expect(disabled.textFills).toBe(0)
+    expect(disabled.dots).toBe(0)
   })
 
   test('keeps the rows price-aligned on a pane taller than the row cap', async ({
@@ -587,32 +586,8 @@ test.describe('liquidation level primitive — DPR 1', () => {
     await create(page, 400, 0)
     const empty = await stats(page)
     expect(empty.greenFills + empty.redFills).toBe(0)
-    expect(empty.textFills).toBeGreaterThan(0)
-    expect(empty.lastFrameText).toContain('LEV LIQ')
-  })
-
-  test('degrades the source token in a narrow pane instead of clipping it', async ({
-    page,
-  }) => {
-    await openHarness(page)
-    await create(page)
-    // 220 px chart: the plot area can no longer hold
-    // `LEV LIQ · HYPERLIQUID · LIVE 1s ago`, so the shared pane-label painter
-    // falls back to the compact token. This measures the real canvas
-    // `measureText` in the browser, not a stub.
-    await page.evaluate(() => window.__liquidationLevelsHarness.resize(220, 300))
-    await paint(page)
-    const narrow = await stats(page)
-    expect(narrow.textFills).toBeGreaterThan(0)
-    expect(narrow.lastFrameText).toContain('LEV LIQ · HL · ')
-    expect(narrow.lastFrameText).not.toContain('HYPERLIQUID')
-
-    // Narrower than the compact label itself: still the compact label, so the
-    // data source is never dropped just because the pane got too small.
-    await page.evaluate(() => window.__liquidationLevelsHarness.resize(120, 300))
-    await paint(page)
-    const veryNarrow = await stats(page)
-    expect(veryNarrow.lastFrameText).toContain(' · HL · ')
+    expect(empty.dots).toBeGreaterThan(0)
+    expect(empty.lastDotStyle).toBe('rgba(34, 197, 94, 0.9)')
   })
 
   test('an external data change requests exactly one paint', async ({ page }) => {
