@@ -11,7 +11,7 @@ import { createMarketLensConnector } from '../../connectors/marketlens/connector
 import { createCcxtLazyLoader } from '../../connectors/shared/ccxtLoader.ts'
 import { loadWalletSelection, type TrackedWalletSelection } from '../../workspace/wallets/index.ts'
 import { TIMEFRAME_MS, type CandleOpenTime } from '../layers/liquidations/aggregation.ts'
-import { liquidationMarkerColor, liquidationMarkerShape, type LiquidationEventMark } from '../layers/liquidations/eventMarks.ts'
+import { DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, liquidationMarkerColor, liquidationMarkerShape, type LiquidationEventMark } from '../layers/liquidations/eventMarks.ts'
 import {
   AGGREGATED_LIQUIDATIONS_ID, AGGREGATED_LIQUIDATIONS_NAME, LIQUIDATION_DESCRIPTORS, LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_EVENT_MARKS_NAME,
   createLiquidationLayers, liquidationAnalysisColors,
@@ -85,7 +85,8 @@ export function createChartLayerAttachment(layers: readonly ChartLayerSeries[], 
   const definition = chartLayerDefinition(moduleId)
   if (!definition || layers.some((layer) => layer.attachment.id === moduleId || layer.attachment.moduleId === moduleId)) return undefined
   const paneOrder = layers.reduce((max, layer) => layer.attachment.placement === 'pane' ? Math.max(max, layer.attachment.paneOrder ?? 0) : max, 0) + 1
-  const attachment: LayerAttachment = { id: moduleId, moduleId, placement: definition.placement, settings: {}, visible: true, ...(definition.placement === 'pane' ? { paneOrder } : {}) }
+  const settings = moduleId === LIQUIDATION_EVENT_MARKS_ID ? { ...DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS } : {}
+  const attachment: LayerAttachment = { id: moduleId, moduleId, placement: definition.placement, settings, visible: true, ...(definition.placement === 'pane' ? { paneOrder } : {}) }
   if (moduleId === AGGREGATED_LIQUIDATIONS_ID) return { attachment, descriptors: LIQUIDATION_DESCRIPTORS, series: LIQUIDATION_DESCRIPTORS.map((descriptor) => ({ key: descriptor.key, points: [] })) }
   if (moduleId === LIQUIDATION_EVENT_MARKS_ID || moduleId === POSITION_MARKERS_ID) return { attachment, descriptors: [], series: [], markers: [] }
   return { attachment, descriptors: [], series: [] }
@@ -180,6 +181,8 @@ export interface ChartLayerSessionOptions {
   readonly liquidationsSource?: ChartLayerSource; readonly priceLevelsSource?: ChartLayerSource
   readonly colors?: ChartLayerTheme; readonly candles?: readonly CandleOpenTime[]; readonly intervalMs?: number
   readonly wallet?: TrackedWalletSelection | null
+  /** Saved Liquidation Event Marks settings; the chart attachment defaults apply when absent. */
+  readonly eventMarksSettings?: unknown
 }
 export interface ChartLayerSession {
   snapshot(): ChartLayerSessionSnapshot
@@ -225,8 +228,8 @@ export function createChartLayerRuntime(options: ChartLayerRuntimeOptions = {}):
 }
 
 const sourceText = (...parts: readonly (string | undefined)[]): string => parts.filter((part) => part !== undefined && part !== '').join(' · ')
-const liquidationChartMarkers = (marks: readonly LiquidationEventMark[], theme: ChartLayerTheme): ChartMarker[] => marks.map((mark) => ({
-  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side, theme), size: 1,
+const liquidationChartMarkers = (marks: readonly LiquidationEventMark[]): ChartMarker[] => marks.map((mark) => ({
+  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side), size: mark.size,
 }))
 const positionChartMarkers = (marks: readonly PositionMarker[]): ChartMarker[] => marks.map((mark) => ({
   time: mark.time, price: mark.price, position: positionMarkerPosition(mark.side), shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side), size: 1,
@@ -283,11 +286,11 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
         }
       }
       if (activeSet.has(LIQUIDATION_EVENT_MARKS_ID)) {
-        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], markers: liquidationChartMarkers(snapshot.eventMarks.marks, colors) }
+        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], markers: liquidationChartMarkers(snapshot.eventMarks.marks) }
         const status = snapshot.statuses[1], definition = definitions.get(LIQUIDATION_EVENT_MARKS_ID)!
         statuses[LIQUIDATION_EVENT_MARKS_ID] = {
           id: LIQUIDATION_EVENT_MARKS_ID, label: definition.identity.displayName, source: sourceText(status.source.connectorId, status.source.dataType, status.source.instrument),
-          status: status.status, statusLabel: LAYER_STATUS_LABELS[status.status], message: status.message ?? '', detail: `events ${status.eventCount} · markers ${status.pointCount} · skipped ${status.skippedCount}`,
+          status: status.status, statusLabel: LAYER_STATUS_LABELS[status.status], message: status.message ?? '', detail: `events ${status.eventCount} · markers ${status.pointCount} · filtered ${status.filteredCount} · skipped ${status.skippedCount}`,
         }
       }
     }
@@ -349,7 +352,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
       const signature = JSON.stringify([liquidationSource.connectorId, liquidationSource.instrument])
       if (liquidationController && liquidationSignature !== signature) disposeLiquidations()
       if (!liquidationController) {
-        const controller = createLiquidationLayers({ engine: engines.liquidations, connectorId: liquidationSource.connectorId, instrument: liquidationSource.instrument, intervalMs: effectiveInterval, candles })
+        const controller = createLiquidationLayers({ engine: engines.liquidations, connectorId: liquidationSource.connectorId, instrument: liquidationSource.instrument, intervalMs: effectiveInterval, candles, eventMarksSettings: options.eventMarksSettings })
         liquidationController = controller; liquidationSignature = signature; liquidationInterval = effectiveInterval; liquidationCandlesVersion = candlesVersion
         liquidationUnsub = controller.subscribe(() => { if (!publishingSuppressed) publish() })
         controller.start()
