@@ -337,8 +337,32 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
     { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 2.5 },
     { time: T0, price: 42_200, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 1 },
   ], 'events 3 · markers 2 · filtered 1 · skipped 0'], 'saved event marks settings filter live markers by side and notional threshold and report filtered counts without counting them as skipped')
+  session.setEventMarksSettings({ minNotionalUsd: 250_000, showLong: true, showShort: true, labelThresholdUsd: 1_000_000 })
+  const updated = session.snapshot()
+  same([updated.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), updated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, fx.binance.activeLiquidations(), fx.binance.liquidationRecords.length], [[
+    ['arrowDown', 42_100], ['arrowUp', 42_300],
+  ], 'events 3 · markers 2 · filtered 1 · skipped 0', 1, 1], 'live session settings updates re-filter buffered events, keep status/filter counts and reuse the shared stream')
+  session.setEventMarksSettings({ minNotionalUsd: '', showLong: 'legacy', showShort: false, labelThresholdUsd: 'bogus' })
+  const sanitized = session.snapshot()
+  same([sanitized.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), sanitized.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[
+    ['arrowDown', 42_100], ['arrowDown', 42_200],
+  ], 'events 3 · markers 2 · filtered 1 · skipped 0'], 'live session settings sanitize empty and legacy fields to defaults while side toggles still filter buffered events')
+  session.setLiquidationsSource({ connectorId: 'lighter', instrument: 'BTCUSDT' })
+  fx.lighter.emitLiquidation({ ...liq(40_000, 'long', 42_400, 500_000), venue: 'lighter' })
+  const recreated = session.snapshot()
+  same([fx.binance.activeLiquidations(), fx.lighter.activeLiquidations(), recreated.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), recreated.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [0, 1, [['arrowDown', 42_400]], 'events 1 · markers 1 · filtered 0 · skipped 0'], 'recreating the controller on a source switch keeps the current sanitized event marks settings')
   session.dispose()
-  eq(fx.binance.activeLiquidations(), 0, 'disposing a settings-filtered session releases the liquidations stream')
+  same([fx.binance.activeLiquidations(), fx.lighter.activeLiquidations()], [0, 0], 'disposing a settings-filtered session releases the liquidations stream')
+}
+{
+  const fx = fixtureRuntime(null), session = fx.runtime.createSession({ colors: THEME, candles })
+  session.setEventMarksSettings({ showLong: false, minNotionalUsd: 250_000 })
+  session.sync({ activeLayerIds: [LIQUIDATION_EVENT_MARKS_ID], selectionReady: true, intervalMs: MIN })
+  for (const event of [liq(10_000, 'long', 42_100, 1_000_000), liq(20_000, 'short', 42_300, 5_000_000), liq(30_000, 'long', 42_200, 100_000)]) fx.binance.emitLiquidation(event)
+  const snapshot = session.snapshot()
+  same([snapshot.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.map((marker) => [marker.shape, marker.price]), snapshot.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[['arrowUp', 42_300]], 'events 3 · markers 1 · filtered 2 · skipped 0'], 'settings applied before layers activate seed the live controller once it starts')
+  session.dispose()
+  eq(fx.binance.activeLiquidations(), 0, 'disposing an early-settings session releases the liquidations stream')
 }
 
 // Per-candle marker grouping through the chart session snapshot.

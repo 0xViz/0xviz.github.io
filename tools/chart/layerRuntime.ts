@@ -193,6 +193,7 @@ export interface ChartLayerSession {
   setLayerVisible(layerId: string, visible: boolean): void
   setLiquidationsSource(source: ChartLayerSource): void
   setPriceLevelsSource(source: ChartLayerSource): void
+  setEventMarksSettings(value: unknown): void
   setColors(colors: ChartLayerTheme): void
   setWallet(selection: TrackedWalletSelection | null): void
   wallet(): TrackedWalletSelection | null
@@ -253,6 +254,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
   let priceLevelsSource = options.priceLevelsSource ?? DEFAULT_PRICE_LEVELS_SOURCE
   let colors = options.colors ?? DEFAULT_LAYER_THEME
   let wallet: TrackedWalletSelection | null = options.wallet === undefined ? runtime.wallet() : options.wallet
+  let eventMarksSettings = options.eventMarksSettings
   let liquidationController: LiquidationLayersController | undefined, liquidationUnsub: (() => void) | undefined, liquidationSignature = '', liquidationInterval = 0, liquidationCandlesVersion = 0
   let priceLevelsController: PriceLevelsLayersController | undefined, priceLevelsUnsub: (() => void) | undefined, priceLevelsSignature = '', priceLevelsCandlesVersion = 0, priceLevelsVisibilityKey = ''
   let positionController: PositionMarkersController | undefined, positionUnsub: (() => void) | undefined, positionInterval = 0, positionCandlesVersion = 0, positionVisibility = true
@@ -352,7 +354,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
       const signature = JSON.stringify([liquidationSource.connectorId, liquidationSource.instrument])
       if (liquidationController && liquidationSignature !== signature) disposeLiquidations()
       if (!liquidationController) {
-        const controller = createLiquidationLayers({ engine: engines.liquidations, connectorId: liquidationSource.connectorId, instrument: liquidationSource.instrument, intervalMs: effectiveInterval, candles, eventMarksSettings: options.eventMarksSettings })
+        const controller = createLiquidationLayers({ engine: engines.liquidations, connectorId: liquidationSource.connectorId, instrument: liquidationSource.instrument, intervalMs: effectiveInterval, candles, eventMarksSettings })
         liquidationController = controller; liquidationSignature = signature; liquidationInterval = effectiveInterval; liquidationCandlesVersion = candlesVersion
         liquidationUnsub = controller.subscribe(() => { if (!publishingSuppressed) publish() })
         controller.start()
@@ -434,6 +436,13 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
     setPriceLevelsSource(source) {
       if (disposed || (source.connectorId === priceLevelsSource.connectorId && source.instrument === priceLevelsSource.instrument)) return
       priceLevelsSource = source; publishAfterReconcile()
+    },
+    setEventMarksSettings(next) {
+      if (disposed) return
+      eventMarksSettings = next
+      publishingSuppressed = true
+      try { liquidationController?.setEventMarksSettings(next) } finally { publishingSuppressed = false }
+      publish()
     },
     setColors(next) {
       if (disposed || (next.long === colors.long && next.short === colors.short)) return

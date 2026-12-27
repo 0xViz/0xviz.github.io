@@ -1,5 +1,5 @@
 import type { ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, Time, UTCTimestamp } from 'lightweight-charts'
-import type { Liquidation, LiquidationSide } from '../../../contracts/index.ts'
+import type { IndicatorParameterDefinition, Liquidation, LiquidationSide } from '../../../contracts/index.ts'
 import { isValidLiquidation, type CandleOpenTime } from './aggregation.ts'
 
 type LightweightChartsModule = typeof import('lightweight-charts')
@@ -21,6 +21,13 @@ export const DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS: LiquidationEventMarksSett
 export const LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD = 1_000
 /** Highest accepted threshold; well above any single BTCUSDT force order. */
 export const LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD = 1_000_000_000
+/** Sanitized Event Marks settings exposed through the existing per-object parameter contract. */
+export const LIQUIDATION_EVENT_MARKS_PARAMETERS: readonly IndicatorParameterDefinition[] = [
+  { key: 'minNotionalUsd', label: 'Min notional (USD)', type: 'number', defaultValue: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.minNotionalUsd, min: LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD, max: LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD },
+  { key: 'showLong', label: 'Show long liquidations', type: 'boolean', defaultValue: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.showLong },
+  { key: 'showShort', label: 'Show short liquidations', type: 'boolean', defaultValue: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.showShort },
+  { key: 'labelThresholdUsd', label: 'Label threshold (USD)', type: 'number', defaultValue: DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS.labelThresholdUsd, min: 0, max: LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD },
+]
 const readThreshold = (value: unknown, fallback: number, minimumUsd: number): number => {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
   return Number.isFinite(parsed) ? Math.min(LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD, Math.max(minimumUsd, Math.round(parsed))) : fallback

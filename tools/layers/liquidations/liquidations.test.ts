@@ -5,7 +5,7 @@ import { createLiquidationsEngine } from '../../../engine/index.ts'
 import { TIMEFRAME_MS, aggregateLiquidations, toHistogramSeries } from './aggregation.ts'
 import {
   DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, LIQUIDATION_EVENT_MARK_LONG_COLOR, LIQUIDATION_EVENT_MARK_MAX_SIZE, LIQUIDATION_EVENT_MARK_MIN_SIZE,
-  LIQUIDATION_EVENT_MARK_SHORT_COLOR, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD,
+  LIQUIDATION_EVENT_MARK_SHORT_COLOR, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD, LIQUIDATION_EVENT_MARKS_PARAMETERS,
   LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD, applyLiquidationMarkers, liquidationEventMarkLogDecades, liquidationEventMarkSize, liquidationMarkerColor,
   liquidationMarkerShape, mapLiquidationEventMarks, sanitizeLiquidationEventMarksSettings, toSeriesMarkers, updateLiquidationMarkers, type LiquidationTheme,
 } from './eventMarks.ts'
@@ -71,6 +71,16 @@ same(DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, { minNotionalUsd: 100_000, showLo
 same([undefined, null, 'nope', [], 7].map((value) => sanitizeLiquidationEventMarksSettings(value)), Array.from({ length: 5 }, () => DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS), 'missing or non-object saved settings fall back to the 0xDeck defaults')
 same(sanitizeLiquidationEventMarksSettings({ minNotionalUsd: '250000.6', showLong: false, showShort: 'yes', labelThresholdUsd: 1e15 }), { minNotionalUsd: 250_001, showLong: false, showShort: true, labelThresholdUsd: LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD }, 'valid settings round and invalid side toggles keep their default')
 same(sanitizeLiquidationEventMarksSettings({ minNotionalUsd: -5, showLong: true, showShort: false, labelThresholdUsd: Number.NaN }), { minNotionalUsd: LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD, showLong: true, showShort: false, labelThresholdUsd: 5_000_000 }, 'thresholds clamp into the accepted range and invalid numbers fall back per field')
+same(LIQUIDATION_EVENT_MARKS_PARAMETERS.map((parameter) => parameter.type === 'number'
+  ? [parameter.key, parameter.type, parameter.label, parameter.defaultValue, parameter.min ?? null, parameter.max ?? null]
+  : [parameter.key, parameter.type, parameter.label, parameter.defaultValue, null, null]), [
+  ['minNotionalUsd', 'number', 'Min notional (USD)', 100_000, LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD],
+  ['showLong', 'boolean', 'Show long liquidations', true, null, null],
+  ['showShort', 'boolean', 'Show short liquidations', true, null, null],
+  ['labelThresholdUsd', 'number', 'Label threshold (USD)', 5_000_000, 0, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD],
+], 'event marks parameter metadata uses the existing indicator contract with clear labels, defaults and threshold bounds')
+same(sanitizeLiquidationEventMarksSettings(Object.fromEntries(LIQUIDATION_EVENT_MARKS_PARAMETERS.map((parameter) => [parameter.key, parameter.defaultValue]))), DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, 'event marks parameter defaults pass the same sanitization as saved settings')
+check(LIQUIDATION_EVENT_MARKS_PARAMETERS.every((parameter) => parameter.label.trim().length > 0 && (parameter.type !== 'number' || (parameter.min !== undefined && parameter.max !== undefined && parameter.min <= parameter.defaultValue && parameter.defaultValue <= parameter.max))), 'every event marks parameter has a label and numeric defaults stay inside its declared domain')
 const filterCandles = candleTimes(2), filterEvents = [liq(T0 + 1_000, 'long', 42_000, 99_999), liq(T0 + 2_000, 'short', 42_000, 100_000), liq(T0 + 3_000, 'long', 42_000, 1_000_000)]
 same(mapLiquidationEventMarks(filterEvents, filterCandles, MIN), { marks: [{ time: T0, price: 42_000, side: 'long', notional: 1_000_000, size: 2.5 }, { time: T0, price: 42_000, side: 'short', notional: 100_000, size: 1 }], matched: 2, skipped: 0, filtered: 1 }, 'default settings draw live events at or above $100k and filter smaller notional without counting them as skipped')
 same(mapLiquidationEventMarks(filterEvents, filterCandles, MIN, { showShort: false }).marks.map((mark) => [mark.side, mark.size]), [['long', 2.5]], 'hiding the short side keeps long markers only')
@@ -137,7 +147,15 @@ const savedSettings = createLiquidationLayers({ engine, connectorId: 'fixture-a'
 same(savedSettings.snapshot().eventMarks.attachment.settings, { intervalMs: MIN, minNotionalUsd: 100_000, showLong: true, showShort: false, labelThresholdUsd: 2_000 }, 'saved event marks settings are sanitized into the attachment settings')
 for (const event of [liq(T0 + 1_000, 'long', 42_000, 1_000_000), liq(T0 + 2_000, 'short', 42_200, 5_000_000), liq(T0 + 3_000, 'long', 42_100, 100_000)]) connector.emit(connector.subscriptions.length - 1, event)
 const savedSnapshot = savedSettings.snapshot()
-same([savedSnapshot.marks.filtered, savedSnapshot.statuses[1].filteredCount, savedSnapshot.eventMarks.marks.map((mark) => [mark.side, mark.notional, mark.size])], [1, 1, [['long', 1_000_000, 2.5], ['long', 100_000, 1]]], 'saved event marks settings filter live events by side and threshold, expose the filtered count in status and keep bounded notional sizes'); savedSettings.stop()
+same([savedSnapshot.marks.filtered, savedSnapshot.statuses[1].filteredCount, savedSnapshot.eventMarks.marks.map((mark) => [mark.side, mark.notional, mark.size])], [1, 1, [['long', 1_000_000, 2.5], ['long', 100_000, 1]]], 'saved event marks settings filter live events by side and threshold, expose the filtered count in status and keep bounded notional sizes')
+const savedSubscriptionCount = connector.subscriptions.length
+savedSettings.setEventMarksSettings({ minNotionalUsd: 2_000_000, showLong: true, showShort: true, labelThresholdUsd: 6_000_000 })
+const updatedSaved = savedSettings.snapshot()
+same([updatedSaved.statuses[1].eventCount, updatedSaved.statuses[1].filteredCount, updatedSaved.eventMarks.marks.map((mark) => [mark.side, mark.notional]), updatedSaved.eventMarks.attachment.settings], [3, 2, [['short', 5_000_000]], { intervalMs: MIN, minNotionalUsd: 2_000_000, showLong: true, showShort: true, labelThresholdUsd: 6_000_000 }], 'live event marks settings updates re-filter buffered events, keep event counts and expose sanitized attachment settings')
+eq(connector.subscriptions.length, savedSubscriptionCount, 'live event marks settings updates reuse the existing shared subscription without reconnecting')
+savedSettings.setEventMarksSettings({ minNotionalUsd: '', showLong: 'legacy', showShort: false, labelThresholdUsd: 1e15 })
+const sanitizedSaved = savedSettings.snapshot()
+same([sanitizedSaved.statuses[1].eventCount, sanitizedSaved.statuses[1].pointCount, sanitizedSaved.statuses[1].filteredCount, sanitizedSaved.statuses[1].skippedCount, sanitizedSaved.eventMarks.attachment.settings, sanitizedSaved.eventMarks.marks.map((mark) => [mark.side, mark.notional])], [3, 2, 1, 0, { intervalMs: MIN, minNotionalUsd: 100_000, showLong: true, showShort: false, labelThresholdUsd: LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD }, [['long', 1_000_000], ['long', 100_000]]], 'live updates sanitize empty/legacy fields to defaults and side toggles still filter buffered events'); savedSettings.stop()
 for (const invalidMaxEvents of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1]) {
   const capped = createLiquidationLayers({ engine, connectorId: 'fixture-a', instrument: 'BTCUSDT', intervalMs: MIN, maxEvents: invalidMaxEvents }); capped.start()
   for (let index = 0; index < 4097; index += 1) connector.emit(connector.subscriptions.length - 1, liq(T0 + index * MIN, 'long', 42_000, 1))

@@ -8,6 +8,8 @@ import { ChartObjectSettingsDialog } from '../../ui/chart/ChartObjectSettingsDia
 import { WalletPicker } from '../../ui/wallet-picker/index.ts'
 import { CHART_ANALYSIS_MODULES } from '../chart/analysisModules.ts'
 import { analysisMenuOptions, subscribeChartViewRedraw, type ChartLayerSeries } from '../chart/chartHost.ts'
+import { LIQUIDATION_EVENT_MARKS_ID } from '../layers/liquidations/layers.ts'
+import { LIQUIDATION_EVENT_MARKS_PARAMETERS, sanitizeLiquidationEventMarksSettings } from '../layers/liquidations/eventMarks.ts'
 import { classifyIndicatorOutput, chartIndicatorRuntime, INDICATOR_STATUS_LABELS, INDICATOR_STATUS_MESSAGES, type IndicatorLayerStatus } from '../chart/indicatorRuntime.ts'
 import {
   attachAnalysisLayer, chartAnalysisState, createChartAnalysisHost, installChartTestHarness, registerDrawingHost, registerPaneReader, removeAnalysisLayer, reorderAnalysisLayer,
@@ -157,6 +159,10 @@ function applyLayerSources(session: ChartLayerSession | null, sources: ChartLaye
 }
 const stopDrag = (event: { stopPropagation(): void }): void => event.stopPropagation()
 type LayerFamily = 'liquidations' | 'price-levels'
+type LayerSettings = Readonly<Record<string, string | number | boolean>>
+const isLiquidationEventMarks = (moduleId: string): boolean => moduleId === LIQUIDATION_EVENT_MARKS_ID
+const eventMarksSettingsFromLayers = (layers: readonly ChartLayerSeries[]): LayerSettings | undefined => layers.find((layer) => isLiquidationEventMarks(layer.attachment.moduleId))?.attachment.settings
+const sanitizeEventMarksLayerSettings = (settings: LayerSettings): LayerSettings => ({ ...settings, ...sanitizeLiquidationEventMarksSettings(settings) })
 function layerSourceForFamily(layers: readonly ChartLayerSeries[], family: LayerFamily): ChartLayerSourceConfig {
   const existing = layers.find((layer) => chartLayerDefinition(layer.attachment.moduleId)?.family === family && layer.attachment.source)
   if (existing?.attachment.source) return existing.attachment.source as unknown as ChartLayerSourceConfig
@@ -199,6 +205,7 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
       ? { ...created, attachment: { ...created.attachment, source: layerSourceForFamily(analysis.layers, family) as unknown as DataSelection } }
       : created
     attachAnalysisLayer(instanceId, layer)
+    if (isLiquidationEventMarks(moduleId)) chartLayerSessions.get(instanceId)?.setEventMarksSettings(layer.attachment.settings)
     persistLayers()
   }
   const updateLayerSource = (family: LayerFamily, source: { readonly connectorId: string; readonly instrument: string }) => {
@@ -230,10 +237,12 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
           onChange: (value: string) => { const option = priceLevelsOptions.find((candidate) => candidate.connectorId === value); if (option) { const source = { connectorId: option.connectorId, instrument: option.instrument }; chartLayerSessions.get(instanceId)?.setPriceLevelsSource(source); updateLayerSource('price-levels', source) } },
         }
       }
+      const eventMarks = isLiquidationEventMarks(definition.moduleId)
       return {
         id: layer.attachment.id, kind: 'layer', label: definition.identity.displayName, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder,
         seriesCount: layer.series.length + (layer.markers?.length ?? 0), status, statusLabel: layerStatus?.statusLabel ?? LAYER_STATUS_LABELS[status],
-        statusMessage: layerStatus?.message, statusDetail: layerStatus?.detail, source: layerStatus?.source, sourceSelect, settings: layer.attachment.settings,
+        statusMessage: layerStatus?.message, statusDetail: layerStatus?.detail, source: layerStatus?.source, sourceSelect,
+        ...(eventMarks ? { parameters: LIQUIDATION_EVENT_MARKS_PARAMETERS, settings: sanitizeEventMarksLayerSettings(layer.attachment.settings) } : { settings: layer.attachment.settings }),
       }
     }
     return { id: layer.attachment.id, kind: 'indicator', label: layer.descriptors[0]?.label ?? layer.attachment.moduleId, placement: layer.attachment.placement, visible: layer.attachment.visible, paneOrder: layer.attachment.paneOrder, seriesCount: layer.series.length, status: view?.status, statusLabel: view ? INDICATOR_STATUS_LABELS[view.status] : undefined, statusMessage: view?.message, parameters: indicator?.parameters, settings: layer.attachment.settings }
@@ -241,7 +250,15 @@ export function CandlestickChartHeader({ instanceId }: ToolViewProps) {
   const settingsItem = settingsLayerId ? layerItems.find((item) => item.id === settingsLayerId) : undefined
   const toggleLayer = (id: string, visible: boolean) => { setAnalysisLayerVisible(instanceId, id, visible); persistLayers() }
   const moveLayer = (id: string, direction: 'up' | 'down') => { reorderAnalysisLayer(instanceId, id, direction); persistLayers() }
-  const settingLayer = (id: string, key: string, value: string | number | boolean) => { setAnalysisLayerSetting(instanceId, id, key, value); persistLayers() }
+  const settingLayer = (id: string, key: string, value: string | number | boolean) => {
+    const target = chartAnalysisState(instanceId).layers.find((layer) => layer.attachment.id === id)
+    if (target && isLiquidationEventMarks(target.attachment.moduleId)) {
+      const settings = sanitizeEventMarksLayerSettings({ ...target.attachment.settings, [key]: value })
+      attachAnalysisLayer(instanceId, { ...target, attachment: { ...target.attachment, settings } })
+      chartLayerSessions.get(instanceId)?.setEventMarksSettings(settings)
+    } else setAnalysisLayerSetting(instanceId, id, key, value)
+    persistLayers()
+  }
   const removeLayer = (id: string) => {
     removeAnalysisLayer(instanceId, id)
     persistLayers()
@@ -353,7 +370,9 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     const session = chartLayerRuntime.createSession()
     layerSessionRef.current = session
     chartLayerSessions.set(instanceId, session)
+    const restoredSessionLayers = restoreChartLayers(runtime.widget?.settings.layers, restoreOptions)
     applyLayerSources(session, restorableChartLayerSources(runtime.widget?.settings.layers, restoreOptions))
+    session.setEventMarksSettings(eventMarksSettingsFromLayers(restoredSessionLayers))
     const applySnapshot = (snapshot: ChartLayerSessionSnapshot) => {
       for (const [id, frame] of Object.entries(snapshot.frames)) {
         if (frame.markers !== undefined) setAnalysisLayerMarkers(instanceId, id, frame.markers)
@@ -383,11 +402,17 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     const restored = restoreChartLayers(runtime.widget?.settings.layers, restoreOptions)
     for (const existing of [...chartAnalysisState(instanceId).layers]) removeAnalysisLayer(instanceId, existing.attachment.id)
     let paneOrder = 0
-    const staged = restored.map((layer) => layer.attachment.placement === 'pane' && layer.attachment.visible
-      ? { ...layer, attachment: { ...layer.attachment, paneOrder: ++paneOrder } } : layer)
+    const staged = restored.map((layer) => {
+      const normalized = isLiquidationEventMarks(layer.attachment.moduleId)
+        ? { ...layer, attachment: { ...layer.attachment, settings: sanitizeEventMarksLayerSettings(layer.attachment.settings) } }
+        : layer
+      return normalized.attachment.placement === 'pane' && normalized.attachment.visible
+        ? { ...normalized, attachment: { ...normalized.attachment, paneOrder: ++paneOrder } } : normalized
+    })
     pendingLayerOrderRef.current = restored.some((layer, index) => layer.attachment.paneOrder !== staged[index].attachment.paneOrder) ? restored : null
     for (const layer of staged) attachAnalysisLayer(instanceId, layer)
     applyLayerSources(layerSessionRef.current, chartLayerSources(restored))
+    layerSessionRef.current?.setEventMarksSettings(eventMarksSettingsFromLayers(staged))
     state.hydrated = true
   }, [configSignature, instanceId])
 
