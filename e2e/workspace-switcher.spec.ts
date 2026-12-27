@@ -484,3 +484,41 @@ for (const width of [375, 600]) {
     await expect.poll(async () => (await readWorkspacePayload(page)).workspaces?.length).toBe(3)
   })
 }
+
+test('a double click renames a workspace: Enter saves, Esc discards, empty restores', async ({
+  page,
+}) => {
+  await seedLocalStorage(page, { [WORKSPACE_STORAGE_KEY]: legacyPayload('notes-e2e') })
+  await page.goto('/')
+  await addWorkspaceButton(page).click()
+  await expectActiveWorkspaceIsNew(page)
+  const input = page.getByRole('textbox', { name: 'Workspace name' })
+  const named = page.getByRole('button', { name: 'Scalp', exact: true })
+
+  await workspaceButton(page, 2).dblclick()
+  await expect(input).toBeFocused()
+  await input.fill('Scalp')
+  await input.press('Enter')
+  await expect(input).toHaveCount(0)
+  await expect(named).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+  await page.mouse.move(400, 500)
+  await named.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Scalp')
+
+  await named.dblclick()
+  await expect(input).toHaveValue('Scalp')
+  await input.fill('Other')
+  await input.press('Escape')
+  await expect(input).toHaveCount(0)
+  await expect(named).toBeVisible()
+
+  // Leaving the field saves; an empty name brings the default back.
+  await named.dblclick()
+  await input.fill('')
+  await page.mouse.click(600, 600)
+  await expect(input).toHaveCount(0)
+  await expect(workspaceButton(page, 2)).toBeVisible()
+  await expect(workspaceButton(page, 1)).toBeVisible()
+})

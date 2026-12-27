@@ -23,6 +23,7 @@ import {
   addWorkspace as addWorkspaceToCollection,
   createWorkspaceId,
   parseWorkspaceCollection,
+  sanitizeWorkspaceName,
   serializeWorkspaceCollection,
   updateWorkspace as updateWorkspaceInCollection,
   type WorkspaceCollection,
@@ -69,6 +70,8 @@ export type WorkspaceState = {
 /** One workspace in memory: its stable id plus the derived responsive layout state. */
 export type WorkspaceEntry = {
   id: string
+  /** User-given name; absent means the default `Workspace N`. */
+  name?: string
   state: WorkspaceState
 }
 
@@ -268,6 +271,7 @@ export function storeToStoredCollection(
     activeWorkspaceId: store.activeWorkspaceId,
     workspaces: store.workspaces.map((entry) => ({
       id: entry.id,
+      name: entry.name,
       activePanels: [...entry.state.activePanels],
       // Catalog constraints are re-attached on load, so stored items stay as they were.
       layout: [...(entry.state.layouts.lg ?? []), ...entry.state.preservedLayout],
@@ -292,6 +296,7 @@ function restoreWorkspace(
   return {
     entry: {
       id: stored.id,
+      name: stored.name,
       state: patchWorkspaceState(stored.activePanels, prepareStoredLayout(layout, stored.gridVersion), lookup),
     },
     needsPersist:
@@ -525,8 +530,20 @@ export function updateWorkspaceState(
 ): WorkspaceStore {
   return updateWorkspaceInCollection(store, workspaceId, (entry) => {
     const next = update(entry.state)
-    return next === entry.state ? entry : { id: entry.id, state: next }
+    return next === entry.state ? entry : { ...entry, state: next }
   })
+}
+
+/** Names one workspace; an empty name restores the default. */
+export function renameWorkspace(
+  store: WorkspaceStore,
+  workspaceId: string,
+  name: string,
+): WorkspaceStore {
+  const next = sanitizeWorkspaceName(name)
+  return updateWorkspaceInCollection(store, workspaceId, (entry) =>
+    entry.name === next ? entry : { ...entry, name: next },
+  )
 }
 
 /**
