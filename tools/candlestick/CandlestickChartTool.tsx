@@ -522,6 +522,7 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     let active = true
     let olderInFlight = false, olderExhausted = false, olderPending = false
     let deferredError: unknown, hasDeferredError = false
+    let viewportReleaseFrame: number | null = null
     const viewportSelection = { connectorId: request.connectorId, instrument: request.instrument, timeframe: request.timeframe }
     fittedKeyRef.current = ''
     loadedRequestKeyRef.current = ''
@@ -555,7 +556,11 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
         chart.timeScale().applyOptions({ rightOffset: fallback.rightOffset })
         chart.timeScale().fitContent()
       }
-      setTimeout(() => { applyingViewportRef.current = false }, 0)
+      if (viewportReleaseFrame !== null) cancelAnimationFrame(viewportReleaseFrame)
+      viewportReleaseFrame = requestAnimationFrame(() => {
+        viewportReleaseFrame = null
+        applyingViewportRef.current = false
+      })
     }
     const requestOlder = () => {
       if (!active || olderInFlight || olderExhausted || applyingViewportRef.current) return
@@ -610,6 +615,8 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     chart.timeScale().subscribeVisibleLogicalRangeChange(requestOlder)
     return () => {
       active = false
+      if (viewportReleaseFrame !== null) { cancelAnimationFrame(viewportReleaseFrame); viewportReleaseFrame = null }
+      applyingViewportRef.current = false
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(requestOlder)
       subscription.unsubscribe()
     }
