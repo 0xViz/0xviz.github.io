@@ -190,6 +190,7 @@ describe('fixedRangeVolumeProfileClient parser', () => {
   it('routes Hyperliquid volume-profile requests to its own endpoint', async () => {
     let requestedUrl = ''
     await fetchFixedRangeVolumeProfileKlines({
+      source: 'relay',
       startTime: 100,
       endTime: 200,
       exchange: 'hyperliquid',
@@ -218,6 +219,7 @@ describe('fixedRangeVolumeProfileClient parser', () => {
   it('throws on non-2xx fetch responses', async () => {
     await assert.rejects(
       fetchFixedRangeVolumeProfileKlines({
+        source: 'relay',
         startTime: 100,
         endTime: 200,
         fetchImpl: async () =>
@@ -240,6 +242,7 @@ describe('fixedRangeVolumeProfileClient parser', () => {
     let receivedSignal: AbortSignal | null | undefined
     const controller = new AbortController()
     await fetchFixedRangeVolumeProfileKlines({
+      source: 'relay',
       startTime: 100,
       endTime: 200,
       signal: controller.signal,

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import {
-  STREAM_SILENCE_MS,
-  DirectKlineStreamClient,
+  createDirectKlineStream,
   parseBinanceStreamKline,
   parseHyperliquidStreamKline,
 } from './directKlineStream.ts'
+import { STREAM_SILENCE_MS } from './directStreamClient.ts'
 import type { MarketCandle, MarketExchange } from './types.ts'
 
 const T0 = Date.UTC(2026, 11, 27, 10, 0, 0)
@@ -50,7 +50,7 @@ function setup(
   const sockets: FakeSocket[] = []
   const times: number[] = []
   const states: string[] = []
-  const client = new DirectKlineStreamClient({
+  const client = createDirectKlineStream({
     channel: 'test-channel',
     exchange,
     interval: '1m',
@@ -70,7 +70,7 @@ function setup(
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
 
-describe('DirectKlineStreamClient', () => {
+describe('createDirectKlineStream', () => {
   beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'], now: T0 }))
   afterEach(() => mock.timers.reset())
 

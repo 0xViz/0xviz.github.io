@@ -1,8 +1,13 @@
 /**
- * Browser → 0xDeck backend client for read-only Hyperliquid account data.
- * Same-origin `/api` only; no direct Hyperliquid calls from the browser.
+ * Read-only Hyperliquid account data.
+ *
+ * Fills come straight from Hyperliquid unless the build opts into the backend
+ * (see `marketDataSource.ts`). The position read, which no widget uses today,
+ * is backend-only.
  */
 import { API_BASE } from '../api/apiBase.ts'
+import { MARKET_DATA_SOURCE } from '../api/marketDataSource.ts'
+import { fetchHyperliquidFillsByTimeDirect } from './hyperliquidFillsDirect.ts'
 import {
   hyperliquidAccountFillsByTimePath,
   hyperliquidAccountPositionPath,
@@ -94,6 +99,14 @@ export async function fetchHyperliquidAccountFillsByTime(
   endTime: number,
   signal?: AbortSignal,
 ): Promise<HyperliquidAccountFillsResponse> {
+  if (MARKET_DATA_SOURCE === 'direct') {
+    return fetchHyperliquidFillsByTimeDirect(
+      address,
+      Math.trunc(startTime),
+      Math.trunc(endTime),
+      { signal },
+    )
+  }
   const params = new URLSearchParams({
     start_time: String(Math.trunc(startTime)),
     end_time: String(Math.trunc(endTime)),
