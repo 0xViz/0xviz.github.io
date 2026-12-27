@@ -1,9 +1,15 @@
 # Hosting and Self-Hosting
 
-This page covers building 0xViz for production, serving the build from static hosting or your own
-server, and updating a hosted copy. All paths run in the browser without a mandatory 0xViz account or
-application server. No hosting target is selected by this project, no deployment is performed here,
-and no credentials are needed.
+This page covers the official web app, building 0xViz for production, serving the build from static
+hosting or your own server, and updating a hosted copy. All paths run in the browser without a
+mandatory 0xViz account or application server.
+
+## Official Web App
+
+The official site is live at <https://0xviz.github.io> on GitHub Pages. Merging to `main`
+automatically builds, deploys and live-verifies the production entry and generated assets over HTTPS;
+a failure keeps the previous deployment and retains the merged PR's preview until verified. See
+[GitHub Pages deployment](../development/deployment/README.md).
 
 ## Production build
 

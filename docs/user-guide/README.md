@@ -8,19 +8,17 @@ and no mandatory 0xViz account or application server is involved.
 
 | Path | Status | How it runs and updates |
 | --- | --- | --- |
-| [Official Web App](#official-web-app) | Planned; target not selected | Open the site in a browser without installation. |
+| [Official Web App](#official-web-app) | Live at <https://0xviz.github.io> | Open the site in a browser without installation; updates deploy automatically after merges to `main`. |
 | [Local Installation](installation.md) | Available now | Run from a local checkout; the owner manages updates. |
 | [Self-Hosted](hosting.md#self-hosting) | Available now | Serve the production build from the owner's server and address. |
 
 All three paths run in the browser without a mandatory 0xViz account or application server.
-Hosting and deployment target decisions are kept open: this repository does not select an official
-hosting target, ship target-specific configuration, or perform deployment.
-
 ### Official Web App
 
-The official web app is a planned distribution path: open a site in a browser without installing
-anything, with updates applied when changes are deployed. Its hosting target and deployment
-implementation are not decided yet, and no official site is published from this repository.
+The official web app is live at <https://0xviz.github.io>. Merging a pull request to `main`
+automatically builds and deploys it through GitHub Pages, then verifies the live entry and generated
+assets over HTTPS; a failed deployment or verification keeps the previous site served and retains the
+merged PR's isolated preview. See [GitHub Pages deployment](../development/deployment/README.md).
 
 ## Installation and updates
 
