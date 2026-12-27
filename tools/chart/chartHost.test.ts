@@ -137,12 +137,13 @@ same([formatChartProfileUsd(295e6), formatChartProfileUsd(1.2e9), formatChartPro
   }
   const target = { useBitmapCoordinateSpace<T>(fn: (scope: { context: typeof canvas; bitmapSize: { width: number; height: number }; mediaSize: { width: number; height: number }; horizontalPixelRatio: number; verticalPixelRatio: number }) => T): T { return fn({ context: canvas, bitmapSize: { width: 400, height: 30 }, mediaSize: { width: 400, height: 30 }, horizontalPixelRatio: 1, verticalPixelRatio: 1 }) } }
   const series = { coordinateToPrice(y: number) { return 120 - y }, data() { return [{ close: 100 }] }, attachPrimitive(primitive: unknown) { attachedPrimitive = primitive }, detachPrimitive() { detaches += 1 } }
-  let attachedPrimitive: { attached(param: { series: unknown; requestUpdate: () => void }): void; paneViews(): readonly { renderer(): { draw(target: never): void } | null }[] } | undefined
+  let attachedPrimitive: { attached(param: { series: unknown; requestUpdate: () => void }): void; paneViews(): readonly { zOrder?(): string; renderer(): { draw(target: never): void } | null }[] } | undefined
   let detaches = 0, updates = 0
   const primitive = attachChartProfilePrimitive(series as never, () => ({ levels: book, colors: { long: 'rgb(1, 2, 3)', short: 'rgb(4, 5, 6)' }, cumulative: true, hoverY: () => 18.5 }))
   check(attachedPrimitive !== undefined, 'profile primitive attaches to the price series')
   attachedPrimitive.attached({ series, requestUpdate() { updates += 1 } })
   const paneView = attachedPrimitive.paneViews()[0]
+  eq(paneView.zOrder?.(), 'top', 'profile primitive paints above the existing level line series')
   eq(paneView.renderer()?.draw(target as never), undefined, 'profile renderer draws in bitmap coordinates')
   same(fills, [[367, 17, 33, 1, 'rgb(4, 5, 6)', 0.6], [300, 18, 100, 1, 'rgb(4, 5, 6)', 0.6], [333, 21, 67, 1, 'rgb(1, 2, 3)', 0.6], [367, 22, 33, 1, 'rgb(1, 2, 3)', 0.6]], 'bars anchor to the right edge at 60% opacity with shared 25% plot-width scale')
   check(strokes.length === 2 && strokes[0][0] === 'rgb(1, 2, 3)' && strokes[1][0] === 'rgb(4, 5, 6)' && strokes.every((item) => item[1] === 0.5 && item[3] === 3), 'cumulative strokes use semantic colors at 50% opacity regardless of bar opacity')

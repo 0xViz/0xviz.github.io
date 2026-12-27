@@ -70,11 +70,12 @@ export interface ChartAnalysisHost {
   panes(): readonly ChartPaneSnapshot[]; readonly drawing: ChartDrawingHost; dispose(): void
 }
 const DEFAULT_COLORS: AnalysisColors = { series: ['#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46'], paneSeparator: 'rgba(161, 161, 170, 0.35)', paneSeparatorHover: 'rgba(212, 212, 216, 0.2)', lineWidth: 2 }
+const PROFILE_GUIDE_LINE_OPACITY = 0.25
 export function createChartAnalysisHost(options: { chart: IChartApi; priceSeries: ISeriesApi<'Candlestick'>; lwc: LightweightChartsModule }): ChartAnalysisHost {
   const { chart, priceSeries, lwc } = options
   const layerPanes = new Map<string, IPaneApi<Time>>()
   const markerPlugins = new Map<string, ISeriesMarkersPluginApi<Time>>()
-  const entries = new Map<string, { api: ISeriesApi<SeriesType>; kind: AnalysisSeriesDescriptor['kind']; layerId: string; descriptorIndex: number; colorIndex: number }>()
+  const entries = new Map<string, { api: ISeriesApi<SeriesType>; kind: AnalysisSeriesDescriptor['kind']; layerId: string; descriptorIndex: number; colorIndex: number; profileGuide: boolean }>()
   const profilePrimitives = new Map<string, { context: ChartProfileContext; primitive: { update(): void; dispose(): void } }>()
   let colors = DEFAULT_COLORS, colorSequence = 0, hoverY: number | null = null
   const lineWidth = (): 1 | 2 | 3 | 4 => { const width = Math.round(colors.lineWidth ?? 2); return (width >= 1 && width <= 4 ? width : 2) as 1 | 2 | 3 | 4 }
@@ -87,6 +88,14 @@ export function createChartAnalysisHost(options: { chart: IChartApi; priceSeries
   const profileColors = (layerId: string): ChartProfileColors => {
     const palette = layerPalette(layerId)
     return { long: palette?.[0] ?? layerColor(layerId, 0, 0), short: palette?.[1] ?? layerColor(layerId, 1, 1) }
+  }
+  const guideColor = (color: string): string => {
+    const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(color.trim())
+    if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${PROFILE_GUIDE_LINE_OPACITY})`
+    const hex = /^#([0-9a-f]{6})$/i.exec(color.trim())
+    if (!hex) return color
+    const value = Number.parseInt(hex[1], 16)
+    return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${PROFILE_GUIDE_LINE_OPACITY})`
   }
   const toSeriesMarkers = (markers: readonly ChartMarker[]): SeriesMarker<Time>[] => markers.map((marker) => ({
     time: Math.floor(marker.time / 1000) as UTCTimestamp, position: marker.position, shape: marker.shape, color: marker.color, price: marker.price, size: marker.size ?? 1,
@@ -107,7 +116,7 @@ export function createChartAnalysisHost(options: { chart: IChartApi; priceSeries
     const wantedPanes = new Set(visible.filter((layer) => layer.attachment.placement === 'pane').map((layer) => layer.attachment.id))
     for (const [layerId, pane] of layerPanes) if (!wantedPanes.has(layerId)) { const index = pane.paneIndex(); layerPanes.delete(layerId); chart.removePane(index) }
     for (const layer of visible) {
-      const layerId = layer.attachment.id
+      const layerId = layer.attachment.id, profileGuide = layer.attachment.placement === 'overlay' && chartProfileSource(layer) !== null
       layer.descriptors.forEach((descriptor, descriptorIndex) => {
         const key = seriesKey(layerId, descriptor.key)
         let entry = entries.get(key)
@@ -115,7 +124,9 @@ export function createChartAnalysisHost(options: { chart: IChartApi; priceSeries
           let pane: IPaneApi<Time> | undefined
           if (layer.attachment.placement === 'pane') { pane = layerPanes.get(layerId) ?? chart.addPane(true); layerPanes.set(layerId, pane) }
           const palette = layerPalette(layerId), colorIndex = palette && palette.length > 0 ? 0 : colorSequence++
-          entry = { api: createApi(descriptor.kind, layerColor(layerId, descriptorIndex, colorIndex), pane), kind: descriptor.kind, layerId, descriptorIndex, colorIndex }; entries.set(key, entry)
+          const rawColor = layerColor(layerId, descriptorIndex, colorIndex)
+          const color = profileGuide && descriptor.kind === 'line' ? guideColor(rawColor) : rawColor
+          entry = { api: createApi(descriptor.kind, color, pane), kind: descriptor.kind, layerId, descriptorIndex, colorIndex, profileGuide: profileGuide && descriptor.kind === 'line' }; entries.set(key, entry)
         }
         entry.api.setData(toAnalysisChartData(seriesForDescriptor(layer, descriptor.key)) as never)
       })
@@ -154,7 +165,8 @@ export function createChartAnalysisHost(options: { chart: IChartApi; priceSeries
   const applyColors = (nextColors: AnalysisColors) => {
     colors = nextColors
     for (const entry of entries.values()) {
-      const color = layerColor(entry.layerId, entry.descriptorIndex, entry.colorIndex)
+      const rawColor = layerColor(entry.layerId, entry.descriptorIndex, entry.colorIndex)
+      const color = entry.profileGuide ? guideColor(rawColor) : rawColor
       const options = entry.kind === 'histogram'
         ? seriesOptions(entry.kind, color)
         : { ...seriesOptions(entry.kind, color), lineWidth: lineWidth() }

@@ -366,7 +366,7 @@ class ChartProfilePrimitive {
   private readonly view: IPrimitivePaneView
   constructor(getContext: () => ChartProfileContext) {
     this.getContext = getContext
-    this.view = { zOrder: () => 'normal', renderer: () => new ChartProfileRenderer(() => this.series, this.getContext) }
+    this.view = { zOrder: () => 'top', renderer: () => new ChartProfileRenderer(() => this.series, this.getContext) }
   }
   paneViews(): readonly IPrimitivePaneView[] { return [this.view] }
   updateAllViews(): void {}
