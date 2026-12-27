@@ -45,6 +45,7 @@ same(mapping.descriptors.map((d) => [d.key, d.label, d.kind, d.side, d.price]), 
 same(mapping.series.map((s) => [s.key, s.points.map((p) => p.value)]), [
   ['long-0', [41_700, 41_700, 41_700]], ['short-0', [42_500, 42_500, 42_500]], ['long-1', [41_900, 41_900, 41_900]], ['short-1', [42_700, 42_700, 42_700]],
 ], 'series draw each level horizontally across loaded candle open times')
+same(mapping.descriptors.map((d) => [d.quantity, d.cumulative ?? false]), [[1, true], [1, true], [1, true], [1, true]], 'real level descriptors carry quantity and the cumulative flag for liquidation bars')
 same(mapping.series.flatMap((s) => s.points.map((p) => p.time)), [T0, T0 + MIN, T0 + 2 * MIN, T0, T0 + MIN, T0 + 2 * MIN, T0, T0 + MIN, T0 + 2 * MIN, T0, T0 + MIN, T0 + 2 * MIN], 'series anchor to sorted candle open times')
 const uneven = mapPriceLevels([level('stop-loss', 'short', 42_600), level('stop-loss', 'long', 41_800), level('stop-loss', 'short', 42_400)], candles)
 same(uneven.descriptors.map((d) => [d.key, d.side, d.price ?? null, d.label]), [
@@ -52,6 +53,7 @@ same(uneven.descriptors.map((d) => [d.key, d.side, d.price ?? null, d.label]), [
 ], 'uneven sides keep empty placeholder slots so descriptor pairs stay aligned')
 same(uneven.series.map((s) => [s.key, s.points.length]), [['long-0', 3], ['short-0', 3], ['long-1', 0], ['short-1', 3]], 'placeholder slots emit no points')
 check(uneven.descriptors.length % 2 === 0 && uneven.descriptors.every((d, index) => d.side === (index % 2 === 0 ? 'long' : 'short')), 'each layer emits even long/short slot pairs so the repeating semantic palette stays aligned')
+same(uneven.descriptors.map((d) => [d.quantity ?? null, d.cumulative ?? false]), [[1, false], [1, false], [null, false], [1, false]], 'placeholders omit geometry and non-liquidation profiles omit cumulative lines')
 same(mapPriceLevels([], candles), { descriptors: [], series: [], levelCount: 0, longCount: 0, shortCount: 0, pointCount: 0, skippedCount: 0 }, 'empty profiles yield no level series')
 const noCandles = mapPriceLevels([level('take-profit', 'long', 42_100)], [])
 same([noCandles.descriptors.length, noCandles.levelCount, noCandles.pointCount, noCandles.series[0].points], [2, 1, 0, []], 'levels without candles keep their slots but emit no points')
