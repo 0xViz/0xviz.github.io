@@ -3,7 +3,7 @@ import type {
   Candle, CandleSeriesEngine, CandleSeriesListener, CandleSeriesRequest, CandleSeriesSubscription, IndicatorOutput, IndicatorParameters, NumericTolerance, ReferenceDataset, ValidationRecord,
 } from '../../contracts/index.ts'
 import { createIndicatorEngine, type IndicatorListener, type IndicatorRequest } from '../../engine/index.ts'
-import rsiIndicator, { RSI_DEFAULT_LOWER, RSI_DEFAULT_PERIOD, RSI_DEFAULT_UPPER, RSI_ID } from './rsi.ts'
+import rsiIndicator, { RSI_DEFAULT_LOWER, RSI_DEFAULT_PERIOD, RSI_DEFAULT_THRESHOLD_GLOW, RSI_DEFAULT_UPPER, RSI_ID } from './rsi.ts'
 
 let checks = 0
 function check(condition: unknown, message: string): asserts condition { if (!condition) throw new Error(`FAIL: ${message}`); checks += 1 }
@@ -37,9 +37,10 @@ same(rsiIndicator.parameters, [
   { key: 'period', label: 'Period', type: 'number', defaultValue: 14, min: 2, max: 200 },
   { key: 'upper', label: 'Upper threshold', type: 'number', defaultValue: 70, min: 0, max: 100 },
   { key: 'lower', label: 'Lower threshold', type: 'number', defaultValue: 30, min: 0, max: 100 },
-], 'period and adjustable upper/lower thresholds declare defaults and UI domains')
+  { key: 'thresholdGlow', label: 'Threshold glow', type: 'boolean', defaultValue: true },
+], 'period, upper/lower thresholds and threshold glow declare defaults and UI domains')
 same(rsiIndicator.outputs, [{ key: 'value', label: 'RSI', kind: 'line' }], 'output declares one RSI line series'); equal(rsiIndicator.placement, 'pane', 'RSI placement is a separate pane with its own scale')
-equal(`${RSI_DEFAULT_PERIOD}/${RSI_DEFAULT_UPPER}/${RSI_DEFAULT_LOWER}`, '14/70/30', 'default period and thresholds are 14/70/30')
+equal(`${RSI_DEFAULT_PERIOD}/${RSI_DEFAULT_UPPER}/${RSI_DEFAULT_LOWER}`, '14/70/30', 'default period and thresholds are 14/70/30'); equal(RSI_DEFAULT_THRESHOLD_GLOW, true, 'threshold glow defaults on')
 
 // Reference validation against TA-Lib 0.8.4 over the deterministic fixture.
 const reference: ReferenceDataset = { id: 'deterministic-40-candle-close-fixture', reference: 'TA-Lib 0.8.4', sampleCount: CLOSES.length, field: 'close' }
@@ -60,6 +61,7 @@ equal(record.passed, true, 'validation record passes'); equal(record.firstValidI
 
 // Adjustable thresholds, warm-up and edge inputs.
 same(pointsOf(rsiIndicator.createCalculation({ period: 14, upper: 80, lower: 20 }).initialize({ candles: FIXTURE })), points, 'adjusted thresholds keep the same RSI series values')
+same([true, false].map((thresholdGlow) => pointsOf(rsiIndicator.createCalculation({ period: 14, thresholdGlow }).initialize({ candles: FIXTURE }))), [points, points], 'thresholdGlow true and false keep the same RSI series values')
 same(pointsOf(rsiIndicator.createCalculation({ period: 40 }).initialize({ candles: FIXTURE })), [], 'period equal to history length yields no points')
 same(pointsOf(rsiIndicator.createCalculation({ period: 14 }).initialize({ candles: [] })), [], 'empty history yields an empty series'); same(pointsOf(rsiIndicator.createCalculation({ period: 14 }).initialize({})), [], 'missing candles history yields an empty series')
 same(pointsOf(seriesOf(Array.from({ length: 8 }, () => 100), 5)).map((point) => point.value), [50, 50, 50], 'flat window reports neutral 50 (TA-Lib 0.8.4 convention)')
@@ -85,6 +87,11 @@ for (const [upper, lower] of [[70, 70], [30, 70], [101, 30], [70, -1]]) {
   let threw = false
   try { rsiIndicator.createCalculation({ upper, lower }) } catch { threw = true }
   check(threw, `invalid RSI thresholds ${upper}/${lower} are rejected`)
+}
+for (const thresholdGlow of ['true', 0]) {
+  let threw = false
+  try { rsiIndicator.createCalculation({ thresholdGlow }) } catch { threw = true }
+  check(threw, `invalid RSI thresholdGlow ${String(thresholdGlow)} is rejected`)
 }
 let threwKey = false, threwValue = false
 try { streamed.update('trades', FIXTURE[0]) } catch { threwKey = true }
