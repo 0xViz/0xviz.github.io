@@ -9,7 +9,9 @@ export interface LiquidationEventMark { readonly time: number; readonly price: n
 /** `matched`/`skipped` keep their meaning; `filtered` counts events hidden by the notional threshold or a side toggle. */
 export interface EventMarksResult { readonly marks: readonly LiquidationEventMark[]; readonly matched: number; readonly skipped: number; readonly filtered: number }
 export interface LiquidationTheme { readonly long: string; readonly short: string }
-export const liquidationMarkerColor = (side: LiquidationSide, theme: LiquidationTheme): string => side === 'long' ? theme.long : theme.short
+/** Fixed 0xDeck semantic marker colors (same in every theme): long liquidations red, short liquidations green. */
+export const LIQUIDATION_EVENT_MARK_LONG_COLOR = '#EF4444', LIQUIDATION_EVENT_MARK_SHORT_COLOR = '#22C55E'
+export const liquidationMarkerColor = (side: LiquidationSide, _theme?: LiquidationTheme): string => side === 'long' ? LIQUIDATION_EVENT_MARK_LONG_COLOR : LIQUIDATION_EVENT_MARK_SHORT_COLOR
 export const liquidationMarkerShape = (side: LiquidationSide): 'arrowDown' | 'arrowUp' => side === 'long' ? 'arrowDown' : 'arrowUp'
 /** 0xDeck Liquidation Event Marks settings: notional filter, independent side toggles and the label notional threshold (USD). */
 export interface LiquidationEventMarksSettings { readonly minNotionalUsd: number; readonly showLong: boolean; readonly showShort: boolean; readonly labelThresholdUsd: number }

@@ -4,7 +4,8 @@ import { TIMEFRAMES } from '../../../contracts/index.ts'
 import { createLiquidationsEngine } from '../../../engine/index.ts'
 import { TIMEFRAME_MS, aggregateLiquidations, toHistogramSeries } from './aggregation.ts'
 import {
-  DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, LIQUIDATION_EVENT_MARK_MAX_SIZE, LIQUIDATION_EVENT_MARK_MIN_SIZE, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD,
+  DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, LIQUIDATION_EVENT_MARK_LONG_COLOR, LIQUIDATION_EVENT_MARK_MAX_SIZE, LIQUIDATION_EVENT_MARK_MIN_SIZE,
+  LIQUIDATION_EVENT_MARK_SHORT_COLOR, LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD,
   LIQUIDATION_EVENT_MARKS_MIN_THRESHOLD_USD, applyLiquidationMarkers, liquidationEventMarkLogDecades, liquidationEventMarkSize, liquidationMarkerColor,
   liquidationMarkerShape, mapLiquidationEventMarks, sanitizeLiquidationEventMarksSettings, toSeriesMarkers, updateLiquidationMarkers, type LiquidationTheme,
 } from './eventMarks.ts'
@@ -56,11 +57,14 @@ same(mapLiquidationEventMarks(marksInput, [], MIN), { marks: [], matched: 0, ski
 same(mapLiquidationEventMarks(marksInput, candles, 0), { marks: [], matched: 0, skipped: marksInput.length, filtered: 0 }, 'invalid interval skips marks gracefully')
 same(mapLiquidationEventMarks([liq(T0 + MIN + 1_000, 'long', 42_000, 1_000)], [candles[0], candles[2]], MIN, smallMarkSettings), { marks: [], matched: 0, skipped: 1, filtered: 0 }, 'events in missing candle intervals are skipped')
 
-const theme: LiquidationTheme = { long: 'rgb(1, 2, 3)', short: 'rgb(4, 5, 6)' }
+const theme: LiquidationTheme = { long: 'rgb(1, 2, 3)', short: 'rgb(4, 5, 6)' }, altTheme: LiquidationTheme = { long: 'rgb(9, 8, 7)', short: 'rgb(6, 5, 4)' }
 const mapped = mapLiquidationEventMarks([liq(T0 + 20_000, 'short', 42_300, 100_000), liq(T0 + 10_000, 'long', 42_100, 1_000_000)], candles, MIN).marks
-same(toSeriesMarkers(mapped, theme), [{ time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowDown', color: 'rgb(1, 2, 3)', price: 42_100, size: 2.5 }, { time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowUp', color: 'rgb(4, 5, 6)', price: 42_300, size: 1 }], 'event marks use native price-anchored markers with semantic side tokens and the notional-derived size')
+same([LIQUIDATION_EVENT_MARK_LONG_COLOR, LIQUIDATION_EVENT_MARK_SHORT_COLOR], ['#EF4444', '#22C55E'], 'liquidation event marks declare the fixed red/green 0xDeck semantic colors')
+same(toSeriesMarkers(mapped, theme), [{ time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', price: 42_100, size: 2.5 }, { time: Math.floor(T0 / 1000), position: 'atPriceMiddle', shape: 'arrowUp', color: '#22C55E', price: 42_300, size: 1 }], 'event marks use native price-anchored markers with fixed semantic side colors and the notional-derived size')
+same(toSeriesMarkers(mapped, altTheme), toSeriesMarkers(mapped, theme), 'theme changes do not recolor liquidation event marks')
 eq(liquidationMarkerShape('long'), 'arrowDown', 'long liquidation markers point down'); eq(liquidationMarkerShape('short'), 'arrowUp', 'short liquidation markers point up')
-eq(liquidationMarkerColor('long', theme), 'rgb(1, 2, 3)', 'long marker uses long token'); eq(liquidationMarkerColor('short', theme), 'rgb(4, 5, 6)', 'short marker uses short token')
+eq(liquidationMarkerColor('long', theme), '#EF4444', 'long liquidation marker stays fixed red regardless of theme'); eq(liquidationMarkerColor('short', theme), '#22C55E', 'short liquidation marker stays fixed green regardless of theme')
+eq(liquidationMarkerColor('long', altTheme), '#EF4444', 'long liquidation marker ignores alternate theme tokens'); eq(liquidationMarkerColor('short', altTheme), '#22C55E', 'short liquidation marker ignores alternate theme tokens')
 
 // 0xDeck Liquidation Event Marks defaults, sanitization, filter toggles and bounded notional size.
 same(DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, { minNotionalUsd: 100_000, showLong: true, showShort: true, labelThresholdUsd: 5_000_000 }, 'liquidations event marks keep the 0xDeck default filter, side toggles and label threshold')
@@ -107,7 +111,8 @@ const live = controller.snapshot()
 same(live.statuses.map((status) => status.status), ['live', 'live'], 'one shared event stream updates both layers to live')
 same(live.aggregated.series.map((series) => [series.key, series.points.map((point) => point.value)]), [['long', [-1_000_000]], ['short', [100_000, 10_000_000]]], 'both layers derive histogram values from the same processed events')
 same(live.eventMarks.marks.map((mark) => [mark.time, mark.price, mark.side]), [[T0, 42_100, 'long'], [T0, 42_300, 'short'], [T0 + 2 * MIN, 42_200, 'short']], 'event marks derive from the same buffered events')
-same([live.statuses[0].eventCount, live.statuses[0].pointCount, live.statuses[1].pointCount, live.statuses[1].skippedCount], [3, 3, 3, 0], 'per-layer status counts reflect their own output')
+same([live.statuses[0].eventCount, live.statuses[0].pointCount, live.statuses[1].pointCount, live.statuses[1].filteredCount, live.statuses[1].skippedCount], [3, 3, 3, 0, 0], 'per-layer status counts reflect their own output')
+eq(live.statuses[0].filteredCount, 0, 'aggregated liquidation status keeps its filtered count at zero')
 check(updates.length >= 4 && connector.subscriptions.length === 1, 'one subscription feeds snapshots for both layers')
 connector.emit(0, { ...liq(T0 + 3 * MIN), notional: 0 }); same([controller.snapshot().statuses[0].skippedCount, controller.snapshot().statuses[1].skippedCount], [1, 1], 'malformed stream events increment skipped counts per layer')
 controller.setCandles([]); const missing = controller.snapshot()
@@ -132,7 +137,7 @@ const savedSettings = createLiquidationLayers({ engine, connectorId: 'fixture-a'
 same(savedSettings.snapshot().eventMarks.attachment.settings, { intervalMs: MIN, minNotionalUsd: 100_000, showLong: true, showShort: false, labelThresholdUsd: 2_000 }, 'saved event marks settings are sanitized into the attachment settings')
 for (const event of [liq(T0 + 1_000, 'long', 42_000, 1_000_000), liq(T0 + 2_000, 'short', 42_200, 5_000_000), liq(T0 + 3_000, 'long', 42_100, 100_000)]) connector.emit(connector.subscriptions.length - 1, event)
 const savedSnapshot = savedSettings.snapshot()
-same([savedSnapshot.marks.filtered, savedSnapshot.eventMarks.marks.map((mark) => [mark.side, mark.notional, mark.size])], [1, [['long', 1_000_000, 2.5], ['long', 100_000, 1]]], 'saved event marks settings filter live events by side and threshold with bounded notional sizes'); savedSettings.stop()
+same([savedSnapshot.marks.filtered, savedSnapshot.statuses[1].filteredCount, savedSnapshot.eventMarks.marks.map((mark) => [mark.side, mark.notional, mark.size])], [1, 1, [['long', 1_000_000, 2.5], ['long', 100_000, 1]]], 'saved event marks settings filter live events by side and threshold, expose the filtered count in status and keep bounded notional sizes'); savedSettings.stop()
 for (const invalidMaxEvents of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1]) {
   const capped = createLiquidationLayers({ engine, connectorId: 'fixture-a', instrument: 'BTCUSDT', intervalMs: MIN, maxEvents: invalidMaxEvents }); capped.start()
   for (let index = 0; index < 4097; index += 1) connector.emit(connector.subscriptions.length - 1, liq(T0 + index * MIN, 'long', 42_000, 1))

@@ -18,7 +18,7 @@ export interface LiquidationSource { readonly connectorId: string; readonly data
 export type LiquidationLayerState = 'idle' | 'loading' | 'live' | 'error' | 'unavailable'
 export interface LiquidationLayerStatus {
   readonly id: string; readonly label: string; readonly source: LiquidationSource; readonly status: LiquidationLayerState
-  readonly message?: string; readonly eventCount: number; readonly pointCount: number; readonly skippedCount: number
+  readonly message?: string; readonly eventCount: number; readonly pointCount: number; readonly filteredCount: number; readonly skippedCount: number
 }
 export interface LiquidationEventMarksLayer { readonly attachment: LayerAttachment; readonly marks: readonly LiquidationEventMark[] }
 export interface LiquidationLayersSnapshot {
@@ -43,14 +43,14 @@ export function createLiquidationLayers(options: LiquidationLayersOptions): Liqu
   let intervalMs = options.intervalMs, candles = [...(options.candles ?? [])], events: Liquidation[] = [], started = false, error: string | undefined, unavailable: string | undefined, subscription: LiquidationsSubscription | undefined
   const invalidReason = (): string | undefined =>
     !options.connectorId.trim() || !options.instrument.trim() ? 'Select a connector and instrument for liquidations.' : !Number.isFinite(intervalMs) || intervalMs <= 0 ? 'Select a valid candle interval for liquidations.' : undefined
-  const statusFor = (id: string, label: string, pointCount: number, skippedCount: number): LiquidationLayerStatus => {
+  const statusFor = (id: string, label: string, pointCount: number, filteredCount: number, skippedCount: number): LiquidationLayerStatus => {
     let status: LiquidationLayerState = started ? 'loading' : 'idle', message: string | undefined
     if (error !== undefined) { status = 'error'; message = error }
     else if (unavailable !== undefined) { status = 'unavailable'; message = unavailable }
     else if (started && events.length > 0 && id === LIQUIDATION_EVENT_MARKS_ID && candles.length === 0) { status = 'unavailable'; message = 'No candles loaded to place liquidation event marks.' }
     else if (started && events.length > 0) status = 'live'
     else if (started) message = 'Waiting for liquidation events…'
-    return { id, label, source, status, ...(message === undefined ? {} : { message }), eventCount: events.length, pointCount, skippedCount }
+    return { id, label, source, status, ...(message === undefined ? {} : { message }), eventCount: events.length, pointCount, filteredCount, skippedCount }
   }
   const build = (): LiquidationLayersSnapshot => {
     const aggregation: AggregationResult = aggregateLiquidations(events, intervalMs), marks = mapLiquidationEventMarks(events, candles, intervalMs, eventMarksSettings), series = toHistogramSeries(aggregation.buckets)
@@ -62,8 +62,8 @@ export function createLiquidationLayers(options: LiquidationLayersOptions): Liqu
       attachment: { id: `${LIQUIDATION_EVENT_MARKS_ID}-1`, moduleId: LIQUIDATION_EVENT_MARKS_ID, placement: 'overlay', settings: { intervalMs, ...eventMarksSettings }, visible: true }, marks: marks.marks,
     }
     const statuses = [
-      statusFor(AGGREGATED_LIQUIDATIONS_ID, AGGREGATED_LIQUIDATIONS_NAME, series.reduce((total, item) => total + item.points.length, 0), aggregation.skipped),
-      statusFor(LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_EVENT_MARKS_NAME, marks.marks.length, marks.skipped),
+      statusFor(AGGREGATED_LIQUIDATIONS_ID, AGGREGATED_LIQUIDATIONS_NAME, series.reduce((total, item) => total + item.points.length, 0), 0, aggregation.skipped),
+      statusFor(LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_EVENT_MARKS_NAME, marks.marks.length, marks.filtered, marks.skipped),
     ] as const
     return { aggregated, eventMarks, statuses, buckets: aggregation.buckets, marks, intervalMs }
   }

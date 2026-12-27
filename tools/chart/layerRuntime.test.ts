@@ -233,14 +233,14 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
     { key: 'long', points: [{ time: T0, value: -1_000_000 }] }, { key: 'short', points: [{ time: T0, value: 100_000 }, { time: T0 + 2 * MIN, value: 10_000_000 }] },
   ], 'histogram series are long negative below zero and short positive above zero')
   same(liveLiq.frames[LIQUIDATION_EVENT_MARKS_ID].markers, [
-    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long, size: 2.5 },
-    { time: T0, price: 42_300, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.short, size: 1 },
-    { time: T0 + 2 * MIN, price: 42_200, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.short, size: 4 },
-  ], 'event marks map to candle open times with semantic side shapes/colors and the bounded notional-derived size')
-  same(liveLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, 'events 3 · markers 3 · skipped 0', 'event marks status reports matched markers')
+    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 2.5 },
+    { time: T0, price: 42_300, position: 'atPriceMiddle', shape: 'arrowUp', color: '#22C55E', size: 1 },
+    { time: T0 + 2 * MIN, price: 42_200, position: 'atPriceMiddle', shape: 'arrowUp', color: '#22C55E', size: 4 },
+  ], 'event marks map to candle open times with fixed semantic side shapes/colors and the bounded notional-derived size')
+  same(liveLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail, 'events 3 · markers 3 · filtered 0 · skipped 0', 'event marks status reports matched markers and filtered count')
   fx.binance.emitLiquidation({ ...liq(3 * MIN, 'long', 42_050, 50), notional: 0 })
   const malformedLiq = session.snapshot()
-  same([malformedLiq.statuses[AGGREGATED_LIQUIDATIONS_ID].detail, malformedLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], ['events 4 · points 3 · skipped 1', 'events 4 · markers 3 · skipped 1'], 'malformed liquidation events increment skipped counts per layer without breaking mapping')
+  same([malformedLiq.statuses[AGGREGATED_LIQUIDATIONS_ID].detail, malformedLiq.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], ['events 4 · points 3 · skipped 1', 'events 4 · markers 3 · filtered 0 · skipped 1'], 'malformed liquidation events increment skipped counts per layer without breaking mapping')
   session.setCandles([])
   const missingCandles = session.snapshot()
   same([missingCandles.statuses[AGGREGATED_LIQUIDATIONS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].status, missingCandles.statuses[LIQUIDATION_EVENT_MARKS_ID].message, missingCandles.frames[LIQUIDATION_EVENT_MARKS_ID].markers], ['live', 'unavailable', 'No candles loaded to place liquidation event marks.', []], 'missing candle context keeps the histogram live while event marks report unavailable and clear')
@@ -303,7 +303,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same(session.snapshot().statuses[POSITION_MARKERS_ID].status, 'live', 'the next account fill clears a transient fill error')
   session.setColors({ long: 'rgb(9, 8, 7)', short: 'rgb(6, 5, 4)' })
   const themed = session.snapshot()
-  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.[0].color, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['rgb(9, 8, 7)', '#22C55E'], 'theme changes recolor liquidation markers while position markers keep fixed semantic colors')
+  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.[0].color, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['#EF4444', '#22C55E'], 'theme changes keep fixed semantic colors for liquidation and position markers')
   session.setIntervalMs(30_000)
   const reIntervaled = session.snapshot()
   check(reIntervaled.statuses[AGGREGATED_LIQUIDATIONS_ID].status === 'live' && reIntervaled.frames[AGGREGATED_LIQUIDATIONS_ID].series[0].points.length >= 1, 'changing the candle interval re-aggregates buffered events')
@@ -334,9 +334,9 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   for (const event of [liq(10_000, 'long', 42_100, 1_000_000), liq(20_000, 'short', 42_300, 5_000_000), liq(30_000, 'long', 42_200, 100_000)]) fx.binance.emitLiquidation(event)
   const filtered = session.snapshot()
   same([filtered.frames[LIQUIDATION_EVENT_MARKS_ID].markers, filtered.statuses[LIQUIDATION_EVENT_MARKS_ID].detail], [[
-    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long, size: 2.5 },
-    { time: T0, price: 42_200, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long, size: 1 },
-  ], 'events 3 · markers 2 · skipped 0'], 'saved event marks settings filter live markers by side and notional threshold without counting them as skipped')
+    { time: T0, price: 42_100, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 2.5 },
+    { time: T0, price: 42_200, position: 'atPriceMiddle', shape: 'arrowDown', color: '#EF4444', size: 1 },
+  ], 'events 3 · markers 2 · filtered 1 · skipped 0'], 'saved event marks settings filter live markers by side and notional threshold and report filtered counts without counting them as skipped')
   session.dispose()
   eq(fx.binance.activeLiquidations(), 0, 'disposing a settings-filtered session releases the liquidations stream')
 }

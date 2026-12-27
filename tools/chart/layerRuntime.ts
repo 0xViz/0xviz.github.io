@@ -228,8 +228,8 @@ export function createChartLayerRuntime(options: ChartLayerRuntimeOptions = {}):
 }
 
 const sourceText = (...parts: readonly (string | undefined)[]): string => parts.filter((part) => part !== undefined && part !== '').join(' · ')
-const liquidationChartMarkers = (marks: readonly LiquidationEventMark[], theme: ChartLayerTheme): ChartMarker[] => marks.map((mark) => ({
-  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side, theme), size: mark.size,
+const liquidationChartMarkers = (marks: readonly LiquidationEventMark[]): ChartMarker[] => marks.map((mark) => ({
+  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side), size: mark.size,
 }))
 const positionChartMarkers = (marks: readonly PositionMarker[]): ChartMarker[] => marks.map((mark) => ({
   time: mark.time, price: mark.price, position: positionMarkerPosition(mark.side), shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side), size: 1,
@@ -286,11 +286,11 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
         }
       }
       if (activeSet.has(LIQUIDATION_EVENT_MARKS_ID)) {
-        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], markers: liquidationChartMarkers(snapshot.eventMarks.marks, colors) }
+        frames[LIQUIDATION_EVENT_MARKS_ID] = { descriptors: [], series: [], markers: liquidationChartMarkers(snapshot.eventMarks.marks) }
         const status = snapshot.statuses[1], definition = definitions.get(LIQUIDATION_EVENT_MARKS_ID)!
         statuses[LIQUIDATION_EVENT_MARKS_ID] = {
           id: LIQUIDATION_EVENT_MARKS_ID, label: definition.identity.displayName, source: sourceText(status.source.connectorId, status.source.dataType, status.source.instrument),
-          status: status.status, statusLabel: LAYER_STATUS_LABELS[status.status], message: status.message ?? '', detail: `events ${status.eventCount} · markers ${status.pointCount} · skipped ${status.skippedCount}`,
+          status: status.status, statusLabel: LAYER_STATUS_LABELS[status.status], message: status.message ?? '', detail: `events ${status.eventCount} · markers ${status.pointCount} · filtered ${status.filteredCount} · skipped ${status.skippedCount}`,
         }
       }
     }
