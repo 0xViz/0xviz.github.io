@@ -93,10 +93,6 @@ test('compact header controls expose names, tooltips, active state, and retained
     },
     { button: page.getByRole('button', { name: 'Tema seç' }), tooltip: 'Choose theme' },
     { button: page.getByRole('button', { name: 'Widget ekle' }), tooltip: 'Add widget (1 open)' },
-    {
-      button: page.getByRole('button', { name: 'Data source' }),
-      tooltip: 'Configure data source',
-    },
   ]
 
   for (const { button, tooltip } of iconControls) {
@@ -120,11 +116,6 @@ test('compact header controls expose names, tooltips, active state, and retained
   const widgetButton = page.getByRole('button', { name: 'Widget ekle' })
   await widgetButton.click()
   await expect(page.getByRole('menuitem').first()).toBeVisible()
-  await page.keyboard.press('Escape')
-
-  const dataSourceButton = page.getByRole('button', { name: 'Data source' })
-  await dataSourceButton.click()
-  await expect(page.getByRole('dialog', { name: 'Data source' })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 

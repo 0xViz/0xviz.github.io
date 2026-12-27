@@ -8,12 +8,6 @@ import {
   type NotesWorkspace,
 } from '../notesStorage.ts'
 import {
-  WORKSPACE_DATA_CONFIG_STORAGE_KEY,
-  loadWorkspaceDataConfig,
-  saveWorkspaceDataConfig,
-  workspaceDataConfigKey,
-} from '../datasetStorage.ts'
-import {
   WORKSPACE_STORAGE_KEY,
   parseActiveWorkspaceId,
   readScopedValue,
@@ -24,10 +18,9 @@ import {
 import { WORKSPACE_STORAGE_VERSION } from './workspaceModel.ts'
 
 /**
- * Workspace scoping of the two singletons that used to be global (#198 follow-up):
- * `0xdeck-notes` and `0xdeck-data-config`. They are now stored per workspace, while the legacy
- * singleton keeps belonging to Workspace 1 so an existing user keeps their notes and Data Table
- * columns after the upgrade.
+ * Workspace scoping of `0xdeck-notes`, which used to be a global singleton (#198 follow-up). Notes
+ * are now stored per workspace, while the legacy singleton keeps belonging to Workspace 1 so an
+ * existing user keeps their notes after the upgrade.
  */
 
 type LocalStorageStub = {
@@ -130,7 +123,6 @@ describe('active workspace accessor', () => {
     activateWorkspace('ws-2')
     assert.equal(resolveActiveWorkspaceId(), 'ws-2')
     assert.equal(notesStorageKey(), '0xdeck-notes:ws-2')
-    assert.equal(workspaceDataConfigKey(), '0xdeck-data-config:ws-2')
   })
 })
 
@@ -243,67 +235,6 @@ describe('notes per workspace', () => {
   })
 })
 
-describe('data table config per workspace', () => {
-  it('keeps the legacy singleton for Workspace 1', () => {
-    storage.setItem(
-      WORKSPACE_DATA_CONFIG_STORAGE_KEY,
-      JSON.stringify({ datasetName: 'trades', columns: ['price', 'size'] }),
-    )
-    activateWorkspace('ws-1')
-
-    assert.deepEqual(loadWorkspaceDataConfig(), {
-      datasetName: 'trades',
-      columns: ['price', 'size'],
-    })
-  })
-
-  it('starts another workspace from the default config', () => {
-    storage.setItem(
-      WORKSPACE_DATA_CONFIG_STORAGE_KEY,
-      JSON.stringify({ datasetName: 'trades', columns: ['price'] }),
-    )
-    activateWorkspace('ws-2')
-
-    assert.deepEqual(loadWorkspaceDataConfig(), { datasetName: null, columns: [] })
-  })
-
-  it('writes only the active workspace config', () => {
-    const legacy = JSON.stringify({ datasetName: 'trades', columns: ['price'] })
-    storage.setItem(WORKSPACE_DATA_CONFIG_STORAGE_KEY, legacy)
-    activateWorkspace('ws-2')
-
-    saveWorkspaceDataConfig({ datasetName: 'orders', columns: ['id'] })
-
-    assert.equal(
-      storage.getItem(workspaceDataConfigKey('ws-2')),
-      JSON.stringify({ datasetName: 'orders', columns: ['id'] }),
-    )
-    assert.equal(storage.getItem(WORKSPACE_DATA_CONFIG_STORAGE_KEY), legacy)
-    assert.equal(storage.getItem(workspaceDataConfigKey('ws-1')), null)
-
-    // Workspace 1 still sees the legacy value it was written with.
-    activateWorkspace('ws-1')
-    assert.deepEqual(loadWorkspaceDataConfig(), { datasetName: 'trades', columns: ['price'] })
-
-    activateWorkspace('ws-2')
-    assert.deepEqual(loadWorkspaceDataConfig(), { datasetName: 'orders', columns: ['id'] })
-  })
-
-  it('prefers the workspace-scoped config over the legacy singleton', () => {
-    storage.setItem(
-      WORKSPACE_DATA_CONFIG_STORAGE_KEY,
-      JSON.stringify({ datasetName: 'trades', columns: ['price'] }),
-    )
-    storage.setItem(
-      workspaceDataConfigKey('ws-1'),
-      JSON.stringify({ datasetName: 'trades', columns: ['size'] }),
-    )
-    activateWorkspace('ws-1')
-
-    assert.deepEqual(loadWorkspaceDataConfig(), { datasetName: 'trades', columns: ['size'] })
-  })
-})
-
 /**
  * Mounted widgets get the workspace they render from `WorkspaceScopeContext` (#198 follow-up) and
  * pass it explicitly. It must win over `0xdeck-workspace`, which another tab can activate at any
@@ -342,22 +273,5 @@ describe('explicit workspace ids from the mounted widget', () => {
     assert.equal(seeded.contents['daily'], '# seeded for ws-1')
     assert.ok(storage.getItem(notesStorageKey('ws-1')))
     assert.equal(storage.getItem(notesStorageKey('ws-2')), null)
-  })
-
-  it('writes the Data Table config to the rendered workspace while another one is active', () => {
-    const workspace2Config = JSON.stringify({ datasetName: 'trades', columns: ['price'] })
-    storage.setItem(workspaceDataConfigKey('ws-2'), workspace2Config)
-    activateWorkspace('ws-2')
-
-    saveWorkspaceDataConfig({ datasetName: 'trades', columns: ['size'] }, 'ws-1')
-
-    assert.equal(storage.getItem(workspaceDataConfigKey('ws-2')), workspace2Config)
-    assert.equal(
-      storage.getItem(workspaceDataConfigKey('ws-1')),
-      JSON.stringify({ datasetName: 'trades', columns: ['size'] }),
-    )
-    // The rendered workspace's default is read back explicitly, regardless of the active id.
-    assert.deepEqual(loadWorkspaceDataConfig('ws-2'), { datasetName: 'trades', columns: ['price'] })
-    assert.deepEqual(loadWorkspaceDataConfig('ws-1'), { datasetName: 'trades', columns: ['size'] })
   })
 })

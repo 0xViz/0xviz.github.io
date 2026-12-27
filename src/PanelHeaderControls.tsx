@@ -1,17 +1,10 @@
 import { useWidgetSettings } from '@/hooks/useWidgetSettings'
-import { KPI_AGG_OPTIONS, type KpiAggregation } from '@/kpiStorage'
 import { MARKET_EXCHANGE_OPTIONS } from '@/marketExchanges'
 import { MARKET_INTERVAL_OPTIONS } from '@/marketIntervalStorage'
 import type { CandleInterval, MarketExchange } from '@/market/types'
-import { TIME_RANGE_OPTIONS, type TimeRange } from '@/timeRangeStorage'
-import { HeaderColumnsSelect } from '@/widgetSettings/HeaderColumnsSelect'
 import { HeaderIndicatorsMenu } from '@/widgetSettings/HeaderIndicatorsMenu'
 import { HeaderToolsMenu } from '@/widgetSettings/HeaderToolsMenu'
 import { HeaderSelect } from '@/widgetSettings/HeaderSelect'
-
-function datasetLabel(name: string) {
-  return name.replace(/\.parquet$/i, '')
-}
 
 type PanelHeaderControlsProps = {
   panelId: string
@@ -24,87 +17,11 @@ export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
   const settings = getSettings(panelId)
   if (!settings) return null
 
-  const datasetOptions = settings.datasets.map((dataset) => ({
-    value: dataset.name,
-    label: datasetLabel(dataset.name),
-  }))
-
-  const metricOptions =
-    settings.availableColumns?.map((column) => ({ value: column, label: column })) ?? []
-
   return (
     <div
       className="panel-controls flex min-w-0 shrink cursor-default items-center gap-1 overflow-x-auto [&_button]:cursor-pointer"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {settings.fields.dataset && (
-        <HeaderSelect
-          id={`${panelId}-dataset`}
-          aria-label="Dataset"
-          value={settings.selectedDataset ?? undefined}
-          placeholder="Dataset"
-          disabled={settings.disabled}
-          options={datasetOptions}
-          onValueChange={settings.onDatasetChange}
-        />
-      )}
-
-      {settings.fields.columns && (
-        <HeaderColumnsSelect
-          id={`${panelId}-columns`}
-          columns={settings.availableColumns ?? []}
-          selectedColumns={settings.selectedColumns ?? []}
-          disabled={settings.disabled}
-          onColumnsChange={settings.onColumnsChange}
-        />
-      )}
-
-      {settings.fields.metric && (
-        <HeaderSelect
-          id={`${panelId}-metric`}
-          aria-label="Column"
-          value={settings.metricColumn ?? undefined}
-          placeholder="Column"
-          disabled={settings.disabled}
-          options={metricOptions}
-          onValueChange={settings.onMetricChange}
-        />
-      )}
-
-      {settings.fields.timeRange && (
-        <HeaderSelect
-          id={`${panelId}-range`}
-          aria-label="Time range"
-          value={settings.timeRange}
-          placeholder="Range"
-          disabled={settings.disabled}
-          className="w-[3.25rem]"
-          options={TIME_RANGE_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          onValueChange={(value) => settings.onTimeRangeChange(value as TimeRange)}
-        />
-      )}
-
-      {settings.fields.aggregation && (
-        <HeaderSelect
-          id={`${panelId}-aggregation`}
-          aria-label="Aggregation"
-          value={settings.aggregation}
-          placeholder="Agg"
-          disabled={settings.disabled}
-          className="w-[4.25rem]"
-          options={KPI_AGG_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          onValueChange={(value) =>
-            settings.onAggregationChange?.(value as KpiAggregation)
-          }
-        />
-      )}
-
       {settings.fields.exchange &&
         settings.marketExchange &&
         settings.onMarketExchangeChange && (

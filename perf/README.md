@@ -102,26 +102,25 @@ measurable this way.
 
 Defined once in `perf/workload.mjs`:
 
-- **Workspace seed, `--workload single` (default):** 6 panels — 2 × `btc-perpetual-chart`, 2 ×
-  `chart` (Recharts), 1 × `data-table`, 1 × `kpi-card` — with a fixed 36-column lg layout. The seed is
+- **Workspace seed, `--workload single` (default):** 6 panels — 2 × `btc-perpetual-chart`, 3 ×
+  `market-times`, 1 × `notes` — with a fixed 36-column lg layout. The seed is
   the **legacy** single-workspace `0xdeck-workspace` payload, which both revisions can read: `9976989`
   reads it directly, `bb42a75` migrates it to Workspace 1. Same bytes in, same 6 panels out. Stored
   envelope: **672 B** as seeded, **845 B** per write once the app re-serializes it. `9976989` writes
   777 B because it keeps the legacy layout verbatim.
 - **Workspace seed, `--workload multi`:** a `version: 2` envelope with 5 workspaces / 23 panels —
-  Workspace 1 is the 6-panel seed above, Workspaces 2–5 add chart, table and KPI panels. Stored
+  Workspace 1 is the 6-panel seed above, Workspaces 2–5 add BTC, Market Times and Notes panels. Stored
   envelope: **2 169 B** as seeded, **2 342 B per write** — 2.8–3.5× the single payload, not 30×. Only
   Workspace 1 is rendered, so mount/drag/resize do the same work in both variants; the variant
   isolates the cost that scales with **envelope size × workspace count**, which is what #199's parse +
   merge + re-serialize added. Pre-#199 revisions cannot read this payload (they only know the legacy
   single-workspace format), so the multi-workspace table compares `bb42a75` with the fix.
-- **Widget settings:** dataset, time range, market interval/exchange and indicators are seeded per
+- **Widget settings:** market interval/exchange and indicators are seeded per
   panel id (`0xdeck-widget-*`), including daily VWAP so the BTC panels take the `*-context` candle
   path.
 - **API mock** (`page.route`, path-matched on `/api/`, and **not** on the dev server's `/src/api/…`):
-  `/api/health`, `/api/datasets`, `/api/datasets/{name}/preview|series|schema|kpi`,
   `/api/market/binance/usdm/btcusdt/klines`, `/klines/{level}-context`, `/klines/history`,
-  `/api/settings` and empty liquidation/account payloads. Candle and series data are deterministic
+  and empty liquidation/account payloads. Candle data is deterministic
   (720 1-minute candles), so both runs render identical data. Requests the app makes are recorded and
   reported (`/api/market/.../klines/daily-context`: 1 per BTC panel — unchanged by the fix).
 - **WebSocket stub:** the market stream is stubbed from an init script (opens, never sends), so a

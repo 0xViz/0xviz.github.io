@@ -45,10 +45,8 @@ import {
   widgetHasHeaderControls,
   type WidgetDefinition,
 } from '@/widgets/registry'
-import { ParquetDataProvider } from './context/ParquetDataContext'
 import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
-import { DataSourceDialog } from './DataSourceDialog'
 import { AppearanceMenu } from './AppearanceMenu'
 import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
@@ -96,9 +94,8 @@ function reconcileStackOrder(previous: string[], activePanels: string[]): string
  * A react-grid-layout drag or resize emits a layout change per frame, and `handleLayoutChange` /
  * `persistLayoutInteraction` store it per frame, so `App` re-renders on every mouse move. The body
  * props (`definition.component` from the registry, `panelId`, `headerSettings`) never change during
- * that, so without this memo every chart panel body — lightweight-charts, Recharts, the data table —
- * was re-rendered several times per mouse move and dominated the interaction. Measured on the
- * issue #200 workload (2 BTC charts, 2 Recharts charts, a table and a KPI card): the drag re-rendered
+ * that, so without this memo every panel body was re-rendered several times per mouse move and dominated the interaction. Measured on the
+ * issue #200 workload (2 BTC charts and 4 smaller panels): the drag re-rendered
  * the BTC chart bodies 386 times and the header controls 1158 times, and 10 drag stops accumulated
  * ~1.9 s of long tasks; with the memo neither body renders at all during a drag or resize and 10 drag
  * stops no longer produce a single long task.
@@ -524,7 +521,6 @@ function App() {
   }, [navigateToScreen])
 
   return (
-    <ParquetDataProvider>
     <WidgetSettingsProvider>
     <WorkspaceScopeProvider workspaceId={activeWorkspaceId}>
     <div className="flex h-screen min-h-screen flex-col bg-background text-foreground">
@@ -593,7 +589,6 @@ function App() {
           <AppearanceMenu />
           <ThemeSelect value={theme} onChange={handleThemeChange} />
           <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
-          <DataSourceDialog />
         </div>
       </header>
 
@@ -683,7 +678,6 @@ function App() {
     </div>
     </WorkspaceScopeProvider>
     </WidgetSettingsProvider>
-    </ParquetDataProvider>
   )
 }
 

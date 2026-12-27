@@ -58,7 +58,6 @@ Support it with:
 - Built-in widgets for common workflows
 - **Reusable widget model** — template + instances + portable bodies
 - Easy custom widget creation (registry entry + panel component)
-- Local Parquet data layer
 - Persistent draggable canvas layout
 - shadcn themes and UI components
 
@@ -82,22 +81,16 @@ Most market tools force a fixed workflow.
 
 ### What you can build
 
-- Research dashboards
 - Strategy monitoring panels
 - Bot control surfaces
-- Dataset explorers
 - Trade review workspaces
 - Custom market workflows
 
 ### Built-in widgets
 
-- Chart
-- KPI Card
-- Data Table
+- BTC Perp
 - Notes
 - Market Times
-- Reports
-- Dashboard
 
 ### Reusable widget model
 
@@ -134,25 +127,20 @@ Planned reinforcement:
 
 ## Widget Configuration UX
 
-Data widget settings are the dropdowns in the widget header (`PanelHeaderControls`).
+Widget settings are the dropdowns in the widget header (`PanelHeaderControls`).
 
-`headerSettings` on each `WidgetDefinition` drives which fields `PanelHeaderControls` shows (via `useParquetWidgetSettings`). Notes and Market Times leave all flags false.
+`headerSettings` on each `WidgetDefinition` drives which fields `PanelHeaderControls` shows (via `useMarketWidgetSettings`). Notes and Market Times leave all flags false.
 
 ### Settings in the header
 
-- Dataset — `HeaderSelect`
-- Columns — `HeaderColumnsSelect` (Data Table)
-- Time range — `HeaderSelect` (`15m` through `All`)
-- Metric — `HeaderSelect` (KPI)
-- Aggregation — `HeaderSelect` (KPI)
+- Exchange, interval — `HeaderSelect`
+- Indicators, tools — header menus
 
 Not every widget shows every control. The set comes from the registry entry's `headerSettings`.
 
 ### UX rules
 
-- Settings for a data widget stay in that widget's header
-- **Data source** remains a separate global dialog
-- Saving the folder refreshes the registry automatically
+- Settings for a widget stay in that widget's header
 
 ## Roadmap Ideas
 

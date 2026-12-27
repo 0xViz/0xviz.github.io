@@ -36,7 +36,7 @@ export const PANEL_CATALOG: PanelDef[] = WIDGET_REGISTRY.map((widget) => ({
   grid: widget.grid,
 }))
 
-export const DEFAULT_ACTIVE_PANELS: string[] = ['kpi-card', 'notes', 'chart', 'data-table']
+export const DEFAULT_ACTIVE_PANELS: string[] = ['btc-perpetual-chart', 'notes']
 
 export function getPanelTemplate(templateId: string): PanelDef | undefined {
   return PANEL_CATALOG.find((panel) => panel.id === templateId)

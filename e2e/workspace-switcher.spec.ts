@@ -9,20 +9,17 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
  * - switching shows only the active workspace's widgets, and a reload restores the last active
  *   workspace;
  * - a drag in one workspace never rewrites another workspace's stored layout;
- * - Notes content and Data Table columns stay per workspace (the legacy singletons stay with
- *   Workspace 1).
+ * - Notes content stays per workspace (the legacy singleton stays with Workspace 1).
  *
  * Everything here is browser-only behaviour: the grid geometry, the header switcher and the
  * localStorage round-trip cannot be reached from `node:test`. Local-only: this spec is
  * intentionally **not** wired into `.github/workflows/pr-checks.yml`.
  *
- * No backend is required. The Notes/Data Table spec mocks `/api` with `page.route`; the other
- * specs only use widgets that need no data (`notes`, `market-times`).
+ * No backend is required: the specs only use widgets that need no data (`notes`, `market-times`).
  */
 
 const WORKSPACE_STORAGE_KEY = '0xdeck-workspace'
 const NOTES_STORAGE_KEY = '0xdeck-notes'
-const DATA_CONFIG_STORAGE_KEY = '0xdeck-data-config'
 
 type StoredWorkspace = {
   id: string
@@ -372,60 +369,6 @@ test('a switch during the Notes seed load never overwrites the other workspace',
   expect(stored.workspace2).toBe(workspace2Notes)
 })
 
-test('Data Table columns stay per workspace', async ({ page }) => {
-  await page.route('**/api/health', (route) =>
-    route.fulfill({ json: { status: 'ok', parquet_folder: '/tmp/e2e-parquet' } }),
-  )
-  await page.route('**/api/datasets', (route) =>
-    route.fulfill({
-      json: { datasets: [{ name: 'trades', kind: 'file', file_count: 1, row_count: 3 }] },
-    }),
-  )
-  await page.route('**/api/datasets/*/preview*', (route) =>
-    route.fulfill({
-      json: {
-        name: 'trades',
-        columns: ['time', 'price', 'size'],
-        rows: [[1, 100.5, 2], [2, 101.5, 3]],
-      },
-    }),
-  )
-  // The Parquet widget loader also requests a series; without a backend it must be mocked too.
-  await page.route('**/api/datasets/*/series*', (route) =>
-    route.fulfill({
-      json: {
-        name: 'trades',
-        x_column: 'time',
-        y_column: 'price',
-        points: [
-          { x: 1, y: 100.5 },
-          { x: 2, y: 101.5 },
-        ],
-      },
-    }),
-  )
-
-  await seedLocalStorage(page, {
-    [WORKSPACE_STORAGE_KEY]: legacyPayload('data-table-e2e'),
-    // The pre-multi-workspace Data Table default: a single selected column.
-    [DATA_CONFIG_STORAGE_KEY]: JSON.stringify({ datasetName: 'trades', columns: ['price'] }),
-  })
-  await page.goto('/')
-
-  // Workspace 1 keeps its legacy column selection.
-  await expect(page.locator('table tfoot td')).toContainText('· columns: price')
-
-  // A new workspace starts from the default (all preview columns).
-  await addWorkspaceButton(page).click()
-  await expect(emptyWorkspaceHint(page)).toBeVisible()
-  await addWidget(page, 'Data Table')
-  await expect(page.locator('table tfoot td')).toContainText('· columns: time, price, size')
-
-  // Switching back does not leak Workspace 2's columns into Workspace 1.
-  await workspaceButton(page, 1).click()
-  await expect(page.locator('table tfoot td')).toContainText('· columns: price')
-})
-
 test('many workspaces keep the right-side header controls reachable', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 })
   const workspaces = Array.from({ length: 16 }, (_, index) => ({
@@ -498,7 +441,6 @@ for (const width of [375, 600]) {
 
     const themeButton = page.getByRole('button', { name: 'Tema seç' })
     const widgetsButton = page.getByRole('button', { name: 'Widget ekle' })
-    const dataSourceButton = page.getByRole('button', { name: 'Data source' })
     const screenLockButton = page.getByRole('button', { name: /Screen Lock/ })
     const screenButtons = Array.from({ length: 5 }, (_, index) =>
       page.getByRole('button', { name: `Go to Screen ${index + 1}` }),
@@ -512,7 +454,6 @@ for (const width of [375, 600]) {
       themeButton,
       ...screenButtons,
       widgetsButton,
-      dataSourceButton,
       screenLockButton,
     ]) {
       await expectFullyInViewport(control, width)
@@ -530,11 +471,6 @@ for (const width of [375, 600]) {
     await widgetsButton.click()
     await expect(page.getByRole('menuitem').first()).toBeVisible()
     await page.keyboard.press('Escape')
-
-    await dataSourceButton.click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await screenLockButton.click()
     await expect(screenLockButton).toHaveAttribute('aria-pressed', 'true')

@@ -4942,7 +4942,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
         if (merged.length === 0) {
           teardownStream()
-          setDataState({ status: 'empty' })
+          setDataState({ status: 'error', message: 'No candles available for this interval.' })
           return
         }
 
@@ -5003,7 +5003,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         if (generation !== loadGenerationRef.current) return
         teardownStream()
         if (error instanceof TypeError) {
-          setDataState({ status: 'offline' })
+          setDataState({ status: 'error', message: 'Market data could not be reached.' })
           return
         }
         const message =

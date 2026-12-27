@@ -25,11 +25,6 @@ export function getWidgetDefinitionForInstance(instanceId: string): WidgetDefini
 export function widgetHasHeaderControls(definition: WidgetDefinition): boolean {
   const fields = definition.headerSettings
   return (
-    fields.dataset ||
-    fields.timeRange ||
-    fields.columns ||
-    fields.metric ||
-    fields.aggregation ||
     fields.interval ||
     fields.indicators ||
     Boolean(fields.tools)

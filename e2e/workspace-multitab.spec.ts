@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
  * Two-tab regressions for multi-workspace support (#198 follow-up). Both tabs share one
  * `localStorage`, so this is exactly the situation the storage layer has to survive:
  *
- * - Tab A keeps rendering Workspace 1 while tab B activates Workspace 2. A Notes edit or a Data
- *   Table column change in tab A must land in Workspace 1's scoped key, never in Workspace 2's —
+ * - Tab A keeps rendering Workspace 1 while tab B activates Workspace 2. A Notes edit
+ *   in tab A must land in Workspace 1's scoped key, never in Workspace 2's —
  *   the widget takes the workspace it renders from `WorkspaceScopeContext` instead of re-reading
  *   `0xdeck-workspace` at save time.
  * - A workspace created in tab B survives a layout save in tab A: a save merges with the stored
@@ -15,12 +15,11 @@ import { expect, test, type Page } from '@playwright/test'
  * is intentionally **not** wired into `.github/workflows/pr-checks.yml`. The envelope merge policy
  * itself is pinned by `src/lib/workspaceStorage.test.ts`; these specs cover the browser wiring.
  *
- * No backend is required: the Notes specs use no data, the Data Table spec mocks `/api`.
+ * No backend is required: the Notes panel uses no data.
  */
 
 const WORKSPACE_STORAGE_KEY = '0xdeck-workspace'
 const NOTES_STORAGE_KEY = '0xdeck-notes'
-const DATA_CONFIG_STORAGE_KEY = '0xdeck-data-config'
 
 type StoredWorkspace = {
   id: string
@@ -41,21 +40,6 @@ function twoNotesWorkspacePayload(activeWorkspaceId: string): string {
     id,
     activePanels: ['notes-e2e'],
     layout: [{ i: 'notes-e2e', x: 0, y: 0, w: 18, h: 12 }],
-    gridVersion: 3,
-  })
-  return JSON.stringify({
-    version: 2,
-    activeWorkspaceId,
-    workspaces: [workspace('ws-1'), workspace('ws-2')],
-  })
-}
-
-/** Two workspaces, both showing a Data Table panel. */
-function twoDataTableWorkspacePayload(activeWorkspaceId: string): string {
-  const workspace = (id: string) => ({
-    id,
-    activePanels: ['data-table-e2e'],
-    layout: [{ i: 'data-table-e2e', x: 0, y: 0, w: 36, h: 16 }],
     gridVersion: 3,
   })
   return JSON.stringify({
@@ -168,86 +152,6 @@ test('a Notes edit in a stale tab lands in the workspace that tab renders', asyn
   // Workspace 2's notes are byte-for-byte untouched, and the legacy singleton is not involved.
   expect(await storedItem(tabB, `${NOTES_STORAGE_KEY}:ws-2`)).toBe(workspace2Notes)
   expect(await storedItem(tabB, NOTES_STORAGE_KEY)).toBeNull()
-})
-
-/** Minimal Parquet backend mock: one `trades` dataset with three preview columns. */
-async function mockParquetApi(target: Page) {
-  await target.route('**/api/health', (route) =>
-    route.fulfill({ json: { status: 'ok', parquet_folder: '/tmp/e2e-parquet' } }),
-  )
-  await target.route('**/api/datasets', (route) =>
-    route.fulfill({
-      json: { datasets: [{ name: 'trades', kind: 'file', file_count: 1, row_count: 3 }] },
-    }),
-  )
-  await target.route('**/api/datasets/*/preview*', (route) =>
-    route.fulfill({
-      json: {
-        name: 'trades',
-        columns: ['time', 'price', 'size'],
-        rows: [
-          [1, 100.5, 2],
-          [2, 101.5, 3],
-        ],
-      },
-    }),
-  )
-  await target.route('**/api/datasets/*/series*', (route) =>
-    route.fulfill({
-      json: {
-        name: 'trades',
-        x_column: 'time',
-        y_column: 'price',
-        points: [
-          { x: 1, y: 100.5 },
-          { x: 2, y: 101.5 },
-        ],
-      },
-    }),
-  )
-}
-
-test('a Data Table column selection in a stale tab lands in the workspace that tab renders', async ({
-  page,
-  context,
-}) => {
-  const workspace1Config = JSON.stringify({ datasetName: 'trades', columns: ['price'] })
-  const workspace2Config = JSON.stringify({ datasetName: 'trades', columns: ['size'] })
-  const seed = {
-    [WORKSPACE_STORAGE_KEY]: twoDataTableWorkspacePayload('ws-1'),
-    [`${DATA_CONFIG_STORAGE_KEY}:ws-1`]: workspace1Config,
-    [`${DATA_CONFIG_STORAGE_KEY}:ws-2`]: workspace2Config,
-  }
-
-  // Tab A renders Workspace 1 with its own column selection.
-  await mockParquetApi(page)
-  await seedLocalStorage(page, seed)
-  await page.goto('/')
-  await expect(page.locator('table tfoot td')).toContainText('· columns: price')
-
-  // Tab B activates Workspace 2 (it needs the same mocked backend).
-  const tabB = await context.newPage()
-  await mockParquetApi(tabB)
-  await seedLocalStorage(tabB, seed)
-  await tabB.goto('/')
-  await workspaceButton(tabB, 2).click()
-  await expect(tabB.locator('table tfoot td')).toContainText('· columns: size')
-  await expectActiveWorkspace(tabB, 'ws-2')
-
-  // Tab A keeps rendering Workspace 1 and adds a column there.
-  await expect(workspaceButton(page, 1)).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('[aria-label="Columns"]').click()
-  await page.getByRole('menuitemcheckbox', { name: 'time', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('table tfoot td')).toContainText('· columns: price, time')
-
-  await expect
-    .poll(() => storedItem(page, `${DATA_CONFIG_STORAGE_KEY}:ws-1`))
-    .toBe(JSON.stringify({ datasetName: 'trades', columns: ['price', 'time'] }))
-
-  // Workspace 2's Data Table defaults are unchanged by tab A's edit.
-  expect(await storedItem(tabB, `${DATA_CONFIG_STORAGE_KEY}:ws-2`)).toBe(workspace2Config)
-  expect(await storedItem(tabB, DATA_CONFIG_STORAGE_KEY)).toBeNull()
 })
 
 test('a workspace created in another tab survives a layout save in this tab', async ({

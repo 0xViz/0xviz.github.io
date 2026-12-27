@@ -40,13 +40,13 @@ Context for AI agents helping users customize this repository.
 A **market research workspace canvas** with a **reusable widget model** — not a finished product. Users clone it to build personal interfaces for:
 
 - Market data research and analytics
-- Charting and dashboards
+- Charting
 - Trade execution UI
 - Bot monitoring and control panels
 
-**Included:** draggable/resizable widget grid, layout persistence, 7 built-in color themes (including `black` and the warm light `cream`), shadcn/ui components, local Parquet backend (FastAPI + DuckDB), reusable widget model, Parquet-backed widgets (table, chart, KPI, dashboard, reports preview, notes, market times), **BTC Perpetual** chart (Binance USD-M `BTCUSDT` and Hyperliquid `BTC` klines via backend REST + WebSocket relay, TradingView Lightweight Charts, indicators and chart tools in `src/market/`), plus a global read-only Position Markers wallet (Hyperliquid built-in default, or any Hyperliquid/Lighter address) and automatic Entry/Close markers on the existing candle series.
+**Included:** draggable/resizable widget grid, layout persistence, 7 built-in color themes (including `black` and the warm light `cream`), shadcn/ui components, reusable widget model, Notes and Market Times widgets, **BTC Perpetual** chart (Binance USD-M `BTCUSDT` and Hyperliquid `BTC` klines read directly by the browser, TradingView Lightweight Charts, indicators and chart tools in `src/market/`), plus a global read-only Position Markers wallet (Hyperliquid built-in default, or any Hyperliquid/Lighter address) and automatic Entry/Close markers on the existing candle series.
 
-**Not included:** auth, generic multi-exchange connectors, trade execution APIs. Parquet widgets do not use live feeds; **BTC Perp** is the live market widget (see `src/widgets/stream/`, `/api/ws/{channel}`, `backend/app/market/`).
+**Not included:** auth, generic multi-exchange connectors, trade execution APIs, widgets for local data files. **BTC Perp** is the live market widget (see `src/widgets/stream/`, `/api/ws/{channel}`, `backend/app/market/`).
 
 Stack: Vite, React 19, TypeScript, Tailwind v4, shadcn/ui (Radix Mira), `react-grid-layout` v2, FastAPI, DuckDB.
 
@@ -59,11 +59,10 @@ widgets/stream/            → WebSocket message contract, client, and `subscrib
 BtcPerpetualChartPanel.tsx → BTC Perpetual widget body (lightweight-charts, account markers)
 market/                    → Candles, EMA/VWAP indicators, rolling VWAP overlays (native centre + one band primitive per instance) and the Rolling VWAP distance pane (signed distance, two percentage levels, RSI-style fills, own Rolling VWAP window), Aggregated Liquidations pane (one per-interval backend bucket path at every interval, Binance data on either chart, labelled `· Binance data` in the menu and `AGG LIQ · BINANCE` in its own pane label), FRVP, rectangle/line tools, exchange routing/tick/history limits, account-fill grouping/markers (`positionWallet.ts` global wallet, `lighterAccount.ts`/`lighterFills.ts` Lighter trades)
 screenNavigationShortcuts.ts → Workspace screen jumps (`m` then `1`–`9`) + Screen Lock alignment helpers
-api/client.ts              → Parquet datasets: preview, series, kpi; market klines reads share one response per request key (candles go straight to the exchange via `market/binanceKlinesDirect.ts`, `market/hyperliquidKlinesDirect.ts` and `market/directKlineStream.ts`, volume profiles via `market/volumeProfileKlinesDirect.ts`, Hyperliquid fills via `market/hyperliquidFillsDirect.ts`; `VITE_MARKET_DATA_SOURCE=relay` restores the backend path, which e2e/perf mock)
+api/client.ts              → Market klines reads share one response per request key (candles go straight to the exchange via `market/binanceKlinesDirect.ts`, `market/hyperliquidKlinesDirect.ts` and `market/directKlineStream.ts`, volume profiles via `market/volumeProfileKlinesDirect.ts`, Hyperliquid fills via `market/hyperliquidFillsDirect.ts`; `VITE_MARKET_DATA_SOURCE=relay` restores the backend path, which e2e/perf mock)
 api/fixedRangeVolumeProfileClient.ts → Volume-profile klines client
-panels.ts                  → instance ids (chart-abc123), layout helpers; catalog derived from registry
-ParquetDataContext.tsx     → dataset catalog + useWidgetParquetData hook
-backend/app/               → FastAPI + DuckDB Parquet queries
+panels.ts                  → instance ids (notes-abc123), layout helpers; catalog derived from registry
+backend/app/               → FastAPI backend; its Parquet dataset routes have no frontend consumer
 backend/app/market/        → exchange-aware BTC perp providers (Binance USD-M + Hyperliquid), shared VWAP context, volume-profile source
 layoutStorage.ts           → localStorage workspaces: per-workspace activePanels + lg layout, legacy payload migration, two-tab envelope merge
 lib/workspaceModel.ts      → pure multi-workspace model (list ops, persisted envelope, legacy migration)
@@ -71,17 +70,15 @@ lib/workspaceStorage.ts    → pure persistence core (gridVersion migration, res
 lib/workspaceScope.ts      → fallback active-workspace accessor for workspace-scoped storage keys (unmounted/test callers only)
 context/WorkspaceScopeContext.tsx → hands the active workspace id of *this tab* to the panel tree
 WorkspaceSwitcher.tsx      → header workspace icon switcher (+ new empty workspace)
-datasetStorage.ts          → per-widget dataset + workspace Data Table defaults (per workspace)
-timeRangeStorage.ts        → per-widget time range
 WidgetSettingsContext.tsx  → per-widget settings registry
-PanelHeaderControls.tsx    → header dropdowns (dataset, columns, range, metric, aggregation, market exchange/interval/indicators/tools)
+PanelHeaderControls.tsx    → header dropdowns (market exchange/interval/indicators/tools)
 ```
 
 Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on last interaction. Only **lg** layout is persisted.
 
-**Workspaces:** several independent workspaces share the app shell, one rendered at a time and switched with the icon buttons in the header (`WorkspaceSwitcher.tsx`, immediately right of the logo; `+` appends and activates an empty one; the icon strip scrolls horizontally once the header runs out of room). The active workspace is **per tab**: two tabs can render different workspaces at the same time, so a switch in one tab never switches the other. Each workspace owns its panel instances, layout, chart configuration/indicators/drawing tools, widget settings, Notes content and Data Table columns; stacking order is per workspace. There is no workspace limit. The existing single-workspace payload migrates to **Workspace 1** on first load. Widget state is workspace-private because every `0xdeck-widget-*` key is keyed by the unique panel instance id; the two former singletons `0xdeck-notes` and `0xdeck-data-config` are stored per workspace under `<key>:<workspaceId>`.
+**Workspaces:** several independent workspaces share the app shell, one rendered at a time and switched with the icon buttons in the header (`WorkspaceSwitcher.tsx`, immediately right of the logo; `+` appends and activates an empty one; the icon strip scrolls horizontally once the header runs out of room). The active workspace is **per tab**: two tabs can render different workspaces at the same time, so a switch in one tab never switches the other. Each workspace owns its panel instances, layout, chart configuration/indicators/drawing tools, widget settings and Notes content; stacking order is per workspace. There is no workspace limit. The existing single-workspace payload migrates to **Workspace 1** on first load. Widget state is workspace-private because every `0xdeck-widget-*` key is keyed by the unique panel instance id; the former singleton `0xdeck-notes` is stored per workspace under `<key>:<workspaceId>`.
 
-**Scoped-key call convention (required):** a mounted widget gets its workspace id from `useWorkspaceScope()` (`context/workspaceScopeContextValue.ts`, provider `WorkspaceScopeProvider` mounted in `App.tsx` from `workspaces.activeWorkspaceId`) and passes it **explicitly** to `loadNotesWorkspace(workspaceId)` / `saveNotesWorkspace(workspace, workspaceId)` / `loadWorkspaceDataConfig(workspaceId)` / `saveWorkspaceDataConfig(config, workspaceId)` / `workspaceScopedKey(baseKey, workspaceId)`. Never resolve the write target by re-reading `0xdeck-workspace` at save time: another tab can activate a different workspace at any moment, and a tab that still renders Workspace 1 must keep writing Workspace 1. The optional `workspaceId = resolveActiveWorkspaceId()` parameter on the storage APIs exists only for backwards compatibility and pure unit tests; `lib/workspaceScope.ts` is not a mount-time source of truth for widgets.
+**Scoped-key call convention (required):** a mounted widget gets its workspace id from `useWorkspaceScope()` (`context/workspaceScopeContextValue.ts`, provider `WorkspaceScopeProvider` mounted in `App.tsx` from `workspaces.activeWorkspaceId`) and passes it **explicitly** to `loadNotesWorkspace(workspaceId)` / `saveNotesWorkspace(workspace, workspaceId)` / `workspaceScopedKey(baseKey, workspaceId)`. Never resolve the write target by re-reading `0xdeck-workspace` at save time: another tab can activate a different workspace at any moment, and a tab that still renders Workspace 1 must keep writing Workspace 1. The optional `workspaceId = resolveActiveWorkspaceId()` parameter on the storage APIs exists only for backwards compatibility and pure unit tests; `lib/workspaceScope.ts` is not a mount-time source of truth for widgets.
 
 **Multi-tab conflict policy (local only, no server, no locks):** every tab writes the whole `0xdeck-workspace` envelope, so both sides are merged instead of blindly overwritten.
 
@@ -90,21 +87,19 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on
 - *Envelope read:* the `storage` event on `0xdeck-workspace` re-reads the envelope and adopts external changes (`reloadWorkspaces` → `adoptExternalWorkspaces`), keeping the workspaces this tab edited but has not saved yet, and keeping this tab's active workspace — a switch in another tab is not a switch here, so two tabs can render different workspaces at the same time. `0xdeck-workspace.activeWorkspaceId` is therefore neither a per-tab view nor "the workspace activated most recently": it is the last writer's active workspace, and only a freshly loaded tab adopts it as its own active workspace.
 - There is no delete/rename, so a merge never drops a stored workspace; concurrent edits of the *same* workspace are last-write-wins per workspace.
 
-**Header at narrow widths:** the header is a wrapping flex row (`flex-wrap`, `md:flex-nowrap`): below `768px` the right control group (Appearance, Theme, Widgets, Data Source, Screen Lock) moves to a second row and wraps internally if it still cannot fit, so every control stays reachable instead of overflowing. From `768px` up it is one row, the workspace icon strip is the only horizontally scrollable part (`max-w-[50vw]`, hidden scrollbar) and `+` sits outside the strip. `e2e/workspace-switcher.spec.ts` asserts every control is fully inside the viewport and clickable at 375px and 600px, and that the header stays a single row at 900px with 16 workspaces.
+**Header at narrow widths:** the header is a wrapping flex row (`flex-wrap`, `md:flex-nowrap`): below `768px` the right control group (Appearance, Theme, Widgets, Screen Lock) moves to a second row and wraps internally if it still cannot fit, so every control stays reachable instead of overflowing. From `768px` up it is one row, the workspace icon strip is the only horizontally scrollable part (`max-w-[50vw]`, hidden scrollbar) and `+` sits outside the strip. `e2e/workspace-switcher.spec.ts` asserts every control is fully inside the viewport and clickable at 375px and 600px, and that the header stays a single row at 900px with 16 workspaces.
 
-**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`chart-a1b2c3`). Widgets menu **adds** instances; panel **X** closes. Each instance has its own dataset, time range, and KPI config in localStorage. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
+**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`btc-perpetual-chart-a1b2c3`). Widgets menu **adds** instances; panel **X** closes. Each instance has its own settings in localStorage. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
 
 ## Common user tasks
 
 | User goal | Where to work | Doc |
 |-----------|---------------|-----|
 | Add a widget | `widgets/registry/definitions.tsx` | [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) |
-| Wire Parquet / API data | `api/client.ts`, hooks, panel components | [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) |
-| Add KPI aggregation | `backend/app/datasets.py`, `KpiCardPanel.tsx` | [backend/README.md](backend/README.md) |
+| Wire API data | `api/client.ts`, hooks, panel components | [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) |
 | Add a color theme | `index.css`, `themeStorage.ts` | [docs/THEME-GUIDE.md](docs/THEME-GUIDE.md) |
 | Add shadcn component | `npx shadcn@latest add <component>` | [shadcn docs](https://ui.shadcn.com) |
 | Change default layout | `DEFAULT_ACTIVE_PANELS` in `panels.ts` | — |
-| Backend folder / streams | `DataSourceDialog`, `backend/app/datasets.py` | [backend/README.md](backend/README.md) |
 | BTC Perp / market chart | `BtcPerpetualChartPanel.tsx`, `src/market/`, `backend/app/market/` | [README.md](README.md) (BTC Perpetual), [backend/README.md](backend/README.md) |
 
 ## Agent conventions
@@ -166,14 +161,12 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | Component | Used in |
 |-----------|---------|
 | `button` | `App.tsx`, header controls, pickers |
-| `card` | `App.tsx` (panel shell), `DashboardPanel`, `ReportsPanel` |
-| `tabs` | `NotesPanel.tsx`, `ReportsPanel.tsx` |
+| `card` | `App.tsx` (panel shell) |
+| `tabs` | `NotesPanel.tsx` |
 | `textarea` | `NotesPanel.tsx` |
-| `chart` | `ChartPanel.tsx`, `DashboardPanel.tsx` |
-| `table` | `DataTablePanel.tsx`, `ReportsPanel.tsx` |
-| `badge` | `DashboardPanel`, `ReportsPanel`, `DataSourceDialog` |
-| `dropdown-menu` | `ThemeSelect`, `WidgetSelect`, `HeaderSelect`, `HeaderColumnsSelect` |
-| `dialog` | `DataSourceDialog` |
+| `badge` | `ColorOpacityField` |
+| `dropdown-menu` | `ThemeSelect`, `WidgetSelect`, `HeaderSelect` |
+| `dialog` | chart settings dialogs |
 | `skeleton` | loading states in data widgets |
 
 ### Intentionally custom (not shadcn)
@@ -181,11 +174,11 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | Area | Why |
 |------|-----|
 | `react-grid-layout` + `App.css` | Drag/resize grid — no shadcn equivalent |
-| `layoutStorage.ts`, `lib/workspaceStorage.ts`, `lib/workspaceScope.ts`, `themeStorage.ts`, `datasetStorage.ts` | Persistence logic |
+| `layoutStorage.ts`, `lib/workspaceStorage.ts`, `lib/workspaceScope.ts`, `themeStorage.ts` | Persistence logic |
 | `ThemeSelect`, `WidgetSelect`, `WorkspaceSwitcher` | Thin app wrappers composing shadcn |
-| `PanelHeaderControls`, `useParquetWidgetSettings`, `useMarketWidgetSettings` | Header dropdowns (Parquet + exchange/interval/indicators/tools) |
+| `PanelHeaderControls`, `useMarketWidgetSettings` | Header dropdowns (exchange/interval/indicators/tools) |
 | `BtcPerpetualChartPanel`, `src/market/*` | Lightweight Charts candlestick + indicators + FRVP tool |
-| `formatTime.ts`, `formatCellValue.ts` | Epoch timestamp + cell display helpers |
+| `formatTime.ts` | Epoch timestamp display helpers |
 
 ## Themes
 
@@ -205,11 +198,6 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 |------|---------|
 | `notes` | Markdown editor + preview (localStorage) |
 | `market-times` | Exchange sessions — open/close, countdown (no backend) |
-| `dashboard` | KPI row, chart, symbol table |
-| `reports` | Report library + dataset preview (export mock) |
-| `chart` | Line chart (Recharts), per-widget dataset + time range |
-| `kpi-card` | Metric + aggregation + time range via `/kpi` API |
-| `data-table` | Parquet preview table, column picker, workspace defaults |
 | `btc-perpetual-chart` | BTC perpetual candles from **Binance USD-M** (default) or **Hyperliquid**, selected in the header; header exchange + interval (`1m`–`1w`), indicators (3 EMA, 2 EMA, RSI, daily/weekly/monthly/quarterly/yearly VWAP, rolling VWAP overlay instances, Rolling VWAP distance pane, Aggregated Liquidations, liquidation event marks), tools (fixed-range volume profile, rectangle/box, line); global candle Body/Border/Wick colors, visibility and opacity from the header **Appearance** menu; REST history + live kline WebSocket relay |
 
 **`src/market/` (BTC Perp):** candle parsing/merge, chart history and live updates, VWAP context requests, rolling VWAP instances/settings UI, Rolling VWAP distance pane (own RSI-style pane: `rollingVwapDistance.ts`, `rollingVwapDistanceLineColors.ts`, `rollingVwapDistanceChartPane.ts`, `RollingVwapTimeWindowFields.tsx`; two independent signed upper/lower percentage levels around the zero crossing with inclusive per-point coloring and one one-sided fill per level, Threshold Glow; the pane always computes its own Rolling VWAP from its own configurable time window and minimum-bars floor with the shared calculation — no source selection, no overlay and no instance), fixed-range volume profile selection/render pipeline, Aggregated Liquidations per-interval bucket requests (`aggregatedLiquidationsBuckets.ts`, one path at every interval, Binance data on either chart) plus the shared event-paging primitive (`aggregatedLiquidationsHistory.ts`) that the liquidation event marks import, the liquidation event marks overlay (`liquidationEventMarks*.ts`: one mark per Binance USD-M execution at its raw execution price, on either candle exchange, labelled `Binance liquidations` in its dialog/hover and `LIQ EVT · BINANCE` in the candle pane — `liquidationEventMarksLabel.ts`), and pure Hyperliquid account fill dedupe/bucketing/side-only marker grouping. Indicator availability is interval-specific and never exchange-specific: an exchange-bound feed is stated in the indicator label instead (`· Binance data` / `· Hyperliquid data`; `MARKET_INDICATOR_DATA_SOURCE` in `market/indicators.ts`), so every indicator works on both charts. The same feed is stated **on the chart** by the shared pane label painter (`market/paneStatusLabel.ts`: `LEV LIQ · HYPERLIQUID · LIVE 2s ago`, `AGG LIQ · BINANCE · LIVE 0s ago`, `LIQ EVT · BINANCE`), which measures the pane width and shortens the source token (`HL`, `BIN`) instead of clipping it.
@@ -222,10 +210,6 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | `0xdeck-theme` | Theme id string — **global**, shared by all workspaces |
 | `0xdeck-candle-colors` | Global BTC Perp candle appearance — **global**, shared by every panel, workspace and candle exchange. `body`/`border`/`wick` each store `{ visible, rising, falling, opacity }`; the top-level legacy `rising`/`falling` pair mirrors Body for older readers and legacy records seed all three parts. Defaults are `#DBDBDB` / `#808080`, Body and Wick visible, Borders hidden, opacity 100. Missing/invalid fields fall back per field; only the shared Appearance dialog's Save writes it, and theme changes never rewrite it |
 | `0xdeck-notes:<workspaceId>` | Notes workspace of one workspace (files, contents, active tab). Written with the **explicit** workspace id of the widget's context (never resolved at save time). The legacy `0xdeck-notes` singleton is read for **Workspace 1 only**, so existing notes survive the upgrade; other workspaces seed from the bundled notes |
-| `0xdeck-widget-datasets` | Per-widget dataset name |
-| `0xdeck-widget-time-ranges` | Per-widget time range (`15m` … `all`) |
-| `0xdeck-widget-kpi-config` | Per-widget `{ metricColumn, aggregation }` |
-| `0xdeck-data-config:<workspaceId>` | Data Table default dataset + columns of one workspace, written with the **explicit** workspace id of the widget's context. The legacy `0xdeck-data-config` singleton is read for **Workspace 1 only**; other workspaces start from no dataset and all columns |
 | `0xdeck-widget-market-exchanges` | Per-instance BTC Perp exchange (`binance` default / `hyperliquid`) |
 | `0xdeck-widget-market-intervals` | Per-instance BTC Perp candle interval |
 | `0xdeck-widget-market-indicators` | Per-instance enabled market indicators |

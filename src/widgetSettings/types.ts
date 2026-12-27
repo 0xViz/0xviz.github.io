@@ -1,5 +1,3 @@
-import type { DatasetSummary } from '@/api/types'
-import type { KpiAggregation } from '@/kpiStorage'
 import type { MarketIndicatorId } from '@/market/indicators'
 import type { FixedRangeVolumeProfileInstance } from '@/market/fixedRangeVolumeProfileInstances'
 import type { LineInstance } from '@/market/lineInstances'
@@ -9,14 +7,8 @@ import type { RollingVwapInstance } from '@/market/rollingVwapInstances'
 import type { ChartObjectSettingsTarget } from '@/market/chartObjectSettingsTypes'
 import type { LineChartStrokeStyle, LineChartStrokeWidth } from '@/market/lineChartStroke'
 import type { CandleInterval, MarketExchange } from '@/market/types'
-import type { TimeRange } from '@/timeRangeStorage'
 
 export type WidgetSettingsFields = {
-  dataset: boolean
-  timeRange: boolean
-  columns: boolean
-  metric: boolean
-  aggregation: boolean
   exchange?: boolean
   interval: boolean
   indicators: boolean
@@ -27,18 +19,6 @@ export type WidgetSettingsRegistration = {
   panelId: string
   disabled: boolean
   fields: WidgetSettingsFields
-  datasets: DatasetSummary[]
-  selectedDataset: string | null
-  onDatasetChange: (name: string) => void
-  timeRange: TimeRange
-  onTimeRangeChange: (range: TimeRange) => void
-  availableColumns?: string[]
-  selectedColumns?: string[]
-  onColumnsChange?: (columns: string[]) => void
-  metricColumn?: string | null
-  onMetricChange?: (column: string) => void
-  aggregation?: KpiAggregation
-  onAggregationChange?: (aggregation: KpiAggregation) => void
   marketExchange?: MarketExchange
   onMarketExchangeChange?: (exchange: MarketExchange) => void
   marketInterval?: CandleInterval
@@ -88,14 +68,4 @@ export type WidgetSettingsRegistration = {
   onAnchoredVwapVisibilityToggle?: (instanceId: string, hidden: boolean) => void
   chartObjectSettingsTarget?: ChartObjectSettingsTarget | null
   onChartObjectSettingsTargetChange?: (target: ChartObjectSettingsTarget | null) => void
-}
-
-export const DEFAULT_WIDGET_SETTINGS_FIELDS: WidgetSettingsFields = {
-  dataset: true,
-  timeRange: true,
-  columns: false,
-  metric: false,
-  aggregation: false,
-  interval: false,
-  indicators: false,
 }

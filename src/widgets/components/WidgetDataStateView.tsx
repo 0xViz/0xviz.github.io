@@ -9,44 +9,6 @@ type WidgetDataStateViewProps = {
   className?: string
 }
 
-type StatusCopy = {
-  title: string
-  description: string
-  destructive?: boolean
-}
-
-function statusCopy(state: WidgetDataNotReadyState): StatusCopy | null {
-  switch (state.status) {
-    case 'loading':
-      return null
-    case 'offline':
-      return {
-        title: 'Backend unavailable',
-        description: 'The data API is not reachable. Start the backend and refresh the page.',
-      }
-    case 'no-folder':
-      return {
-        title: 'No data folder',
-        description: 'Choose a Parquet folder in Data source to load datasets.',
-      }
-    case 'empty':
-      return {
-        title: 'No datasets',
-        description: 'The selected folder has no usable datasets yet.',
-      }
-    case 'error':
-      return {
-        title: 'Could not load data',
-        description: state.message,
-        destructive: true,
-      }
-    default: {
-      const _exhaustive: never = state
-      return _exhaustive
-    }
-  }
-}
-
 export function WidgetDataStateView({
   state,
   loadingFallback,
@@ -65,9 +27,6 @@ export function WidgetDataStateView({
     )
   }
 
-  const copy = statusCopy(state)
-  if (!copy) return null
-
   return (
     <div
       className={cn(
@@ -75,15 +34,8 @@ export function WidgetDataStateView({
         className,
       )}
     >
-      <p
-        className={cn(
-          'text-xs font-medium',
-          copy.destructive ? 'text-destructive' : 'text-foreground',
-        )}
-      >
-        {copy.title}
-      </p>
-      <p className="text-xs text-muted-foreground">{copy.description}</p>
+      <p className="text-xs font-medium text-destructive">Could not load data</p>
+      <p className="text-xs text-muted-foreground">{state.message}</p>
     </div>
   )
 }
