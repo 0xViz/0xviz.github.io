@@ -398,7 +398,7 @@ describe('createRsiChartPane', () => {
     // Both level lines are neutral palette-secondary chrome, not side colours.
     const levelColor = marketStyleColorWithOpacity(
       MARKET_STYLE_DEFAULTS.secondaryLine.color,
-      MARKET_STYLE_DEFAULTS.secondaryLine.opacityPercent,
+      35,
     )
     assert.equal(overboughtLine.options.color, levelColor)
     assert.equal(oversoldLine.options.color, levelColor)

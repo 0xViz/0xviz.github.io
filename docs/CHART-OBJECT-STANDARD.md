@@ -477,7 +477,8 @@ selection** of any kind.
   `baseValue` = that level) paint only the side beyond its own level, so the
   band between the levels is never painted. Colors are fixed/semantic (no
   picker) at the same 25 % opacity RSI uses, the two dashed level lines are
-  palette-secondary chrome with `axisLabelVisible: false`, so the distance
+  palette-secondary chrome at 35 % opacity (`MARKET_STYLE_OPACITY_PERCENT.levelLine`,
+  shared with RSI) with `axisLabelVisible: false`, so the distance
   line's in-pane last-value plate (see **Window badge**) is the pane's only
   badge inside the plot area. Threshold Glow
   (default on) is the visibility toggle for both washes, like RSI's glow.
