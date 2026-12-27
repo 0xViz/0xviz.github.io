@@ -76,6 +76,7 @@ const SCREEN_LOCK_LABELS = {
 } as const
 
 const HEADER_SCREEN_INDEXES = [0, 1, 2, 3, 4] as const
+const HEADER_SCREEN_NUMERALS = ['I', 'II', 'III', 'IV', 'V'] as const
 
 const RESIZE_HANDLES = ['s', 'w', 'e', 'n', 'sw', 'nw', 'se', 'ne'] as const
 const OVERLAP_COMPACTOR = getCompactor(null, true)
@@ -525,17 +526,7 @@ function App() {
     <WorkspaceScopeProvider workspaceId={activeWorkspaceId}>
     <div className="flex h-screen min-h-screen flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 md:flex-nowrap">
-        <div className="flex min-w-0 grow shrink basis-auto items-center gap-2 pl-[5ch]">
-          <img
-            className="block h-7 w-7 shrink-0"
-            src={`${import.meta.env.BASE_URL}favicon.png`}
-            alt=""
-            width={28}
-            height={28}
-          />
-          <h1 className="m-0 shrink-0 text-[0.95rem] font-semibold tracking-wide text-muted-foreground">
-            0xDeck
-          </h1>
+        <div className="flex min-w-0 grow shrink basis-auto items-center gap-2">
           <WorkspaceSwitcher
             workspaceIds={workspaces.workspaces.map((entry) => entry.id)}
             activeWorkspaceId={activeWorkspaceId}
@@ -563,7 +554,7 @@ function App() {
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => navigateToScreen(screenIndex)}
                     >
-                      <span aria-hidden="true">{screenNumber}</span>
+                      <span aria-hidden="true">{HEADER_SCREEN_NUMERALS[screenIndex]}</span>
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Go to Screen {screenNumber}</TooltipContent>

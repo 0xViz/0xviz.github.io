@@ -70,6 +70,7 @@ test('compact header controls expose names, tooltips, active state, and retained
 
   for (let screenNumber = 1; screenNumber <= 5; screenNumber += 1) {
     const button = page.getByRole('button', { name: `Go to Screen ${screenNumber}` })
+    await expect(button).toHaveText(['I', 'II', 'III', 'IV', 'V'][screenNumber - 1])
     await expect(button).toBeVisible()
     await expect(button).toHaveAttribute('aria-pressed', screenNumber === 1 ? 'true' : 'false')
     await button.focus()
