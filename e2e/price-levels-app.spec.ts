@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { capturePaneCanvasText, panePaints } from './paneCanvasText'
+import { capturePaneCanvasText, panePaints, PANE_STATUS_TEXT, statusDot } from './paneCanvasText'
 
 /**
  * Browser coverage for the three live price-level profiles on the real BTC Perp
@@ -30,20 +30,11 @@ const TAKE_PROFIT_LABEL = 'Take Profit Levels'
 /** The profiles read the MarketLens Hyperliquid L4 feed on both charts (#306). */
 const HYPERLIQUID_SOURCE = ' · Hyperliquid data'
 
-/**
- * On-chart pane label of one profile: `<title> · HYPERLIQUID · LIVE <n>s ago`.
- * The pane text is canvas-only, so the canvas capture is what proves the label
- * (and the source) is really painted on the chart with the menu closed.
- */
-function paneLabelPattern(title: string): RegExp {
-  return new RegExp(`^${title} · HYPERLIQUID · (LIVE \\d+s ago|SYNCING)$`)
-}
-
-/** Title text of one profile's on-chart label (its short kind prefix). */
-const PANE_LABEL_TITLES: Record<string, string> = {
-  [LIQUIDATION_LABEL]: 'LEV LIQ',
-  [STOP_LOSS_LABEL]: 'SL',
-  [TAKE_PROFIT_LABEL]: 'TP',
+/** Stacked position of each profile's status dot in the candle pane. */
+const DOT_ROWS: Record<string, number> = {
+  [LIQUIDATION_LABEL]: 0,
+  [STOP_LOSS_LABEL]: 1,
+  [TAKE_PROFIT_LABEL]: 2,
 }
 
 type Seed = {
@@ -576,27 +567,16 @@ test.describe('live price-level profiles on the Perp chart', () => {
     expect(marketlensSockets.filter((url) => url.includes('/tpsl/'))).toHaveLength(1)
     expect(binanceLiquidationRequests).toHaveLength(0)
 
-    // The chart body states the source with the Indicators menu closed: all
-    // three profiles paint `<title> · HYPERLIQUID · LIVE …` in the candle pane
-    // on a chart whose header says Binance (PR #309 review F1).
-    for (const title of ['LEV LIQ', 'SL', 'TP']) {
+    // Each live profile paints its own green dot, and no status text.
+    for (const row of Object.values(DOT_ROWS)) {
       await expect
-        .poll(() => panePaints(paneCanvas, paneLabelPattern(title)), { timeout: 30_000 })
+        .poll(() => panePaints(paneCanvas, statusDot('live', row)), { timeout: 30_000 })
         .toBe(true)
     }
-    // No profile label claims the chart's own exchange.
-    const paintedProfileLabels = (await paneCanvas.texts()).filter((text) =>
-      /^(LEV LIQ|SL|TP) · .* · /.test(text),
-    )
-    expect(paintedProfileLabels.length).toBeGreaterThanOrEqual(3)
-    for (const text of paintedProfileLabels) {
-      expect(text).not.toContain('· BINANCE ·')
-    }
-    // Printed so a local run (and the PR) carries the text actually painted.
-    console.log(`[price levels] pane labels=${JSON.stringify(paintedProfileLabels)}`)
+    expect(await panePaints(paneCanvas, PANE_STATUS_TEXT)).toBe(false)
 
     // Indicators and live L4 profiles survive a reload on a Binance chart,
-    // and so does the on-chart source.
+    // and so do the dots.
     await page.reload()
     await waitForChart(page, PANEL_A)
     for (const label of [LIQUIDATION_LABEL, STOP_LOSS_LABEL, TAKE_PROFIT_LABEL]) {
@@ -604,7 +584,7 @@ test.describe('live price-level profiles on the Perp chart', () => {
       await waitForProfileCount(page, PANEL_A, label)
       // A fresh document starts an empty canvas recording.
       await expect
-        .poll(() => panePaints(paneCanvas, paneLabelPattern(PANE_LABEL_TITLES[label]!)), {
+        .poll(() => panePaints(paneCanvas, statusDot('live', DOT_ROWS[label])), {
           timeout: 30_000,
         })
         .toBe(true)

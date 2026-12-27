@@ -1,17 +1,8 @@
 /**
- * Pane label of the Aggregated Liquidations pane (Issue #306).
+ * Feed status of the Aggregated Liquidations pane, painted as its status dot.
  *
- * The pane used to paint bars only, so with the Indicators menu closed a
- * **Hyperliquid** chart showed Binance liquidation bars with nothing saying so.
- * Its label now names the pane, the feed and the state of that feed, exactly the
- * way the live price-level profiles label the candle pane:
- *
- *   `AGG LIQ · BINANCE · LIVE 0s ago`
- *
- * Presentation only. The source token comes from the pane's own `source`
- * **setting**, never from the chart's candle exchange, and the status comes from
- * the applied bucket window — no request, no bar geometry and no storage is
- * involved.
+ * The source token comes from the pane's own `source` **setting**, never from the
+ * chart's candle exchange, and the status comes from the applied bucket window.
  */
 import { MARKET_EXCHANGE_SOURCE_TOKEN } from './indicators.ts'
 import type { MarketSourceToken } from './indicators.ts'
@@ -24,8 +15,6 @@ import {
 
 /** Pane-label title of the Aggregated Liquidations pane. */
 export const AGGREGATED_LIQUIDATIONS_PANE_TITLE = 'AGG LIQ'
-/** Narrow-pane title: the source token and the status are the last to go. */
-export const AGGREGATED_LIQUIDATIONS_PANE_TITLE_COMPACT = 'LIQ'
 
 /**
  * Venue token of one `source` setting value. `binance` is the only value the
@@ -70,7 +59,6 @@ export function aggregatedLiquidationsPaneLabel(params: {
   })
   return composePaneStatusLabel({
     title: AGGREGATED_LIQUIDATIONS_PANE_TITLE,
-    titleCompact: AGGREGATED_LIQUIDATIONS_PANE_TITLE_COMPACT,
     source: aggregatedLiquidationsSourceToken(params.source),
     status: status.status,
     tone: status.tone,

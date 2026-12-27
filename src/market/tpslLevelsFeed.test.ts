@@ -321,7 +321,6 @@ describe('shared tpsl feed', () => {
       }),
       {
         text: 'TP · HYPERLIQUID · SYNCING',
-        compactText: 'TP · HL · SYNCING',
         tone: 'pending',
       },
     )

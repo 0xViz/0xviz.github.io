@@ -43,7 +43,7 @@ import type { LiquidationLevelsSettings } from './liquidationLevelsSettings.ts'
 import type { MarketSourceToken } from './indicators.ts'
 import {
   composePaneStatusLabel,
-  paintPaneStatusLabel,
+  paintPaneStatusDot,
   type PaneStatusLabel,
   type PaneStatusTone,
 } from './paneStatusLabel.ts'
@@ -168,9 +168,7 @@ export interface LiquidationLevelsPrimitiveContext {
 }
 
 /**
- * Pane label of one profile: `LEV LIQ · HYPERLIQUID · LIVE 2s ago`, with the
- * narrow-pane variant the shared painter falls back to. One label style for
- * every pane lives in `paneStatusLabel.ts`.
+ * Feed status of one profile, painted as its status dot (`paneStatusLabel.ts`).
  */
 export type LiquidationLevelsStatusLabel = PaneStatusLabel
 
@@ -201,8 +199,6 @@ export function liquidationLevelsStatusLabel(params: {
   ready?: boolean
   /** Pane-label title, e.g. `SL`; defaults to the liquidation profile's `LEV LIQ`. */
   prefix?: string
-  /** Narrow-pane title; defaults to `prefix`. */
-  prefixCompact?: string
   /**
    * Venue token drawn between the title and the status, so the pane states the
    * feed its numbers come from. `null`/absent = the chart's own candles.
@@ -216,7 +212,6 @@ export function liquidationLevelsStatusLabel(params: {
   const label = (status: string, tone: PaneStatusTone) =>
     composePaneStatusLabel({
       title: prefix,
-      titleCompact: params.prefixCompact ?? prefix,
       source: params.source ?? null,
       status,
       tone,
@@ -457,18 +452,15 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
         }
       }
 
-      // The status/source label is painted even when the visible price window
-      // holds no positions: an empty window must still read as a live profile
-      // with nothing at this price, never as an indicator that is off. It is
-      // painted last, so the cumulative line never covers the label, and it goes
-      // through the shared pane-label painter so every pane states its feed with
-      // one style (and degrades the source token instead of clipping it).
-      paintPaneStatusLabel({
+      // Painted even when the visible price window holds no positions: an empty
+      // window must still read as a live profile, never as an indicator that is
+      // off. Painted last, so the cumulative line never covers the dot.
+      paintPaneStatusDot({
         context,
         horizontalPixelRatio,
         verticalPixelRatio,
         bitmapWidth: bitmapSize.width,
-        label,
+        tone: label.tone,
         row: labelRow,
       })
 

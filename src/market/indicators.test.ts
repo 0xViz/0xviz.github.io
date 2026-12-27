@@ -351,7 +351,6 @@ describe('liquidation-event-marks registry', () => {
     assert.equal(indicatorDataSourceLabel('liquidation-event-marks'), 'Binance data')
     assert.deepEqual(indicatorDataSourceToken('liquidation-event-marks'), {
       label: 'BINANCE',
-      compactLabel: 'BIN',
     })
     for (const exchange of MARKET_EXCHANGES) {
       for (const interval of CANDLE_INTERVALS) {
@@ -377,10 +376,10 @@ describe('liquidation-event-marks registry', () => {
 })
 
 describe('pane-label data-source tokens (Issue #306)', () => {
-  it('spells each venue once and keeps a narrow-pane fallback', () => {
+  it('spells each venue once', () => {
     assert.deepEqual(MARKET_EXCHANGE_SOURCE_TOKEN, {
-      binance: { label: 'BINANCE', compactLabel: 'BIN' },
-      hyperliquid: { label: 'HYPERLIQUID', compactLabel: 'HL' },
+      binance: { label: 'BINANCE' },
+      hyperliquid: { label: 'HYPERLIQUID' },
     })
   })
 

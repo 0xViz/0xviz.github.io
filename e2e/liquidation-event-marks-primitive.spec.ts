@@ -190,20 +190,6 @@ test.describe('liquidation event marks primitive — real library', () => {
     })
   })
 
-  test('states the Binance source on the chart itself', async ({ page }) => {
-    await reset(page)
-    await page.evaluate(() => window.__liquidationEventMarksHarness.setSettings({}))
-    await paint(page)
-    const labels = await page.evaluate(() =>
-      window.__liquidationEventMarksHarness.lastFramePaneLabels(),
-    )
-    expect(labels.length).toBeGreaterThan(0)
-    for (const label of labels) {
-      expect(label.text).toBe('LIQ EVT · BINANCE')
-      expect(label.text).not.toContain('HYPERLIQUID')
-    }
-  })
-
   test('settles to zero requests and zero paints when idle', async ({ page }) => {
     await reset(page)
     await idleFrames(page, 24)

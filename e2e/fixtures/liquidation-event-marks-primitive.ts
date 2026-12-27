@@ -15,7 +15,6 @@ import {
   LiquidationEventMarksSeriesPrimitive,
   type LiquidationEventMarksPrimitiveContext,
 } from '../../src/market/liquidationEventMarksSeriesPrimitive.ts'
-import { liquidationEventMarksPaneLabel } from '../../src/market/liquidationEventMarksLabel.ts'
 
 /**
  * Real installed-lightweight-charts (5.2.x) harness for the liquidation event
@@ -59,7 +58,6 @@ type Harness = {
   }
   lastFrameMarkFills: () => MarkFill[]
   lastFrameTexts: () => Array<{ text: string; x: number; y: number }>
-  lastFramePaneLabels: () => Array<{ text: string; x: number; y: number }>
   setSettings: (patch: Partial<LiquidationEventMarksSettings>) => void
   setEnabled: (enabled: boolean) => void
   setEvents: (events: AggregatedLiquidationEvent[]) => void
@@ -97,7 +95,6 @@ let requestUpdates = 0
 let viewUpdates = 0
 let fills: MarkFill[] = []
 let texts: Array<{ text: string; x: number; y: number; frame: number }> = []
-let paneLabels: Array<{ text: string; x: number; y: number; frame: number }> = []
 
 const originalRequestAnimationFrame = window.requestAnimationFrame.bind(window)
 window.requestAnimationFrame = (callback: FrameRequestCallback) => {
@@ -144,7 +141,6 @@ CanvasRenderingContext2D.prototype.fillRect = function (
 }
 
 const originalFillText = CanvasRenderingContext2D.prototype.fillText
-const PANE_LABEL_TEXT = liquidationEventMarksPaneLabel().text
 CanvasRenderingContext2D.prototype.fillText = function (
   this: CanvasRenderingContext2D,
   text: string,
@@ -153,11 +149,8 @@ CanvasRenderingContext2D.prototype.fillText = function (
   maxWidth?: number,
 ) {
   // Only the primitive's persistent value labels start with `$`; the chart's
-  // own axis/crosshair text is irrelevant to this harness. The overlay's own
-  // source label is recorded separately, so the value-label assertions stay
-  // value-label assertions.
+  // own axis/crosshair text is irrelevant to this harness.
   if (text.startsWith('$')) texts.push({ text, x, y, frame: frames })
-  if (text === PANE_LABEL_TEXT) paneLabels.push({ text, x, y, frame: frames })
   return originalFillText.call(this, text, x, y, maxWidth)
 }
 
@@ -296,7 +289,6 @@ const harness: Harness = {
   resetCounters() {
     fills = []
     texts = []
-    paneLabels = []
     requestUpdates = 0
     viewUpdates = 0
   },
@@ -327,12 +319,6 @@ const harness: Harness = {
     let last = -1
     for (const text of texts) if (text.frame > last) last = text.frame
     return texts.filter((text) => text.frame === last)
-  },
-
-  lastFramePaneLabels() {
-    let last = -1
-    for (const label of paneLabels) if (label.frame > last) last = label.frame
-    return paneLabels.filter((label) => label.frame === last)
   },
 
   setSettings(patch) {
