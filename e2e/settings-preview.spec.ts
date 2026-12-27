@@ -100,6 +100,32 @@ const chartCorner = async (page: Page) => {
   return page.screenshot({ clip: { x: 20, y: 90, width: 420, height: 420 } })
 }
 
+/** Pixels that visibly differ; repaints can round an antialiased pixel by one level. */
+const changedPixels = (page: Page, before: Buffer, after: Buffer) =>
+  page.evaluate(
+    async (images) => {
+      const [a, b] = await Promise.all(
+        images.map(async (base64) => {
+          const image = new Image()
+          image.src = `data:image/png;base64,${base64}`
+          await image.decode()
+          const canvas = document.createElement('canvas')
+          canvas.width = image.width
+          canvas.height = image.height
+          const context = canvas.getContext('2d')!
+          context.drawImage(image, 0, 0)
+          return context.getImageData(0, 0, image.width, image.height).data
+        }),
+      )
+      let changed = 0
+      for (let i = 0; i < a.length; i += 4) {
+        if ([0, 1, 2].some((c) => Math.abs(a[i + c] - b[i + c]) > 4)) changed += 1
+      }
+      return changed
+    },
+    [before.toString('base64'), after.toString('base64')],
+  )
+
 test('candle colors show at once, and only Save keeps them', async ({ page }) => {
   await openChart(page)
   const rising = 'data-candle-rising-color'
@@ -132,12 +158,12 @@ test('an indicator goes back to its own default colors on Cancel', async ({ page
   await page.getByRole('menuitem', { name: '3 EMA settings' }).click()
   const dialog = page.getByRole('dialog', { name: 'Indicator style' })
   await pickColor(page, 'indicator-color', 'Red base')
-  expect((await chartCorner(page)).equals(before)).toBe(false)
+  expect(await changedPixels(page, before, await chartCorner(page))).toBeGreaterThan(50)
   expect(await stored(page, '0xdeck-widget-market-indicator-presentation')).toBeNull()
 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
-  expect((await chartCorner(page)).equals(before)).toBe(true)
+  expect(await changedPixels(page, before, await chartCorner(page))).toBe(0)
 })
 
 test('a drawn line previews its color and Save stores only the final one', async ({ page }) => {
@@ -165,10 +191,10 @@ test('a drawn line previews its color and Save stores only the final one', async
 
   dialog = await openLine()
   await pickColor(page, 'line-stroke-color', 'Red base')
-  expect((await chartCorner(page)).equals(before)).toBe(false)
+  expect(await changedPixels(page, before, await chartCorner(page))).toBeGreaterThan(50)
   expect(await stored(page, LINES_KEY)).toBe(savedLine)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  expect((await chartCorner(page)).equals(before)).toBe(true)
+  expect(await changedPixels(page, before, await chartCorner(page))).toBe(0)
   expect(await stored(page, LINES_KEY)).toBe(savedLine)
 
   dialog = await openLine()
