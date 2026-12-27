@@ -265,9 +265,9 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   for (const item of firstFills) fx.hyperliquid.emitFill(item)
   const liveMarkers = session.snapshot()
   same(liveMarkers.frames[POSITION_MARKERS_ID].markers, [
-    { time: T0, price: 42_005, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.long, size: 1 },
-    { time: T0 + MIN, price: 42_095, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.short, size: 1 },
-  ], 'position markers map fills to candle times with buy/sell arrows and semantic colors')
+    { time: T0, price: 42_005, position: 'belowBar', shape: 'arrowUp', color: '#22C55E', size: 1 },
+    { time: T0 + MIN, price: 42_095, position: 'aboveBar', shape: 'arrowDown', color: '#EF4444', size: 1 },
+  ], 'position markers map fills to candle times with bar-anchored buy/sell arrows and fixed semantic colors')
   same(liveMarkers.statuses[POSITION_MARKERS_ID].detail, 'fills 2 · markers 2 · buy 1 · sell 1 · skipped 0', 'position marker status reports fill and side counts')
   fx.hyperliquid.emitFill({ ...fill('hyperliquid', 3 * MIN, 'buy', 42_000, 'bad'), quantity: 0 })
   fx.hyperliquid.emitFill(fill('hyperliquid', 3 * MIN + 1_000, 'buy', 42_000, 'other', OTHER))
@@ -302,7 +302,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same(session.snapshot().statuses[POSITION_MARKERS_ID].status, 'live', 'the next account fill clears a transient fill error')
   session.setColors({ long: 'rgb(9, 8, 7)', short: 'rgb(6, 5, 4)' })
   const themed = session.snapshot()
-  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.[0].color, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['rgb(9, 8, 7)', 'rgb(9, 8, 7)'], 'theme changes recolor liquidation and position markers')
+  same([themed.frames[LIQUIDATION_EVENT_MARKS_ID].markers?.[0].color, themed.frames[POSITION_MARKERS_ID].markers?.[0].color], ['rgb(9, 8, 7)', '#22C55E'], 'theme changes recolor liquidation markers while position markers keep fixed semantic colors')
   session.setIntervalMs(30_000)
   const reIntervaled = session.snapshot()
   check(reIntervaled.statuses[AGGREGATED_LIQUIDATIONS_ID].status === 'live' && reIntervaled.frames[AGGREGATED_LIQUIDATIONS_ID].series[0].points.length >= 1, 'changing the candle interval re-aggregates buffered events')
@@ -324,6 +324,20 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same([fx.marketlens.activePriceLevels(), session.snapshot().statuses[LIQUIDATION_LEVELS_ID].status], [3, 'loading'], 'restoring the MarketLens source reopens all three profile streams')
   session.dispose(); session.dispose(); unsubscribe()
   same([fx.binance.activeLiquidations(), fx.marketlens.activePriceLevels(), fx.hyperliquid.activeFills(), fx.lighter.activeLiquidations(), fx.lighter.activeFills()], [0, 0, 0, 0, 0], 'disposing the last session releases every shared upstream subscription')
+}
+
+// Per-candle marker grouping through the chart session snapshot.
+{
+  const fx = fixtureRuntime({ venue: 'hyperliquid', address: ADDRESS }), session = fx.runtime.createSession({ colors: THEME, candles })
+  session.sync({ activeLayerIds: [POSITION_MARKERS_ID], selectionReady: true, intervalMs: MIN })
+  for (const [offset, side, price, tradeId] of [[10_000, 'buy', 42_000, 'b-1'], [30_000, 'buy', 42_010, 'b-2'], [20_000, 'sell', 42_100, 's-1']] as const) fx.hyperliquid.emitFill(fill('hyperliquid', offset, side, price, tradeId))
+  const grouped = session.snapshot()
+  same(grouped.frames[POSITION_MARKERS_ID].markers, [
+    { time: T0, price: 42_010, position: 'belowBar', shape: 'arrowUp', color: '#22C55E', size: 1 },
+    { time: T0, price: 42_100, position: 'aboveBar', shape: 'arrowDown', color: '#EF4444', size: 1 },
+  ], 'same-side fills in one candle bucket emit one fixed-color bar marker per side')
+  same(grouped.statuses[POSITION_MARKERS_ID].detail, 'fills 3 · markers 2 · buy 1 · sell 1 · skipped 0', 'grouped marker status keeps fill count and reports grouped marker-side counts')
+  session.dispose()
 }
 
 // Shared engine subscriptions, late consumers, wallet sync across sessions and last-consumer release.
@@ -405,7 +419,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   attachAnalysisLayer(instance, aggregatedAttachment); attachAnalysisLayer(instance, eventAttachment); attachAnalysisLayer(instance, levelAttachment); attachAnalysisLayer(instance, positionAttachment)
   same(chartAnalysisState(instance).layers.map((layer) => layer.attachment.id), [AGGREGATED_LIQUIDATIONS_ID, LIQUIDATION_EVENT_MARKS_ID, LIQUIDATION_LEVELS_ID, POSITION_MARKERS_ID], 'layer attachments register into shared chart analysis state')
   setAnalysisLayerData(instance, AGGREGATED_LIQUIDATIONS_ID, LIQUIDATION_DESCRIPTORS, [{ key: 'long', points: [{ time: T0, value: -10 }] }, { key: 'short', points: [] }])
-  setAnalysisLayerMarkers(instance, POSITION_MARKERS_ID, [{ time: T0, price: 42_000, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.long }])
+  setAnalysisLayerMarkers(instance, POSITION_MARKERS_ID, [{ time: T0, price: 42_000, position: 'belowBar', shape: 'arrowUp', color: '#22C55E' }])
   same([chartAnalysisState(instance).layers[0].series[0].points, chartAnalysisState(instance).layers[3].markers?.[0].shape], [[{ time: T0, value: -10 }], 'arrowUp'], 'layer data and marker state updates flow through shared analysis state')
   setAnalysisLayerVisible(instance, POSITION_MARKERS_ID, false)
   eq(chartAnalysisState(instance).layers[3].attachment.visible, false, 'layer visibility controls toggle analysis attachments')
@@ -465,7 +479,7 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   const aggregatedLayer: ChartLayerSeries = { ...aggregatedAttachment, series: [{ key: 'long', points: [{ time: T0, value: -100 }] }, { key: 'short', points: [{ time: T0, value: 100 }] }] }
   const priceLevelLayer: ChartLayerSeries = { attachment: levelAttachment.attachment, descriptors: [{ key: 'long-0', label: 'Long 41900', kind: 'line' }, { key: 'short-0', label: 'Short 42500', kind: 'line' }, { key: 'long-1', label: 'Long 41700', kind: 'line' }, { key: 'short-1', label: 'Short 42700', kind: 'line' }], series: [{ key: 'long-0', points: [] }, { key: 'short-0', points: [] }, { key: 'long-1', points: [] }, { key: 'short-1', points: [] }] }
   const eventMarker: ChartMarker = { time: T0 + 30_000, price: 42_000, position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long }
-  const positionMarker: ChartMarker = { time: T0 + 40_000, price: 42_100, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.short }
+  const positionMarker: ChartMarker = { time: T0 + 40_000, price: 42_100, position: 'belowBar', shape: 'arrowUp', color: '#22C55E' }
   const eventMarksLayer: ChartLayerSeries = { ...eventAttachment, markers: [eventMarker] }
   const positionMarkersLayer: ChartLayerSeries = { ...positionAttachment, markers: [positionMarker] }
   host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, positionMarkersLayer])
@@ -476,11 +490,11 @@ check(layerColors.paneSeparator === themedColors.paneSeparator && layerColors.pa
   same([markerPluginRecords.length, markerPlugins.length], [2, 2], 'each visible marker layer attaches one native series markers plugin')
   same(markerPluginRecords.map((record) => record.markers), [
     [{ time: Math.floor((T0 + 30_000) / 1000), position: 'atPriceMiddle', shape: 'arrowDown', color: THEME.long, price: 42_000, size: 1 }],
-    [{ time: Math.floor((T0 + 40_000) / 1000), position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.short, price: 42_100, size: 1 }],
+    [{ time: Math.floor((T0 + 40_000) / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', price: 42_100, size: 1 }],
   ], 'host adapter converts layer markers from UTC milliseconds to native seconds with shapes and colors')
-  const nextPosition: ChartMarker = { time: T0 + 90_000, price: 42_200, position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.long, size: 2 }
+  const nextPosition: ChartMarker = { time: T0 + 90_000, price: 42_200, position: 'belowBar', shape: 'arrowUp', color: '#22C55E', size: 2 }
   host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, { ...positionMarkersLayer, markers: [nextPosition] }])
-  same([markerPluginRecords.length, markerPluginRecords[1].setCalls, markerPluginRecords[1].markers[0]].slice(0, 3), [2, 2, { time: Math.floor((T0 + 90_000) / 1000), position: 'atPriceMiddle', shape: 'arrowUp', color: THEME.long, price: 42_200, size: 2 }], 'marker updates reuse the native plugin through setMarkers')
+  same([markerPluginRecords.length, markerPluginRecords[1].setCalls, markerPluginRecords[1].markers[0]].slice(0, 3), [2, 2, { time: Math.floor((T0 + 90_000) / 1000), position: 'belowBar', shape: 'arrowUp', color: '#22C55E', price: 42_200, size: 2 }], 'marker updates reuse the native plugin through setMarkers')
   host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, { ...positionMarkersLayer, attachment: { ...positionMarkersLayer.attachment, visible: false } }])
   same([markerPluginRecords[1].detached, markerPluginRecords[0].detached], [1, 0], 'hiding a marker layer detaches only its native plugin')
   host.applyLayers([overlayIndicator, aggregatedLayer, priceLevelLayer, eventMarksLayer, positionMarkersLayer])

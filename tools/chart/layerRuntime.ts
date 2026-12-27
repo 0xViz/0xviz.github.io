@@ -23,7 +23,7 @@ import {
   type PriceLevelsLayerState, type PriceLevelsLayersController,
 } from '../layers/price-levels/layers.ts'
 import {
-  POSITION_MARKERS_ID, POSITION_MARKERS_NAME, createPositionMarkersLayers, positionMarkerColor, positionMarkerShape,
+  POSITION_MARKERS_ID, POSITION_MARKERS_NAME, createPositionMarkersLayers, positionMarkerColor, positionMarkerPosition, positionMarkerShape,
   type PositionMarker, type PositionMarkersController, type PositionMarkersLayerState,
 } from '../layers/position-markers/layers.ts'
 import type { ChartLayerModule, ChartLayerSeries, ChartMarker } from './chartHost.ts'
@@ -228,8 +228,8 @@ const sourceText = (...parts: readonly (string | undefined)[]): string => parts.
 const liquidationChartMarkers = (marks: readonly LiquidationEventMark[], theme: ChartLayerTheme): ChartMarker[] => marks.map((mark) => ({
   time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: liquidationMarkerShape(mark.side), color: liquidationMarkerColor(mark.side, theme), size: 1,
 }))
-const positionChartMarkers = (marks: readonly PositionMarker[], theme: ChartLayerTheme): ChartMarker[] => marks.map((mark) => ({
-  time: mark.time, price: mark.price, position: 'atPriceMiddle', shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side, theme), size: 1,
+const positionChartMarkers = (marks: readonly PositionMarker[]): ChartMarker[] => marks.map((mark) => ({
+  time: mark.time, price: mark.price, position: positionMarkerPosition(mark.side), shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side), size: 1,
 }))
 const emptyFrame = (moduleId: string): ChartLayerFrame => {
   if (moduleId === AGGREGATED_LIQUIDATIONS_ID) return { descriptors: LIQUIDATION_DESCRIPTORS, series: LIQUIDATION_DESCRIPTORS.map((descriptor) => ({ key: descriptor.key, points: [] })) }
@@ -306,7 +306,7 @@ function createChartLayerSession(runtime: ChartLayerRuntime, options: ChartLayer
     }
     if (positionController && activeSet.has(POSITION_MARKERS_ID)) {
       const snapshot = positionController.snapshot(), status = snapshot.status, definition = definitions.get(POSITION_MARKERS_ID)!
-      frames[POSITION_MARKERS_ID] = { descriptors: [], series: [], markers: positionChartMarkers(snapshot.layer.marks, colors) }
+      frames[POSITION_MARKERS_ID] = { descriptors: [], series: [], markers: positionChartMarkers(snapshot.layer.marks) }
       statuses[POSITION_MARKERS_ID] = {
         id: POSITION_MARKERS_ID, label: definition.identity.displayName, source: sourceText(status.source.connectorId, status.source.dataType, status.source.instrument, status.source.address),
         status: status.status, statusLabel: LAYER_STATUS_LABELS[status.status], message: status.message ?? '',

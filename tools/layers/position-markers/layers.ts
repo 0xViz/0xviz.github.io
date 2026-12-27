@@ -11,8 +11,20 @@ export const POSITION_MARKERS_ID = 'position-markers', POSITION_MARKERS_NAME = '
 export interface PositionMarkersTheme { readonly long: string; readonly short: string }
 export interface PositionMarkersTarget { readonly venue: string; readonly instrument: string; readonly address: string }
 export type CandleOpenTime = Pick<Candle, 'openTime'>
-/** One mapped marker at its corresponding candle open time and fill execution price (UTC milliseconds). */
-export interface PositionMarker { readonly time: number; readonly price: number; readonly side: AccountFillSide; readonly tradeId: string }
+/** Fixed semantic marker colors used in every theme (same values as the 0xDeck reference). */
+export const POSITION_MARKER_BUY_COLOR = '#22C55E', POSITION_MARKER_SELL_COLOR = '#EF4444'
+/** One grouped marker per candle bucket and side; at most one buy and one sell marker are emitted per candle. */
+export interface PositionMarker {
+  readonly time: number
+  /** Latest fill execution price in the group; retained as marker data, not for price-anchored placement. */
+  readonly price: number
+  readonly side: AccountFillSide
+  /** Trade id of the latest fill in the group. */
+  readonly tradeId: string
+  /** Every fill trade id grouped into this marker, in deterministic execution order. */
+  readonly tradeIds: readonly string[]
+  readonly fillCount: number
+}
 export interface PositionMarkersMapping { readonly marks: readonly PositionMarker[]; readonly matched: number; readonly skipped: number }
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const finitePositive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -22,31 +34,40 @@ export function isValidAccountFill(fill: AccountFill | null | undefined): fill i
   if (typeof fill !== 'object' || fill === null) return false
   return Number.isSafeInteger(fill.timestamp) && fill.timestamp >= 0 && nonEmpty(fill.venue) && normalisePublicWalletAddress(fill.address) !== null && nonEmpty(fill.symbol) && finitePositive(fill.price) && finitePositive(fill.quantity) && (fill.side === 'buy' || fill.side === 'sell') && nonEmpty(fill.tradeId)
 }
-/** Maps each Account Fill to the loaded candle containing it; malformed, unmatched or other-wallet fills are skipped and counted. */
+/** Maps Account Fills to their loaded candle bucket and groups same-side fills per candle into at most one buy and one sell marker; malformed, unmatched or other-wallet fills are skipped and counted. */
 export function mapPositionMarkers(fills: readonly AccountFill[], candles: readonly CandleOpenTime[], intervalMs: number, target?: PositionMarkersTarget): PositionMarkersMapping {
   const times = [...new Set(candles.map((candle) => candle.openTime).filter((time) => Number.isFinite(time)))].sort((left, right) => left - right)
   if (times.length === 0 || !Number.isFinite(intervalMs) || intervalMs <= 0) return { marks: [], matched: 0, skipped: fills.length }
-  const expectedAddress = target === undefined ? '' : target.address.trim().toLowerCase(), marks: PositionMarker[] = []
+  const expectedAddress = target === undefined ? '' : target.address.trim().toLowerCase(), groups = new Map<string, { time: number; side: AccountFillSide; fills: AccountFill[] }>()
   let skipped = 0
   for (const fill of fills) {
     if (!isValidAccountFill(fill) || (target !== undefined && (fill.venue !== target.venue || fill.symbol !== target.instrument || fill.address.trim().toLowerCase() !== expectedAddress))) { skipped += 1; continue }
     let low = 0, high = times.length - 1, found = -1
     while (low <= high) { const mid = (low + high) >> 1; if (times[mid] <= fill.timestamp) { found = mid; low = mid + 1 } else high = mid - 1 }
     if (found < 0 || fill.timestamp >= times[found] + intervalMs) { skipped += 1; continue }
-    marks.push({ time: times[found], price: fill.price, side: fill.side, tradeId: fill.tradeId })
+    const time = times[found], key = `${time}:${fill.side}`
+    const group = groups.get(key)
+    if (group) group.fills.push(fill)
+    else groups.set(key, { time, side: fill.side, fills: [fill] })
   }
-  marks.sort((left, right) => left.time - right.time || left.price - right.price || left.side.localeCompare(right.side) || left.tradeId.localeCompare(right.tradeId))
+  const marks: PositionMarker[] = [...groups.values()].map((group) => {
+    const ordered = [...group.fills].sort((left, right) => left.timestamp - right.timestamp || left.tradeId.localeCompare(right.tradeId))
+    const latest = ordered[ordered.length - 1] as AccountFill
+    return { time: group.time, price: latest.price, side: group.side, tradeId: latest.tradeId, tradeIds: ordered.map((fill) => fill.tradeId), fillCount: ordered.length }
+  })
+  marks.sort((left, right) => left.time - right.time || (left.side === right.side ? 0 : left.side === 'buy' ? -1 : 1))
   return { marks, matched: marks.length, skipped }
 }
 export type PositionMarkersHistoryState = 'idle' | 'loading' | 'live' | 'error' | 'unavailable'
 /** Trade identity for merging historical and live fills: venue, tracked address and venue trade id. */
 export const accountFillIdentity = (fill: AccountFill): string => `${fill.venue}|${fill.address.trim().toLowerCase()}|${fill.tradeId}`
-export const positionMarkerColor = (side: AccountFillSide, theme: PositionMarkersTheme): string => side === 'buy' ? theme.long : theme.short
+export const positionMarkerColor = (side: AccountFillSide, _theme?: PositionMarkersTheme): string => side === 'buy' ? POSITION_MARKER_BUY_COLOR : POSITION_MARKER_SELL_COLOR
 export const positionMarkerShape = (side: AccountFillSide): 'arrowUp' | 'arrowDown' => side === 'buy' ? 'arrowUp' : 'arrowDown'
+export const positionMarkerPosition = (side: AccountFillSide): 'belowBar' | 'aboveBar' => side === 'buy' ? 'belowBar' : 'aboveBar'
 export type PositionMarkersPlugin = ISeriesMarkersPluginApi<Time>
-/** Maps mapped fills onto native Lightweight Charts price-anchored markers with semantic side tokens. */
+/** Maps grouped fills onto native Lightweight Charts bar-anchored arrows: buys below the bar, sells above it, with fixed semantic colors and default size 1. */
 export function toSeriesMarkers(marks: readonly PositionMarker[], theme: PositionMarkersTheme): SeriesMarker<Time>[] {
-  return marks.map((mark) => ({ time: Math.floor(mark.time / 1000) as UTCTimestamp, position: 'atPriceMiddle', shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side, theme), price: mark.price, size: 1 }))
+  return marks.map((mark) => ({ time: Math.floor(mark.time / 1000) as UTCTimestamp, position: positionMarkerPosition(mark.side), shape: positionMarkerShape(mark.side), color: positionMarkerColor(mark.side, theme), size: 1 }))
 }
 export function updatePositionMarkers(plugin: Pick<PositionMarkersPlugin, 'setMarkers'>, marks: readonly PositionMarker[], theme: PositionMarkersTheme, visible = true): void {
   plugin.setMarkers(visible ? toSeriesMarkers(marks, theme) : [])
