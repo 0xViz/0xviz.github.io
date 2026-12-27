@@ -24,6 +24,8 @@ import {
   chartPaneChrome, chartWidgetSignature, createChartInstanceStore, createIndicatorLayer, menuAvailability, persistableSelectionPatch, restorableChartLayerSources, restoreChartLayers, selectionRequest, serializeChartLayers, toChartCandles,
   type ChartAppearanceOverrides, type ChartColors, type ChartLayerSourceConfig, type ChartLayerSourceSet, type SelectionField,
 } from './chartModel.ts'
+import { CHART_VIEWPORT_DEFAULT_PRESENTATION, CHART_VIEWPORT_VERSION, chartViewportFromSettings, chartViewportSelectionKey, chartViewportSettingsPatch, sanitizeChartAutoScale, sanitizeChartLogicalRange, sanitizeChartPriceRange, sanitizeChartRightOffset, sanitizeChartScaleMargins, sanitizeChartTimeRange, type ChartViewport, type ChartViewportRange } from './chartViewport.ts'
+import { PRICE_LABEL_INTEGER_FORMAT } from './priceLabelFormat.ts'
 import { useWidgetRuntime } from '../../container/widgetRuntime.ts'
 import { useResolvedAppearance } from '../../ui/appearance/appearanceController.ts'
 
@@ -35,6 +37,64 @@ const candlesEngine = chartIndicatorRuntime.candles
 
 const STATUS_LABELS: Record<ChartStatus, string> = { empty: 'Empty', loading: 'Loading', live: 'Live', error: 'Error' }
 const STATUS_DOTS: Record<ChartStatus, string> = { empty: 'bg-muted-foreground', loading: 'bg-chart-2', live: 'bg-up', error: 'bg-down' }
+
+export const OLDER_HISTORY_THRESHOLD_BARS = 50
+export const OLDER_HISTORY_PAGE_SIZE = 200
+export const CHART_VIEWPORT_PERSIST_DEBOUNCE_MS = 250
+
+/** Left-scroll threshold: request older history once the viewport is within 50 bars of the loaded left edge. */
+export function shouldLoadOlderCandles(range: ChartViewportRange | null, candleCount: number): boolean {
+  return range !== null && candleCount > 0 && Number.isFinite(range.from) && Number.isFinite(range.to) && range.from <= OLDER_HISTORY_THRESHOLD_BARS
+}
+/** Shifts a visible logical range right by the number of bars prepended so the same bars stay visible. */
+export function shiftLogicalRangeForPrepend(range: ChartViewportRange, prependedCount: number): ChartViewportRange {
+  return prependedCount > 0 ? { from: range.from + prependedCount, to: range.to + prependedCount } : range
+}
+/** Counts bars strictly older than the previous oldest candle (the prepended prefix of a merged engine series). */
+export function prependedCandleCount(candles: readonly Candle[], previousOldestOpenTime: number): number {
+  const index = candles.findIndex((candle) => candle.openTime === previousOldestOpenTime)
+  return index > 0 ? index : 0
+}
+export interface ChartViewportCaptureInput {
+  readonly logicalRange: unknown
+  readonly timeRange: unknown
+  readonly autoScale: unknown
+  readonly priceRange: unknown
+  readonly scaleMargins: unknown
+  readonly rightOffset: unknown
+  readonly candles: readonly Candle[]
+}
+/** Captures the current chart viewport as a versioned, sanitized selection-scoped payload. */
+export function captureChartViewport(input: ChartViewportCaptureInput): ChartViewport | null {
+  const visibleLogicalRange = sanitizeChartLogicalRange(input.logicalRange)
+  const visibleTimeRange = sanitizeChartTimeRange(input.timeRange)
+  const autoScale = sanitizeChartAutoScale(input.autoScale)
+  const scaleMargins = sanitizeChartScaleMargins(input.scaleMargins)
+  const rightOffset = sanitizeChartRightOffset(input.rightOffset)
+  if (!visibleLogicalRange || !visibleTimeRange || autoScale === null || !scaleMargins || rightOffset === null) return null
+  const priceRange = autoScale ? null : sanitizeChartPriceRange(input.priceRange)
+  if (!autoScale && !priceRange) return null
+  const anchorIndex = input.candles.findIndex((candle) => Math.floor(candle.openTime / 1000) >= visibleTimeRange.from)
+  const anchor = anchorIndex >= 0 ? visibleLogicalRange.from - anchorIndex : undefined
+  return {
+    version: CHART_VIEWPORT_VERSION, visibleLogicalRange, visibleTimeRange, ...(anchor === undefined ? {} : { logicalFromOffsetFromTimeAnchor: anchor }),
+    autoScale, priceRange, scaleMargins, rightOffset,
+  }
+}
+/** Restores a saved viewport only when loaded candles cover its time range; otherwise null triggers fitContent fallback. */
+export function resolveChartViewportRestoreRange(viewport: ChartViewport, candles: readonly Candle[]): ChartViewportRange | null {
+  if (candles.length === 0) return null
+  const oldest = Math.floor(candles[0].openTime / 1000), newest = Math.floor(candles[candles.length - 1].openTime / 1000)
+  if (oldest > viewport.visibleTimeRange.from || newest < viewport.visibleTimeRange.to) return null
+  const width = viewport.visibleLogicalRange.to - viewport.visibleLogicalRange.from
+  if (!Number.isFinite(width) || width <= 0) return null
+  const anchorOffset = viewport.logicalFromOffsetFromTimeAnchor
+  if (anchorOffset === undefined) return sanitizeChartLogicalRange(viewport.visibleLogicalRange)
+  const anchorIndex = candles.findIndex((candle) => Math.floor(candle.openTime / 1000) >= viewport.visibleTimeRange.from)
+  if (anchorIndex < 0) return null
+  const from = anchorIndex + anchorOffset, to = from + width
+  return Number.isFinite(from) && Number.isFinite(to) && from < to ? { from, to } : null
+}
 
 // Per-logical-mount chart widget state shared by the Tool Header menus and Body; released on last unmount.
 const chartStore = createChartInstanceStore(moduleRegistry)
@@ -163,7 +223,10 @@ function chromeOptions(lwc: LightweightChartsModule, colors: ChartColors): DeepP
 }
 
 function candleOptions(colors: ChartColors): CandlestickSeriesPartialOptions {
-  return { upColor: colors.up, downColor: colors.down, borderVisible: false, borderUpColor: colors.up, borderDownColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down }
+  return {
+    upColor: colors.up, downColor: colors.down, borderVisible: false, borderUpColor: colors.up, borderDownColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down,
+    priceFormat: PRICE_LABEL_INTEGER_FORMAT as unknown as CandlestickSeriesPartialOptions['priceFormat'],
+  }
 }
 /** Locates the price pane plot cell (excludes price/time scales) from the native pane element. */
 function panePlotElement(series: ISeriesApi<'Candlestick'>): HTMLElement | null {
@@ -202,7 +265,14 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
   const appearance = useResolvedAppearance({ toolId: CANDLESTICK_CHART_ID, widgetId: instanceId })
   const appearanceRef = useRef(appearance)
   const applyAppearanceRef = useRef<(() => void) | null>(null)
+  const runtimeRef = useRef(runtime)
+  const viewportContextRef = useRef({ selection, requestKey })
+  const applyingViewportRef = useRef(false)
+  const loadedRequestKeyRef = useRef('')
+  const lastPersistedViewportRef = useRef('')
   appearanceRef.current = appearance
+  runtimeRef.current = runtime
+  viewportContextRef.current = { selection, requestKey }
 
   useEffect(() => {
     const session = chartLayerRuntime.createSession()
@@ -265,6 +335,7 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     installChartTestHarness()
     let disposed = false
     let observer: MutationObserver | null = null
+    let detachViewportCapture: (() => void) | null = null
     let analysisHost: ChartAnalysisHost | null = null, unregisterPanes: (() => void) | null = null, unregisterDrawing: (() => void) | null = null
     const publish = (colors: ChartColors) => {
       const panes = chartPaneChrome(colors)
@@ -293,6 +364,52 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
       layerSessionRef.current?.setColors({ long: colors.long, short: colors.short })
       analysisHostRef.current = analysisHost
       applyAppearanceRef.current = () => applyTheme(chart, series, mod)
+      let viewportTimer: ReturnType<typeof setTimeout> | null = null
+      const scaleKey = () => `${series.coordinateToPrice(0) ?? ''}|${series.coordinateToPrice(1) ?? ''}`
+      let previousScaleKey = scaleKey()
+      const persistViewport = () => {
+        if (disposed || applyingViewportRef.current) return
+        const currentChart = chartRef.current, currentSeries = seriesRef.current, context = viewportContextRef.current
+        if (!currentChart || !currentSeries || !context.requestKey || loadedRequestKeyRef.current !== context.requestKey) return
+        const selectionKey = chartViewportSelectionKey(context.selection)
+        if (selectionKey === null) return
+        const priceOptions = currentSeries.priceScale().options()
+        const viewport = captureChartViewport({
+          logicalRange: currentChart.timeScale().getVisibleLogicalRange(), timeRange: currentChart.timeScale().getVisibleRange(),
+          autoScale: priceOptions.autoScale, priceRange: currentSeries.priceScale().getVisibleRange(), scaleMargins: priceOptions.scaleMargins,
+          rightOffset: currentChart.timeScale().options().rightOffset, candles: candlesRef.current,
+        })
+        if (!viewport) return
+        const signature = `${selectionKey}|${JSON.stringify(viewport)}`
+        if (signature === lastPersistedViewportRef.current) return
+        const patch = chartViewportSettingsPatch(runtimeRef.current.widget?.settings, {
+          connectorId: context.selection.connectorId, instrument: context.selection.instrument, timeframe: context.selection.timeframe,
+        }, viewport)
+        if (!patch) return
+        lastPersistedViewportRef.current = signature
+        runtimeRef.current.update({ settings: patch })
+      }
+      const scheduleViewportCapture = () => {
+        if (disposed || applyingViewportRef.current) return
+        if (viewportTimer !== null) clearTimeout(viewportTimer)
+        viewportTimer = setTimeout(() => { viewportTimer = null; persistViewport() }, CHART_VIEWPORT_PERSIST_DEBOUNCE_MS)
+      }
+      const priceScalePrimitive = {
+        updateAllViews: () => {
+          if (disposed) return
+          const nextScaleKey = scaleKey()
+          if (nextScaleKey === previousScaleKey) return
+          previousScaleKey = nextScaleKey
+          scheduleViewportCapture()
+        },
+      }
+      chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleViewportCapture)
+      series.attachPrimitive(priceScalePrimitive)
+      detachViewportCapture = () => {
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(scheduleViewportCapture)
+        series.detachPrimitive(priceScalePrimitive)
+        if (viewportTimer !== null) { clearTimeout(viewportTimer); viewportTimer = null }
+      }
       unregisterPanes = registerPaneReader(instanceId, () => analysisHost?.panes() ?? [])
       unregisterDrawing = registerDrawingHost(instanceId, analysisHost.drawing)
       const overlay = overlayRef.current
@@ -315,6 +432,8 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     return () => {
       disposed = true
       observer?.disconnect()
+      detachViewportCapture?.()
+      detachViewportCapture = null
       drawingRuntimeRef.current?.dispose()
       drawingRuntimeRef.current = null
       unregisterPanes?.()
@@ -385,6 +504,8 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
 
   useEffect(() => {
     if (!request) {
+      loadedRequestKeyRef.current = ''
+      lastPersistedViewportRef.current = ''
       seriesRef.current?.setData([])
       hostRef.current?.setAttribute('data-chart-candles', '0')
       fittedKeyRef.current = ''
@@ -399,33 +520,99 @@ export function CandlestickChartBody({ instanceId }: ToolViewProps) {
     const series = seriesRef.current
     if (!chart || !series) return
     let active = true
+    let olderInFlight = false, olderExhausted = false, olderPending = false
+    let deferredError: unknown, hasDeferredError = false
+    const viewportSelection = { connectorId: request.connectorId, instrument: request.instrument, timeframe: request.timeframe }
     fittedKeyRef.current = ''
+    loadedRequestKeyRef.current = ''
+    lastPersistedViewportRef.current = ''
     candlesRef.current = []
     drawingRuntimeRef.current?.setCandles([])
     layerSessionRef.current?.setCandles([])
     series.setData([])
     hostRef.current?.setAttribute('data-chart-candles', '0')
     setStatus('loading'); setMessage('')
+    const failChart = (error: unknown) => {
+      loadedRequestKeyRef.current = ''
+      candlesRef.current = []
+      drawingRuntimeRef.current?.setCandles([])
+      layerSessionRef.current?.setCandles([])
+      setStatus('error'); setMessage(error instanceof Error ? error.message : 'Chart data failed to load.')
+    }
+    const restoreViewport = () => {
+      applyingViewportRef.current = true
+      const saved = chartViewportFromSettings(runtimeRef.current.widget?.settings, viewportSelection)
+      const restored = saved ? resolveChartViewportRestoreRange(saved, candlesRef.current) : null
+      if (saved && restored) {
+        const priceScale = series.priceScale()
+        priceScale.applyOptions({ autoScale: saved.autoScale, scaleMargins: saved.scaleMargins })
+        if (!saved.autoScale && saved.priceRange) priceScale.setVisibleRange(saved.priceRange)
+        chart.timeScale().applyOptions({ rightOffset: saved.rightOffset })
+        chart.timeScale().setVisibleLogicalRange(restored)
+      } else {
+        const fallback = CHART_VIEWPORT_DEFAULT_PRESENTATION
+        series.priceScale().applyOptions({ autoScale: fallback.autoScale, scaleMargins: fallback.scaleMargins })
+        chart.timeScale().applyOptions({ rightOffset: fallback.rightOffset })
+        chart.timeScale().fitContent()
+      }
+      setTimeout(() => { applyingViewportRef.current = false }, 0)
+    }
+    const requestOlder = () => {
+      if (!active || olderInFlight || olderExhausted || applyingViewportRef.current) return
+      if (fittedKeyRef.current !== requestKey) return
+      const oldest = candlesRef.current[0]
+      const range = chart.timeScale().getVisibleLogicalRange()
+      if (!oldest || !shouldLoadOlderCandles(range, candlesRef.current.length)) return
+      olderInFlight = true
+      olderPending = true
+      void candlesEngine.loadOlderCandles(request, { before: oldest.openTime, limit: OLDER_HISTORY_PAGE_SIZE }).then((result) => {
+        if (!active) return
+        if (result.status === 'exhausted') olderExhausted = true
+        else if (result.status === 'busy' || result.status === 'stale' || result.status === 'inactive') olderPending = false
+        if (hasDeferredError) { const error = deferredError; hasDeferredError = false; failChart(error) }
+      }, (error) => {
+        if (!active) return
+        if (hasDeferredError && deferredError === error) hasDeferredError = false
+        else if (hasDeferredError) { const errorPending = deferredError; hasDeferredError = false; failChart(errorPending) }
+      }).finally(() => {
+        olderInFlight = false
+        olderPending = false
+      })
+    }
     const subscription = candlesEngine.subscribeCandles(request, {
       onCandles: (candles) => {
         if (!active) return
+        const previousOldest = candlesRef.current[0]?.openTime
+        const shifted = olderPending && previousOldest !== undefined ? prependedCandleCount(candles, previousOldest) : 0
+        const visibleBeforePrepend = shifted > 0 ? chart.timeScale().getVisibleLogicalRange() : null
         series.setData(toChartCandles(candles) as unknown as CandlestickData<Time>[])
         hostRef.current?.setAttribute('data-chart-candles', String(candles.length))
         candlesRef.current = candles
+        loadedRequestKeyRef.current = requestKey
         drawingRuntimeRef.current?.setCandles(candles)
         layerSessionRef.current?.setCandles(candles.map(({ openTime }) => ({ openTime })))
-        if (fittedKeyRef.current !== requestKey) { fittedKeyRef.current = requestKey; chart.timeScale().fitContent() }
+        if (shifted > 0 && visibleBeforePrepend) {
+          olderPending = false
+          chart.timeScale().setVisibleLogicalRange(shiftLogicalRangeForPrepend(visibleBeforePrepend, shifted))
+        }
+        if (fittedKeyRef.current !== requestKey) {
+          fittedKeyRef.current = requestKey
+          restoreViewport()
+        }
         setStatus('live')
       },
       onError: (error) => {
         if (!active) return
-        candlesRef.current = []
-        drawingRuntimeRef.current?.setCandles([])
-        layerSessionRef.current?.setCandles([])
-        setStatus('error'); setMessage(error instanceof Error ? error.message : 'Chart data failed to load.')
+        if (olderInFlight) { deferredError = error; hasDeferredError = true; return }
+        failChart(error)
       },
     })
-    return () => { active = false; subscription.unsubscribe() }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(requestOlder)
+    return () => {
+      active = false
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(requestOlder)
+      subscription.unsubscribe()
+    }
   }, [requestKey, ready])
 
   const persistLayers = () => runtime.update({ settings: { layers: serializeChartLayers(chartAnalysisState(instanceId).layers) } })
