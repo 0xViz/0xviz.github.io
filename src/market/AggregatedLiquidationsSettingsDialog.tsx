@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   AGGREGATED_LIQUIDATIONS_POSITIONS,
   AGGREGATED_LIQUIDATIONS_SOURCES,
@@ -27,7 +28,6 @@ import {
   aggregatedLiquidationsSettingsDraftPatch,
   sanitizeAggregatedLiquidationsSettingsDraft,
   type AggregatedLiquidationsSettingsDraft,
-  type AggregatedLiquidationsSettingsDraftPatch,
 } from '@/market/aggregatedLiquidationsSettingsDraft'
 import {
   CHART_SETTINGS_DIALOG_BODY_CLASS,
@@ -63,16 +63,28 @@ type AggregatedLiquidationsSettingsDialogProps = {
 function AggregatedLiquidationsSettingsDialogBody({
   settings,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   settings: AggregatedLiquidationsSettings
   onCancel: () => void
-  onSubmit: (patch: AggregatedLiquidationsSettingsDraftPatch) => void
+  onApply: (settings: AggregatedLiquidationsSettings) => void
 }) {
   const [initial] = useState<AggregatedLiquidationsSettingsDraft>(() =>
     aggregatedLiquidationsSettingsDraftFrom(settings),
   )
+  // The saved settings: the prop itself follows the preview.
+  const [saved] = useState(settings)
   const [draft, setDraft] = useState<AggregatedLiquidationsSettingsDraft>(initial)
+  const save = useSettingsPreview(
+    draft,
+    () => {
+      const patch = aggregatedLiquidationsSettingsDraftPatch(
+        initial,
+        sanitizeAggregatedLiquidationsSettingsDraft(initial, draft),
+      )
+      if (Object.keys(patch).length > 0) onApply({ ...saved, ...patch })
+    },
+  )
 
   return (
     <>
@@ -162,14 +174,10 @@ function AggregatedLiquidationsSettingsDialogBody({
         <Button
           type="button"
           size="sm"
-          onClick={() =>
-            onSubmit(
-              aggregatedLiquidationsSettingsDraftPatch(
-                initial,
-                sanitizeAggregatedLiquidationsSettingsDraft(initial, draft),
-              ),
-            )
-          }
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -185,13 +193,6 @@ export function AggregatedLiquidationsSettingsDialog({
   onOpenChange,
   onSettingsChange,
 }: AggregatedLiquidationsSettingsDialogProps) {
-  const handleSave = (patch: AggregatedLiquidationsSettingsDraftPatch) => {
-    if (Object.keys(patch).length > 0) {
-      onSettingsChange({ ...settings, ...patch })
-    }
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -213,7 +214,7 @@ export function AggregatedLiquidationsSettingsDialog({
           <AggregatedLiquidationsSettingsDialogBody
             settings={settings}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={onSettingsChange}
           />
         ) : null}
       </DialogContent>

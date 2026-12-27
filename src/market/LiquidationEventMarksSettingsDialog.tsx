@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   LIQUIDATION_EVENT_MARKS_PAGE_BUDGET_SUMMARY,
 } from '@/market/liquidationEventMarksData'
@@ -27,7 +28,6 @@ import {
   liquidationEventMarksSettingsDraftPatch,
   sanitizeLiquidationEventMarksSettingsDraft,
   type LiquidationEventMarksSettingsDraft,
-  type LiquidationEventMarksSettingsDraftPatch,
 } from '@/market/liquidationEventMarksSettingsDraft'
 import {
   LIQUIDATION_EVENT_MARKS_MAX_THRESHOLD_USD,
@@ -52,6 +52,9 @@ type LiquidationEventMarksSettingsDialogProps = {
   onSettingsChange: (settings: LiquidationEventMarksSettings) => void
 }
 
+/** Lowering the threshold can load older events, so wait until typing pauses. */
+const THRESHOLD_PREVIEW_DELAY_MS = 500
+
 function notionalInputValue(value: number): string {
   return Number.isFinite(value) ? String(value) : ''
 }
@@ -74,16 +77,29 @@ function notionalInputValue(value: number): string {
 function LiquidationEventMarksSettingsDialogBody({
   settings,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   settings: LiquidationEventMarksSettings
   onCancel: () => void
-  onSubmit: (patch: LiquidationEventMarksSettingsDraftPatch) => void
+  onApply: (settings: LiquidationEventMarksSettings) => void
 }) {
   const [initial] = useState<LiquidationEventMarksSettingsDraft>(() =>
     liquidationEventMarksSettingsDraftFrom(settings),
   )
+  // The saved settings: the prop itself follows the preview.
+  const [saved] = useState(settings)
   const [draft, setDraft] = useState<LiquidationEventMarksSettingsDraft>(initial)
+  const save = useSettingsPreview(
+    draft,
+    () => {
+      const patch = liquidationEventMarksSettingsDraftPatch(
+        initial,
+        sanitizeLiquidationEventMarksSettingsDraft(initial, draft),
+      )
+      if (Object.keys(patch).length > 0) onApply({ ...saved, ...patch })
+    },
+    THRESHOLD_PREVIEW_DELAY_MS,
+  )
 
   return (
     <>
@@ -216,14 +232,10 @@ function LiquidationEventMarksSettingsDialogBody({
           type="button"
           size="sm"
           data-testid="liquidation-event-marks-save"
-          onClick={() =>
-            onSubmit(
-              liquidationEventMarksSettingsDraftPatch(
-                initial,
-                sanitizeLiquidationEventMarksSettingsDraft(initial, draft),
-              ),
-            )
-          }
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -239,13 +251,6 @@ export function LiquidationEventMarksSettingsDialog({
   onOpenChange,
   onSettingsChange,
 }: LiquidationEventMarksSettingsDialogProps) {
-  const handleSave = (patch: LiquidationEventMarksSettingsDraftPatch) => {
-    if (Object.keys(patch).length > 0) {
-      onSettingsChange({ ...settings, ...patch })
-    }
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -268,7 +273,7 @@ export function LiquidationEventMarksSettingsDialog({
           <LiquidationEventMarksSettingsDialogBody
             settings={settings}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={onSettingsChange}
           />
         ) : null}
       </DialogContent>

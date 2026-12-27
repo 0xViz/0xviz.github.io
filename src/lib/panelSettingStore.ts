@@ -1,3 +1,5 @@
+import { saveSetting } from './settingsPreview.ts'
+
 /**
  * One persisted setting per widget panel: `{ [panelId]: record }` under one key.
  *
@@ -80,15 +82,21 @@ export function createPanelSettingStore<T>({
     },
     set(panelId, next) {
       const value = sanitize(next)
+      const previous = this.get(panelId)
       cache.set(panelId, value)
-      try {
-        globalThis.localStorage?.setItem(
-          storageKey,
-          JSON.stringify({ ...readMap(storageKey), [panelId]: value }),
-        )
-      } catch {
-        // Storage can be unavailable (private mode, quota); the in-memory value stays usable.
-      }
+      saveSetting(
+        () => {
+          try {
+            globalThis.localStorage?.setItem(
+              storageKey,
+              JSON.stringify({ ...readMap(storageKey), [panelId]: value }),
+            )
+          } catch {
+            // Storage can be unavailable (private mode, quota); the in-memory value stays usable.
+          }
+        },
+        () => this.set(panelId, previous),
+      )
       notify()
       return value
     },

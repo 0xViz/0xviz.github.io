@@ -116,11 +116,49 @@ function DialogContent({
   )
 }
 
+/**
+ * Move the dialog with the pointer that pressed its header. The dialog cannot
+ * leave the window, so its header always stays within reach.
+ */
+function startDialogDrag(event: React.PointerEvent<HTMLDivElement>) {
+  const header = event.currentTarget
+  const dialog = header.closest<HTMLElement>('[data-slot="dialog-content"]')
+  if (!dialog || event.button !== 0) return
+
+  const { pointerId, clientX, clientY } = event
+  const start = dialog.getBoundingClientRect()
+  const offsetX = Number(dialog.dataset.dragX ?? 0)
+  const offsetY = Number(dialog.dataset.dragY ?? 0)
+  const clamp = (value: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, value))
+
+  const move = (next: PointerEvent) => {
+    if (next.pointerId !== pointerId) return
+    const x = offsetX + clamp(next.clientX - clientX, -start.left, window.innerWidth - start.right)
+    const y = offsetY + clamp(next.clientY - clientY, -start.top, window.innerHeight - start.bottom)
+    dialog.dataset.dragX = String(x)
+    dialog.dataset.dragY = String(y)
+    dialog.style.transition = "none"
+    dialog.style.translate = `calc(-50% + ${x}px) calc(-50% + ${y}px)`
+  }
+  const stop = () => {
+    header.removeEventListener("pointermove", move)
+    header.removeEventListener("lostpointercapture", stop)
+  }
+  header.addEventListener("pointermove", move)
+  header.addEventListener("lostpointercapture", stop)
+  header.setPointerCapture(pointerId)
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1", className)}
+      className={cn(
+        "-mx-5 -mt-5 flex cursor-grab touch-none flex-col gap-1 px-5 pt-5 select-none active:cursor-grabbing",
+        className
+      )}
+      onPointerDown={startDialogDrag}
       {...props}
     />
   )

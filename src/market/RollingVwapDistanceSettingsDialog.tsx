@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   sanitizeRollingVwapDistanceSettings,
   type RollingVwapDistanceSettings,
@@ -58,8 +59,10 @@ function RollingVwapDistanceSettingsDialogBody({
    */
   const [levelPairReset, setLevelPairReset] = useState(false)
 
+  const save = useSettingsPreview(draft, () => onSave(sanitizeRollingVwapDistanceSettings(draft)))
+
   const handleSave = () => {
-    onSave(sanitizeRollingVwapDistanceSettings(draft))
+    save()
     onCancel()
   }
 

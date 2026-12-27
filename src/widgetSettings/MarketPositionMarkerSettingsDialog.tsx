@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Slider } from '@/components/ui/slider'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   POSITION_MARKER_SIZE_MAX,
   POSITION_MARKER_SIZE_MIN,
@@ -46,17 +47,18 @@ function MarketPositionMarkerSettingsDialogBody({
   panelId,
   settings,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   panelId: string
   settings: PositionMarkerSettings
   onCancel: () => void
-  onSubmit: (size: number) => void
+  onApply: (size: number) => void
 }) {
   // Panel-scoped ids: `labelId`/`sliderId` can never collide with another panel.
   const { labelId, sliderId } = positionMarkerSizeFieldIds(panelId)
   const [initial] = useState<number>(() => sanitizePositionMarkerSize(settings.size))
   const [draft, setDraft] = useState<number>(initial)
+  const save = useSettingsPreview(draft, () => onApply(sanitizePositionMarkerSize(draft)))
 
   return (
     <>
@@ -94,7 +96,10 @@ function MarketPositionMarkerSettingsDialogBody({
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" size="sm" onClick={() => onSubmit(draft)}>
+        <Button type="button" size="sm" onClick={() => {
+            save()
+            onCancel()
+          }}>
           Save
         </Button>
       </DialogFooter>
@@ -110,14 +115,6 @@ export function MarketPositionMarkerSettingsDialog({
   onOpenChange,
   onSettingsChange,
 }: MarketPositionMarkerSettingsDialogProps) {
-  const handleSave = (size: number) => {
-    const sanitized = sanitizePositionMarkerSize(size)
-    if (sanitized !== sanitizePositionMarkerSize(settings.size)) {
-      onSettingsChange({ ...settings, size: sanitized })
-    }
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -140,7 +137,7 @@ export function MarketPositionMarkerSettingsDialog({
             panelId={panelId}
             settings={settings}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={(size) => onSettingsChange({ ...settings, size })}
           />
         ) : null}
       </DialogContent>

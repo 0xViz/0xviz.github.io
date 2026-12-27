@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Toggle } from '@/components/ui/toggle'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import { formatRectangleInstanceLabel, type RectangleInstance } from '@/market/rectangleInstances'
 import { ColorOpacityField } from '@/widgetSettings/ColorOpacityField'
 import {
@@ -46,16 +47,19 @@ type RectangleFillStyleDialogProps = {
 function RectangleFillStyleDialogBody({
   instance,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   instance: RectangleInstance
   onCancel: () => void
-  onSubmit: (instanceId: string, patch: RectangleFillStyleDraftPatch) => void
+  onApply: (instanceId: string, patch: RectangleFillStyleDraftPatch) => void
 }) {
   const [initial] = useState<RectangleFillStyleDraft>(() =>
     rectangleFillStyleDraftFromInstance(instance),
   )
   const [draft, setDraft] = useState<RectangleFillStyleDraft>(initial)
+  const save = useSettingsPreview(draft, () =>
+    onApply(instance.id, rectangleFillStyleDraftPatch(initial, sanitizeRectangleFillStyleDraft(initial, draft))),
+  )
   const lockLabelId = `rectangle-lock-label-${instance.id}`
   const lockDescriptionId = `rectangle-lock-description-${instance.id}`
 
@@ -107,15 +111,10 @@ function RectangleFillStyleDialogBody({
         <Button
           type="button"
           size="sm"
-          onClick={() =>
-            onSubmit(
-              instance.id,
-              rectangleFillStyleDraftPatch(
-                initial,
-                sanitizeRectangleFillStyleDraft(initial, draft),
-              ),
-            )
-          }
+          onClick={() => {
+            save()
+            onCancel()
+          }}
         >
           Save
         </Button>
@@ -132,11 +131,10 @@ export function RectangleFillStyleDialog({
   onFillOpacityChange,
   onLockedChange,
 }: RectangleFillStyleDialogProps) {
-  const handleSave = (instanceId: string, patch: RectangleFillStyleDraftPatch) => {
+  const applyPatch = (instanceId: string, patch: RectangleFillStyleDraftPatch) => {
     if (patch.fillColor !== undefined) onFillColorChange(instanceId, patch.fillColor)
     if (patch.fillOpacity !== undefined) onFillOpacityChange(instanceId, patch.fillOpacity)
     if (patch.locked !== undefined) onLockedChange(instanceId, patch.locked)
-    onOpenChange(false)
   }
 
   return (
@@ -165,7 +163,7 @@ export function RectangleFillStyleDialog({
             key={instance.id}
             instance={instance}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={applyPatch}
           />
         ) : null}
       </DialogContent>

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   MARKET_INDICATOR_DEFINITIONS,
   marketIndicatorSupportsBandFill,
@@ -184,14 +185,14 @@ function SessionVwapSeriesStyleFields({
  */
 function MarketIndicatorStyleDialogBody({
   indicatorId,
-  presentation,
+  presentation: currentPresentation,
   seriesColors,
   seriesLineWidths,
   seriesLineStyles,
   rsiSettings,
   sessionVwapSeriesInputs,
   onCancel,
-  onSubmit,
+  onApply,
 }: {
   indicatorId: MarketIndicatorId
   presentation: MarketIndicatorPresentation
@@ -201,8 +202,13 @@ function MarketIndicatorStyleDialogBody({
   rsiSettings?: RsiSettings
   sessionVwapSeriesInputs?: SessionVwapSeriesStyleInputs | null
   onCancel: () => void
-  onSubmit: (patch: MarketIndicatorStyleDraftPatch) => void
+  onApply: (
+    saved: MarketIndicatorPresentation,
+    patch: MarketIndicatorStyleDraftPatch,
+  ) => void
 }) {
+  // The saved look: the prop itself follows the preview.
+  const [presentation] = useState(currentPresentation)
   const [initial] = useState<MarketIndicatorStyleDraft>(() => {
     const color = marketIndicatorColorInputValue(presentation.color, seriesColors)
     const opacityPercent = marketIndicatorOpacityInputValue(presentation.opacity)
@@ -229,6 +235,12 @@ function MarketIndicatorStyleDialogBody({
     })
   })
   const [draft, setDraft] = useState<MarketIndicatorStyleDraft>(initial)
+  const save = useSettingsPreview(draft, () =>
+    onApply(
+      presentation,
+      marketIndicatorStyleDraftPatch(initial, sanitizeMarketIndicatorStyleDraft(initial, draft)),
+    ),
+  )
 
   const usesDistinctSeriesColors =
     presentation.color === undefined && marketIndicatorUsesDistinctSeriesColors(seriesColors)
@@ -350,9 +362,8 @@ function MarketIndicatorStyleDialogBody({
           type="button"
           size="sm"
           onClick={() => {
-            const sanitized = sanitizeMarketIndicatorStyleDraft(initial, draft)
-            setDraft(sanitized)
-            onSubmit(marketIndicatorStyleDraftPatch(initial, sanitized))
+            save()
+            onCancel()
           }}
         >
           Save
@@ -377,12 +388,15 @@ export function MarketIndicatorStyleDialog({
 }: MarketIndicatorStyleDialogProps) {
   const label = indicatorId ? MARKET_INDICATOR_DEFINITIONS[indicatorId].label : 'Indicator'
 
-  const handleSave = (patch: MarketIndicatorStyleDraftPatch) => {
+  const applyPatch = (
+    saved: MarketIndicatorPresentation,
+    patch: MarketIndicatorStyleDraftPatch,
+  ) => {
     if (!indicatorId) return
     if (Object.keys(patch.presentation).length > 0) {
-      const next: MarketIndicatorPresentation = { ...presentation, ...patch.presentation }
+      const next: MarketIndicatorPresentation = { ...saved, ...patch.presentation }
       const series = mergeMarketIndicatorSeriesStyles(
-        presentation.series,
+        saved.series,
         patch.presentation.series,
       )
       if (series) {
@@ -395,7 +409,6 @@ export function MarketIndicatorStyleDialog({
     if (patch.rsi && onRsiSettingsChange) {
       onRsiSettingsChange(patch.rsi)
     }
-    onOpenChange(false)
   }
 
   return (
@@ -428,7 +441,7 @@ export function MarketIndicatorStyleDialog({
             rsiSettings={rsiSettings}
             sessionVwapSeriesInputs={sessionVwapSeriesInputs}
             onCancel={() => onOpenChange(false)}
-            onSubmit={handleSave}
+            onApply={applyPatch}
           />
         ) : null}
       </DialogContent>

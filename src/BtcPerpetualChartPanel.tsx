@@ -23,6 +23,7 @@ import {
 import { applyChartLiveCandle, type ChartSeriesBundle } from '@/market/applyChartLiveCandle'
 import { resolveChartIndicatorSeriesPlan } from '@/market/chartIndicatorSeriesPlan'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
+import { saveSetting } from '@/lib/settingsPreview'
 import { candleColorsStore, type CandleColors } from '@/market/candleColors'
 import {
   btcPerpetualCandleSeriesColorOptions,
@@ -316,6 +317,7 @@ import { isEditableKeyboardTarget } from '@/screenNavigationShortcuts'
 import { EMA_PERIODS } from '@/market/ema'
 import {
   applyMarketIndicatorPresentationToBundle,
+  captureMarketIndicatorStyles,
   syncWidgetMarketIndicatorPresentations,
 } from '@/market/marketIndicatorPresentationApply'
 import {
@@ -1595,11 +1597,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   }, [fixedRangeVolumeProfileRuntimeById])
 
   const persistFixedRangeVolumeProfileInstances = useCallback(
-    (next: FixedRangeVolumeProfileInstance[]) => {
+    function apply(next: FixedRangeVolumeProfileInstance[]) {
       const sanitized = sanitizeFixedRangeVolumeProfileInstances(next)
+      const previous = fixedRangeVolumeProfileInstancesRef.current
       fixedRangeVolumeProfileInstancesRef.current = sanitized
       setFixedRangeVolumeProfileInstances(sanitized)
-      saveWidgetFixedRangeVolumeProfileInstances(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetFixedRangeVolumeProfileInstances(panelId, sanitized),
+        () => apply(previous),
+      )
       fixedRangeVolumeProfileToolControllerRef.current?.sync()
       return sanitized
     },
@@ -1607,11 +1613,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const persistRectangleInstances = useCallback(
-    (next: RectangleInstance[]) => {
+    function apply(next: RectangleInstance[]) {
       const sanitized = sanitizeRectangleInstances(next)
+      const previous = rectangleInstancesRef.current
       rectangleInstancesRef.current = sanitized
       setRectangleInstances(sanitized)
-      saveWidgetRectangleInstances(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetRectangleInstances(panelId, sanitized),
+        () => apply(previous),
+      )
       rectangleToolControllerRef.current?.sync()
       rectangleSeriesAttachmentRef.current?.update()
       return sanitized
@@ -1620,11 +1630,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const persistLineInstances = useCallback(
-    (next: LineInstance[]) => {
+    function apply(next: LineInstance[]) {
       const sanitized = sanitizeLineInstances(next)
+      const previous = lineInstancesRef.current
       lineInstancesRef.current = sanitized
       setLineInstances(sanitized)
-      saveWidgetLineInstances(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetLineInstances(panelId, sanitized),
+        () => apply(previous),
+      )
       lineToolControllerRef.current?.sync()
       lineSeriesAttachmentRef.current?.update()
       return sanitized
@@ -1633,11 +1647,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const persistAnchoredVwapInstances = useCallback(
-    (next: AnchoredVwapInstance[]) => {
+    function apply(next: AnchoredVwapInstance[]) {
       const sanitized = sanitizeAnchoredVwapInstances(next)
+      const previous = anchoredVwapInstancesRef.current
       anchoredVwapInstancesRef.current = sanitized
       setAnchoredVwapInstances(sanitized)
-      saveWidgetAnchoredVwapInstances(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetAnchoredVwapInstances(panelId, sanitized),
+        () => apply(previous),
+      )
       const chart = chartRef.current
       const bundle = seriesRef.current
       if (chart && bundle) {
@@ -2214,9 +2232,14 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const handleLiquidationSettingsChange = useCallback(
-    (next: AggregatedLiquidationsSettings) => {
-      saveWidgetLiquidationsSettings(panelId, next)
+    function apply(next: AggregatedLiquidationsSettings) {
+      const previous = liquidationSettingsRef.current
+      liquidationSettingsRef.current = next
       setLiquidationSettings(next)
+      saveSetting(
+        () => saveWidgetLiquidationsSettings(panelId, next),
+        () => apply(previous),
+      )
     },
     [panelId],
   )
@@ -2230,11 +2253,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
    * is read: raising, and lowering inside the fetched band, issue no request.
    */
   const handleLiquidationEventMarksSettingsChange = useCallback(
-    (next: LiquidationEventMarksSettings) => {
+    function apply(next: LiquidationEventMarksSettings) {
       if (liquidationEventMarksSettingsEqual(liquidationEventMarksSettingsRef.current, next)) {
         return
       }
-      saveWidgetLiquidationEventMarksSettings(panelId, next)
+      const previous = liquidationEventMarksSettingsRef.current
+      saveSetting(
+        () => saveWidgetLiquidationEventMarksSettings(panelId, next),
+        () => apply(previous),
+      )
       liquidationEventMarksSettingsRef.current = next
       setLiquidationEventMarksSettings(next)
       // A filter/side change can remove the mark under the pointer; the readout
@@ -2245,9 +2272,13 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const handlePriceLevelSettingsSave = useCallback(
-    (kind: PriceLevelKind, next: LiquidationLevelsSettings) => {
+    function apply(kind: PriceLevelKind, next: LiquidationLevelsSettings) {
       if (liquidationLevelsSettingsEqual(priceLevelSettingsRef.current[kind], next)) return
-      saveWidgetPriceLevelsSettings(panelId, kind, next)
+      const previous = priceLevelSettingsRef.current[kind]
+      saveSetting(
+        () => saveWidgetPriceLevelsSettings(panelId, kind, next),
+        () => apply(kind, previous),
+      )
       priceLevelSettingsRef.current = {
         ...priceLevelSettingsRef.current,
         [kind]: next,
@@ -2259,9 +2290,20 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   const handleMarketIndicatorPresentationChange = useCallback(
     (indicatorId: MarketIndicatorId, presentation: MarketIndicatorPresentation) => {
-      setMarketIndicatorPresentation(presentation)
-      saveWidgetMarketIndicatorPresentation(panelId, indicatorId, presentation)
       const bundle = seriesRef.current
+      // A preview never writes, so storage still holds what to go back to.
+      const saved = loadWidgetMarketIndicatorPresentation(panelId, indicatorId)
+      const restoreStyles = bundle
+        ? captureMarketIndicatorStyles(bundle, indicatorId, saved)
+        : () => {}
+      setMarketIndicatorPresentation(presentation)
+      saveSetting(
+        () => saveWidgetMarketIndicatorPresentation(panelId, indicatorId, presentation),
+        () => {
+          setMarketIndicatorPresentation(saved)
+          restoreStyles()
+        },
+      )
       if (bundle) {
         applyMarketIndicatorPresentationToBundle(bundle, indicatorId, presentation)
       }
@@ -2321,11 +2363,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const persistRollingVwapInstances = useCallback(
-    (next: RollingVwapInstance[]) => {
+    function apply(next: RollingVwapInstance[]) {
       const sanitized = persistRollingVwapPanelInstances(next)
+      const previous = rollingVwapInstancesRef.current
       rollingVwapInstancesRef.current = sanitized
       setRollingVwapInstances(sanitized)
-      saveWidgetRollingVwapInstances(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetRollingVwapInstances(panelId, sanitized),
+        () => apply(previous),
+      )
       return sanitized
     },
     [panelId],
@@ -2413,6 +2459,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     (nextSettings: ReturnType<typeof createDefaultRollingVwapSettings>) => {
       const instanceId = editingRollingVwapInstanceId
       if (!instanceId) return
+      const previous = findRollingVwapInstance(rollingVwapInstancesRef.current, instanceId)
       const next = persistRollingVwapInstances(
         saveRollingVwapPanelInstanceSettings(
           rollingVwapInstancesRef.current,
@@ -2420,10 +2467,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           nextSettings,
         ),
       )
-      const bundle = seriesRef.current
-      const instance = findRollingVwapInstance(next, instanceId)
-      const chartBundle = bundle?.rollingVwaps.get(instanceId)
-      if (bundle && instance && chartBundle) {
+      const showOnChart = (instance: RollingVwapInstance | null | undefined) => {
+        const bundle = seriesRef.current
+        const chartBundle = bundle?.rollingVwaps.get(instanceId)
+        if (!bundle || !instance || !chartBundle) return
         applyRollingVwapInstanceSettingsToChart(
           chartBundle,
           instance,
@@ -2431,7 +2478,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         )
         applyRollingVwapInstanceHistory(bundle, candlesRef.current, instance)
       }
-      setEditingRollingVwapInstanceId(null)
+      showOnChart(findRollingVwapInstance(next, instanceId))
+      // The record itself is written (or put back) by the persist call above.
+      saveSetting(() => {}, () => showOnChart(previous))
     },
     [editingRollingVwapInstanceId, persistRollingVwapInstances],
   )
@@ -2585,11 +2634,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const handleRsiSettingsChange = useCallback(
-    (next: RsiSettings) => {
+    function apply(next: RsiSettings) {
       const sanitized = sanitizeRsiSettings(next)
+      const previous = rsiSettingsRef.current
       rsiSettingsRef.current = sanitized
       setRsiSettings(sanitized)
-      saveWidgetRsiSettings(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetRsiSettings(panelId, sanitized),
+        () => apply(previous),
+      )
       const bundle = seriesRef.current
       if (!bundle?.rsi) return
       applyRsiPaneSettings(bundle.rsi, sanitized)
@@ -2599,12 +2652,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const handleRollingVwapDistanceSettingsSave = useCallback(
-    (next: RollingVwapDistanceSettings) => {
+    function apply(next: RollingVwapDistanceSettings) {
       const sanitized = sanitizeRollingVwapDistanceSettings(next)
       const previous = rollingVwapDistanceSettingsRef.current
       rollingVwapDistanceSettingsRef.current = sanitized
       setRollingVwapDistanceSettings(sanitized)
-      saveWidgetRollingVwapDistanceSettings(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetRollingVwapDistanceSettings(panelId, sanitized),
+        () => apply(previous),
+      )
       const bundle = seriesRef.current
       if (!bundle?.rollingVwapDistance) return
       // Threshold/glow/line changes move the fills' baseValues, the level lines
@@ -2718,10 +2774,14 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   const persistPositionMarkerSettings = useCallback(
-    (next: PositionMarkerSettings) => {
+    function apply(next: PositionMarkerSettings) {
       const sanitized = sanitizePositionMarkerSettings(next)
+      const previous = positionMarkerSettingsRef.current
       positionMarkerSettingsRef.current = sanitized
-      saveWidgetMarketPositionMarkerSettings(panelId, sanitized)
+      saveSetting(
+        () => saveWidgetMarketPositionMarkerSettings(panelId, sanitized),
+        () => apply(previous),
+      )
       setPositionMarkerSettings(sanitized)
       if (sanitized.enabled) return
       // Markers are OFF: drop the fills that only exist to render them.

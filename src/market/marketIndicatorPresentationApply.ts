@@ -1,4 +1,4 @@
-import type { LineSeriesPartialOptions } from 'lightweight-charts'
+import type { ISeriesApi, LineSeriesPartialOptions } from 'lightweight-charts'
 import type { ChartSeriesBundle } from './applyChartLiveCandle.ts'
 import {
   MARKET_INDICATOR_IDS,
@@ -251,6 +251,59 @@ export function applyMarketIndicatorPresentationToBundle(
       const unreachable: never = indicatorId
       return unreachable
     }
+  }
+}
+
+function styledLineSeries(
+  bundle: ChartSeriesBundle,
+  indicatorId: MarketIndicatorId,
+): readonly ISeriesApi<'Line'>[] {
+  const sessionSeries = (lines: SessionVwapLineSeriesBundle<VwapChartSeriesKey>) =>
+    VWAP_CHART_SERIES_KEYS.map((key) => lines.byKey[key])
+  switch (indicatorId) {
+    case 'triple-ema':
+      return bundle.emas
+    case 'dual-ema':
+      return [bundle.ema100, bundle.ema200]
+    case 'daily-vwap':
+      return sessionSeries(bundle.dailyVwap)
+    case 'weekly-vwap':
+      return sessionSeries(bundle.weeklyVwap)
+    case 'monthly-vwap':
+      return sessionSeries(bundle.monthlyVwap)
+    case 'quarterly-vwap':
+      return sessionSeries(bundle.quarterlyVwap)
+    case 'yearly-vwap':
+      return sessionSeries(bundle.yearlyVwap)
+    case 'rsi':
+      return bundle.rsi ? [bundle.rsi.series] : []
+    default:
+      return []
+  }
+}
+
+/**
+ * Remember how an indicator looks now. A presentation without an override leaves
+ * the series alone, so applying the old one again could not undo a preview.
+ */
+export function captureMarketIndicatorStyles(
+  bundle: ChartSeriesBundle,
+  indicatorId: MarketIndicatorId,
+  savedPresentation: MarketIndicatorPresentation,
+): () => void {
+  const lines = styledLineSeries(bundle, indicatorId).map((series) => {
+    const { color, lineWidth, lineStyle } = series.options()
+    return { series, options: { color, lineWidth, lineStyle } }
+  })
+  const rsi = indicatorId === 'rsi' ? bundle.rsi : null
+  const rsiLine = rsi && { color: rsi.lineColor, opacityPercent: rsi.lineOpacityPercent }
+  return () => {
+    for (const { series, options } of lines) series.applyOptions(options)
+    if (rsi && rsiLine) {
+      rsi.lineColor = rsiLine.color
+      rsi.lineOpacityPercent = rsiLine.opacityPercent
+    }
+    applySessionVwapBandFillPresentation(bundle, indicatorId, savedPresentation)
   }
 }
 
