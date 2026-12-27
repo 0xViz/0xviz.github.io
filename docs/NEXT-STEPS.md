@@ -11,7 +11,7 @@ Make 0xDeck a market research workspace canvas where users can combine built-in 
 3. Multi-instance widgets ✅
 4. Custom widget path — [templates/widget/](../templates/widget/README.md), [WIDGET-GUIDE](./WIDGET-GUIDE.md), [WIDGET-STANDARD](./WIDGET-STANDARD.md) ✅
 5. BTC Perpetual — REST + WebSocket klines, indicators, rolling VWAP overlays, FRVP / rectangle / line tools ✅
-6. Workspace screen navigation — `m` then `1`–`9`, plus a global Screen Lock (ON/OFF) header toggle ✅
+6. Workspace screen navigation — `m` then `1`–`9`, plus a global Screen Lock (ON/OFF) toggle in the right-side bar ✅
 
 ## Remaining
 

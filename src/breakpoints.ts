@@ -1,6 +1,10 @@
+/** Width the right-side screen bar takes from the grid (24px buttons + 16px padding). */
+const SCREEN_BAR_WIDTH = 40
+
+/** Grid widths; windows of 1200px and 768px still start the lg and md layouts. */
 export const BREAKPOINTS = {
-  lg: 1200,
-  md: 768,
+  lg: 1200 - SCREEN_BAR_WIDTH,
+  md: 768 - SCREEN_BAR_WIDTH,
   sm: 0,
 } as const
 

@@ -67,6 +67,12 @@ test('compact header controls expose names, tooltips, active state, and retained
 
   const screenGroup = page.getByRole('group', { name: 'Screen navigation' })
   await expect(screenGroup).toBeVisible()
+  // The screen buttons are a vertical bar beside the workspace, not part of the header.
+  await expect(page.locator('header').getByRole('button', { name: /Screen/ })).toHaveCount(0)
+  const bar = (await screenGroup.boundingBox())!
+  const workspace = (await page.locator('main.workspace-scroller').boundingBox())!
+  expect(bar.height).toBeGreaterThan(bar.width * 4)
+  expect(bar.x).toBeGreaterThanOrEqual(workspace.x + workspace.width)
 
   for (let screenNumber = 1; screenNumber <= 5; screenNumber += 1) {
     const button = page.getByRole('button', { name: `Go to Screen ${screenNumber}` })

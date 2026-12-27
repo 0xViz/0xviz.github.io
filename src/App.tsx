@@ -534,7 +534,103 @@ function App() {
         </div>
 
         <div className="ml-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-2 md:shrink-0">
-          <ButtonGroup aria-label="Screen navigation" className="shrink-0">
+          <ThemeSelect value={theme} onChange={handleThemeChange} />
+          <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <main ref={containerRef} className="workspace-scroller min-w-0 flex-1 overflow-auto p-1.5">
+          <div
+            className="workspace-screens"
+            style={workspaceExtentHeight > 0 ? { minHeight: workspaceExtentHeight } : undefined}
+          >
+            {mounted && width > 0 && visiblePanels.length > 0 && (
+              <ResponsiveGridLayout
+                // Remounting per workspace discards in-flight drag/resize state of the previous one.
+                key={activeWorkspaceId}
+                layouts={workspace.layouts}
+                width={width}
+                breakpoints={BREAKPOINTS}
+                cols={COLS}
+                rowHeight={ROW_HEIGHT}
+                margin={[8, 8]}
+                compactor={OVERLAP_COMPACTOR}
+                dragConfig={{
+                  enabled: true,
+                  handle: '.panel-drag-handle',
+                  cancel: '.panel-close, .panel-controls',
+                }}
+                resizeConfig={{ enabled: true, handles: RESIZE_HANDLES }}
+                onLayoutChange={handleLayoutChange}
+                onDragStart={handleDragStart}
+                onDragStop={handleDragStop}
+                onResizeStart={handleResizeStart}
+                onResizeStop={handleResizeStop}
+              >
+                {visiblePanels.map((panel) => {
+                  const definition = getWidgetDefinitionForInstance(panel.id)
+                  if (!definition) return null
+
+                  return (
+                  <Card
+                    key={panel.id}
+                    size="sm"
+                    className="group/panel h-full gap-0 py-0"
+                    style={{ zIndex: panelZIndex(panel.id) }}
+                  >
+                    <CardHeader
+                      className="panel-drag-handle !flex cursor-grab items-center gap-1.5 px-2 pb-1 pt-1.5 active:cursor-grabbing"
+                    >
+                      {!definition.hideHeaderTitle && (
+                        <CardTitle className="min-w-0 max-w-[30%] shrink truncate text-xs font-semibold">
+                          {panelDisplayTitle(panel, visiblePanels)}
+                        </CardTitle>
+                      )}
+                      {widgetHasHeaderControls(definition) && (
+                        <MemoPanelHeaderControls panelId={panel.id} />
+                      )}
+                      <CardAction className="!col-start-auto !row-span-1 !row-start-auto ml-auto shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="panel-close cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100"
+                          aria-label={`${panel.title} panelini kapat`}
+                          onClick={() => handleRemovePanel(panel.id)}
+                        >
+                          <XIcon />
+                        </Button>
+                      </CardAction>
+                    </CardHeader>
+                    <CardContent className="panel-body min-h-0 flex-1 overflow-auto px-2 pb-2 pt-0">
+                      <PanelWidgetBody
+                        component={definition.component}
+                        panelId={panel.id}
+                        headerSettings={definition.headerSettings}
+                      />
+                    </CardContent>
+                  </Card>
+                  )
+                })}
+              </ResponsiveGridLayout>
+            )}
+
+            {mounted && visiblePanels.length === 0 && (
+              <p className="mx-auto my-8 text-center text-sm text-muted-foreground">
+                Widget eklemek için üstteki Widgets menüsünü kullan
+              </p>
+            )}
+          </div>
+        </main>
+
+        {/* Right-hand counterpart of the header; the top padding lines it up with the first panel. */}
+        <aside className="flex shrink-0 flex-col items-center overflow-y-auto pt-3.5 pr-3 pb-2 pl-1">
+          <ButtonGroup
+            orientation="vertical"
+            aria-label="Screen navigation"
+            className="shrink-0"
+          >
             {HEADER_SCREEN_INDEXES.map((screenIndex) => {
               const screenNumber = screenIndex + 1
               const isActive = activeScreenIndex === screenIndex
@@ -554,7 +650,7 @@ function App() {
                       <span aria-hidden="true">{HEADER_SCREEN_NUMERALS[screenIndex]}</span>
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Go to Screen {screenNumber}</TooltipContent>
+                  <TooltipContent side="left">Go to Screen {screenNumber}</TooltipContent>
                 </Tooltip>
               )
             })}
@@ -571,97 +667,11 @@ function App() {
                   {screenLock ? <LockIcon /> : <LockOpenIcon />}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}</TooltipContent>
+              <TooltipContent side="left">{SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}</TooltipContent>
             </Tooltip>
           </ButtonGroup>
-          <ThemeSelect value={theme} onChange={handleThemeChange} />
-          <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
-        </div>
-      </header>
-
-      <main ref={containerRef} className="workspace-scroller min-h-0 flex-1 overflow-auto p-1.5">
-        <div
-          className="workspace-screens"
-          style={workspaceExtentHeight > 0 ? { minHeight: workspaceExtentHeight } : undefined}
-        >
-          {mounted && width > 0 && visiblePanels.length > 0 && (
-            <ResponsiveGridLayout
-              // Remounting per workspace discards in-flight drag/resize state of the previous one.
-              key={activeWorkspaceId}
-              layouts={workspace.layouts}
-              width={width}
-              breakpoints={BREAKPOINTS}
-              cols={COLS}
-              rowHeight={ROW_HEIGHT}
-              margin={[8, 8]}
-              compactor={OVERLAP_COMPACTOR}
-              dragConfig={{
-                enabled: true,
-                handle: '.panel-drag-handle',
-                cancel: '.panel-close, .panel-controls',
-              }}
-              resizeConfig={{ enabled: true, handles: RESIZE_HANDLES }}
-              onLayoutChange={handleLayoutChange}
-              onDragStart={handleDragStart}
-              onDragStop={handleDragStop}
-              onResizeStart={handleResizeStart}
-              onResizeStop={handleResizeStop}
-            >
-              {visiblePanels.map((panel) => {
-                const definition = getWidgetDefinitionForInstance(panel.id)
-                if (!definition) return null
-
-                return (
-                <Card
-                  key={panel.id}
-                  size="sm"
-                  className="group/panel h-full gap-0 py-0"
-                  style={{ zIndex: panelZIndex(panel.id) }}
-                >
-                  <CardHeader
-                    className="panel-drag-handle !flex cursor-grab items-center gap-1.5 px-2 pb-1 pt-1.5 active:cursor-grabbing"
-                  >
-                    {!definition.hideHeaderTitle && (
-                      <CardTitle className="min-w-0 max-w-[30%] shrink truncate text-xs font-semibold">
-                        {panelDisplayTitle(panel, visiblePanels)}
-                      </CardTitle>
-                    )}
-                    {widgetHasHeaderControls(definition) && (
-                      <MemoPanelHeaderControls panelId={panel.id} />
-                    )}
-                    <CardAction className="!col-start-auto !row-span-1 !row-start-auto ml-auto shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="panel-close cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100"
-                        aria-label={`${panel.title} panelini kapat`}
-                        onClick={() => handleRemovePanel(panel.id)}
-                      >
-                        <XIcon />
-                      </Button>
-                    </CardAction>
-                  </CardHeader>
-                  <CardContent className="panel-body min-h-0 flex-1 overflow-auto px-2 pb-2 pt-0">
-                    <PanelWidgetBody
-                      component={definition.component}
-                      panelId={panel.id}
-                      headerSettings={definition.headerSettings}
-                    />
-                  </CardContent>
-                </Card>
-                )
-              })}
-            </ResponsiveGridLayout>
-          )}
-
-          {mounted && visiblePanels.length === 0 && (
-            <p className="mx-auto my-8 text-center text-sm text-muted-foreground">
-              Widget eklemek için üstteki Widgets menüsünü kullan
-            </p>
-          )}
-        </div>
-      </main>
+        </aside>
+      </div>
     </div>
     </WorkspaceScopeProvider>
     </WidgetSettingsProvider>

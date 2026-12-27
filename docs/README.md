@@ -55,7 +55,7 @@ measured values; never widen a Linux tolerance to make another platform pass.
 1. Add a widget: Notes, Market Times, **BTC Perp**
 2. Use the dropdowns in the BTC Perp header for exchange, interval, indicators and tools
 3. Drag, resize, stack panels — layout persists in `localStorage`
-4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the header **Screen Lock** button to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
+4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the **Screen Lock** button in the right-side bar to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
 
 **Create a reusable widget**
 
