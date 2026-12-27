@@ -6,12 +6,18 @@
  * the subscription identity, so two BTC Perp panels on the same symbol and
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
+ *
+ * Candle channels connect to the exchange directly; every other channel
+ * still goes through the backend relay.
  */
+import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
 import {
   createSharedStreamHub,
   type SharedStreamClient,
   type SharedStreamHandlers,
 } from '@/lib/streamSubscriptionRegistry'
+import { DirectKlineStreamClient } from '@/market/directKlineStream'
+import { parseMarketKlineChannel } from '@/market/types'
 import {
   WidgetStreamClient,
   type WidgetStreamConnectionState,
@@ -24,13 +30,18 @@ export type WidgetStreamSubscription = SharedStreamHandlers<
 >
 
 const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
-  createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> =>
-    new WidgetStreamClient({
+  createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
+    const kline = parseMarketKlineChannel(channel)
+    if (kline && MARKET_DATA_SOURCE === 'direct') {
+      return new DirectKlineStreamClient({ channel, ...kline, ...handlers })
+    }
+    return new WidgetStreamClient({
       channel,
       onMessage: handlers.onMessage,
       onStateChange: handlers.onStateChange,
       onError: handlers.onError,
-    }),
+    })
+  },
 })
 
 /**

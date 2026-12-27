@@ -87,6 +87,9 @@ async function waitForServer(url, timeoutMs = 120_000) {
   throw new Error(`server at ${url} did not start`)
 }
 
+// The workload mocks candles at the `/api` boundary; both servers inherit this.
+process.env.VITE_MARKET_DATA_SOURCE = 'relay'
+
 const servers = []
 
 function startServer(cwd, port, mode) {

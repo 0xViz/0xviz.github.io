@@ -20,7 +20,18 @@ import type { TimeRange } from '@/timeRangeStorage'
 
 import { MARKET_CHART_MIN_INITIAL_HISTORY_BARS } from '../market/chartInitialVisibleRange.ts'
 import { API_BASE } from './apiBase.ts'
+import { MARKET_DATA_SOURCE } from './marketDataSource.ts'
 import { createRequestCache } from '../lib/requestCache.ts'
+import {
+  fetchBinanceKlinesContext,
+  fetchBinanceKlinesHistory,
+  fetchBinanceKlinesLatest,
+} from '../market/binanceKlinesDirect.ts'
+import {
+  fetchHyperliquidKlinesContext,
+  fetchHyperliquidKlinesHistory,
+  fetchHyperliquidKlinesLatest,
+} from '../market/hyperliquidKlinesDirect.ts'
 
 const DEFAULT_BINANCE_KLINES_LIMIT = MARKET_CHART_MIN_INITIAL_HISTORY_BARS
 
@@ -39,6 +50,19 @@ const DEFAULT_BINANCE_KLINES_LIMIT = MARKET_CHART_MIN_INITIAL_HISTORY_BARS
  */
 const MARKET_READ_CACHE_TTL_MS = 30_000
 const marketReadCache = createRequestCache()
+
+const DIRECT_KLINES = {
+  binance: {
+    latest: fetchBinanceKlinesLatest,
+    context: fetchBinanceKlinesContext,
+    history: fetchBinanceKlinesHistory,
+  },
+  hyperliquid: {
+    latest: fetchHyperliquidKlinesLatest,
+    context: fetchHyperliquidKlinesContext,
+    history: fetchHyperliquidKlinesHistory,
+  },
+} as const
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -138,6 +162,9 @@ export async function fetchMarketKlines(
   limit = DEFAULT_BINANCE_KLINES_LIMIT,
   signal?: AbortSignal,
 ): Promise<MarketKlinesResponse> {
+  if (MARKET_DATA_SOURCE === 'direct') {
+    return DIRECT_KLINES[exchange].latest(interval, limit, { signal })
+  }
   const params = new URLSearchParams({
     interval,
     limit: String(limit),
@@ -161,7 +188,9 @@ export async function fetchMarketKlinesContext(
   signal?.throwIfAborted()
   const path = `${marketKlinesPath(exchange, `/${level}-context`)}?${params}`
   return marketReadCache.share(path, MARKET_READ_CACHE_TTL_MS, () =>
-    request<MarketKlinesResponse>(path),
+    MARKET_DATA_SOURCE === 'direct'
+      ? DIRECT_KLINES[exchange].context(level, interval)
+      : request<MarketKlinesResponse>(path),
   )
 }
 
@@ -180,7 +209,9 @@ export async function fetchMarketKlinesHistory(
   signal?.throwIfAborted()
   const path = `${marketKlinesPath(exchange, '/history')}?${params}`
   return marketReadCache.share(path, MARKET_READ_CACHE_TTL_MS, () =>
-    request<MarketKlinesResponse>(path),
+    MARKET_DATA_SOURCE === 'direct'
+      ? DIRECT_KLINES[exchange].history(interval, beforeEpochSeconds)
+      : request<MarketKlinesResponse>(path),
   )
 }
 

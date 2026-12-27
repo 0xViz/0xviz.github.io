@@ -91,11 +91,11 @@ Add widgets, then use the header dropdowns on each panel to set dataset, columns
 
 Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Exchange** picker. The panel header shows only its dropdowns (**Exchange | Timeframes | Indicators | Tools**) — no static `BTC Perp` title. One **global read-only wallet** chosen in the app header (next to the workspace icons) supplies Entry/Close **Position Markers** on the existing candle series for every panel in every workspace:
 
-- **Binance USD-M `BTCUSDT`** (default, unchanged) — REST klines + WebSocket relay.
-- **Hyperliquid `BTC`** — `POST /info` `candleSnapshot` REST klines + WebSocket candle subscription relay. Fills come from a read-only Hyperliquid account address (`userFills` / `userFillsByTime`); the built-in address is the default.
+- **Binance USD-M `BTCUSDT`** (default) — the browser reads candles directly from Binance's public REST and WebSocket endpoints; no backend is needed. A dropped connection retries until it is back and first loads the candles it missed.
+- **Hyperliquid `BTC`** — `POST /info` `candleSnapshot` REST klines + WebSocket candle subscription, also read directly by the browser with the same reconnect behaviour. Fills come from a read-only Hyperliquid account address (`userFills` / `userFillsByTime`); the built-in address is the default.
 - **Wallet: Lighter** — public Lighter mainnet REST (`/api/v1/account`, `/api/v1/trades`, market id `1` = BTC perp) from the browser. No wallet connection, signature, API key or trading permission. Lighter adds **markers only**; it is not a candle exchange.
 
-Historical klines and VWAP context come from the backend REST API; candle updates use the backend WebSocket relay for the selected exchange (see [backend/README.md](backend/README.md)). Exchange selection is per widget instance and persisted under `0xdeck-widget-market-exchanges` (default `binance` when unset/invalid).
+Klines, VWAP context and live candles of both exchanges are fetched directly (`src/market/binanceKlinesDirect.ts`, `src/market/hyperliquidKlinesDirect.ts`, `src/market/directKlineStream.ts`). The fixed-range volume profile, liquidations and Hyperliquid account fills still use the backend REST API and WebSocket relay. `VITE_MARKET_DATA_SOURCE=relay` routes candles through the backend again; the Playwright and perf suites use it because they mock `/api` (see [backend/README.md](backend/README.md)). Exchange selection is per widget instance and persisted under `0xdeck-widget-market-exchanges` (default `binance` when unset/invalid).
 
 ![0xDeck BTC Perpetual widget preview](docs/0xdeck-btc-perp-widget-preview.png)
 
