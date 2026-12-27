@@ -2,14 +2,12 @@ name: PR preview publish
 
 on:
   workflow_run:
-    workflows: ["PR preview build"]
+    workflows: ["PR preview build", "Deploy GitHub Pages"]
     types: [completed]
-  pull_request_target:
-    types: [closed]
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Merged pull request number whose preview should be retired
+        description: Merged pull request number whose verified preview should be retired
         required: true
         type: string
 
@@ -17,13 +15,14 @@ permissions:
   contents: read
 
 env:
+  PREVIEW_REPO: 0xAnre/0xviz-previews
   PREVIEW_REPO_NAME: 0xviz-previews
   PREVIEW_URL_BASE: https://0xanre.github.io/0xviz-previews
 
 jobs:
   publish:
     name: Publish preview
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'PR preview build' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       pr_number: ${{ steps.resolve.outputs.pr_number }}
@@ -280,57 +279,168 @@ jobs:
           exit 1
 
   cleanup:
-    name: Retire merged preview
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true) || github.event_name == 'workflow_dispatch'
+    name: Retire verified merged preview
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Deploy GitHub Pages') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       pr_number: ${{ steps.resolve.outputs.pr_number }}
       head_sha: ${{ steps.resolve.outputs.head_sha }}
+      deploy_sha: ${{ steps.resolve.outputs.deploy_sha }}
       changed: ${{ steps.update.outputs.retired }}
+      blocked: ${{ steps.resolve.outputs.blocked }}
+      blocker_url: ${{ steps.resolve.outputs.blocker_url }}
     permissions:
+      actions: read
       contents: read
       issues: write
       pull-requests: write
     steps:
-      - name: Resolve cleanup target
+      - name: Resolve verified cleanup target
         id: resolve
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
           INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_HTML_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            PR_NUMBER="$INPUT_PR_NUMBER"
-            if ! printf '%s' "$PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'; then
-              echo "::error::pr_number must be a positive canonical integer"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          verify_live() {
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${1}/jobs?per_page=100" |
+              jq -e '[.jobs[]?.steps[]? | select(.name == "Verify live production deployment" and .conclusion == "success")] | length > 0' >/dev/null
+          }
+          preview_exists() {
+            local out kind
+            if ! out=$(gh api "repos/${PREVIEW_REPO}/contents/pr-${1}?ref=main" 2>&1); then
+              if printf '%s' "$out" | grep -q 'HTTP 404'; then
+                return 1
+              fi
+              echo "::error::Could not inspect preview repository path pr-${1}: ${out}"
               exit 1
             fi
-          else
-            PR_NUMBER="$EVENT_PR_NUMBER"
-          fi
-          if ! printf '%s' "$PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'; then
-            echo "::error::Invalid pull request number"
-            exit 1
-          fi
-          PR_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
-          STATE=$(printf '%s' "$PR_JSON" | jq -r '.state')
-          MERGED_AT=$(printf '%s' "$PR_JSON" | jq -r '.merged_at')
-          HEAD_SHA=$(printf '%s' "$PR_JSON" | jq -r '.head.sha')
-          if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ]; then
-            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "::error::PR #${PR_NUMBER} is not a merged pull request"
+            if ! kind=$(printf '%s' "$out" | jq -er '
+              if type == "array" and length > 0 then "dir"
+              elif type == "object" and .type == "file" then "file"
+              else error("unexpected Contents API response")
+              end
+            ' 2>/dev/null); then
+              echo "::error::Unexpected Contents API response for preview repository path pr-${1}"
               exit 1
             fi
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping preview cleanup because PR #${PR_NUMBER} is not merged (state=${STATE})"
-            exit 0
-          fi
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            [ "$kind" = "dir" ]
+          }
+          load_pr() {
+            PR_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
+            STATE=$(jq -r '.state' <<<"$PR_JSON")
+            MERGED_AT=$(jq -r '.merged_at' <<<"$PR_JSON")
+            BASE_REF=$(jq -r '.base.ref' <<<"$PR_JSON")
+            BASE_REPO=$(jq -r '.base.repo.full_name' <<<"$PR_JSON")
+            MERGE_SHA=$(jq -r '.merge_commit_sha' <<<"$PR_JSON")
+            HEAD_SHA=$(jq -r '.head.sha' <<<"$PR_JSON")
+          }
+          merged_to_main() {
+            [ "$STATE" = closed ] && [ "$MERGED_AT" != null ] && [ -n "$MERGED_AT" ] &&
+              [ "$BASE_REF" = main ] && [ "$BASE_REPO" = "$GITHUB_REPOSITORY" ]
+          }
+          emit_target() {
+            echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
+            if [ "$1" = true ]; then
+              echo "blocked=true" >> "$GITHUB_OUTPUT"
+              echo "blocker_url=$RUN_HTML_URL" >> "$GITHUB_OUTPUT"
+            else
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+              echo "blocked=false" >> "$GITHUB_OUTPUT"
+            fi
+            return 0
+          }
+          case "$EVENT_NAME" in
+            workflow_dispatch)
+              PR_NUMBER="${INPUT_PR_NUMBER:-}"
+              if ! printf '%s' "$PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'; then
+                echo "::error::pr_number must be a positive canonical integer"
+                exit 1
+              fi
+              load_pr
+              if ! merged_to_main; then
+                echo "::error::PR #${PR_NUMBER} is not a merged pull request targeting ${GITHUB_REPOSITORY}:main"
+                exit 1
+              fi
+              if ! printf '%s' "$MERGE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+                echo "::error::PR #${PR_NUMBER} has no valid merge commit SHA"
+                exit 1
+              fi
+              DEPLOY_SHA="$MERGE_SHA"
+              RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/pages.yml/runs?event=push&branch=main&head_sha=${DEPLOY_SHA}&per_page=100")
+              PROD_JSON=$(printf '%s' "$RUNS" | jq -c --arg sha "$DEPLOY_SHA" '[.workflow_runs[]? | select(.head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success")] | sort_by(.created_at) | last // empty')
+              if [ -z "$PROD_JSON" ]; then
+                echo "::error::No successful push-to-main production deployment found for merge commit ${DEPLOY_SHA}"
+                exit 1
+              fi
+              PROD_ID=$(printf '%s' "$PROD_JSON" | jq -r '.id')
+              PROD_URL=$(printf '%s' "$PROD_JSON" | jq -r '.html_url')
+              if ! verify_live "$PROD_ID"; then
+                echo "::error::Production run ${PROD_ID} does not include a successful live verification step"
+                exit 1
+              fi
+              if ! preview_exists "$PR_NUMBER"; then
+                echo "::notice::No preview directory exists for merged PR #${PR_NUMBER}; nothing to retire"
+                exit 0
+              fi
+              emit_target false
+              echo "::notice::Verified production run ${PROD_URL} for merged PR #${PR_NUMBER}; retiring preview"
+              ;;
+            workflow_run)
+              if [ "${RUN_NAME:-}" != "Deploy GitHub Pages" ] || [ "${RUN_EVENT:-}" != "push" ] || [ "${RUN_BRANCH:-}" != "main" ]; then
+                echo "::notice::Skipping preview cleanup for non-push-main production run (${RUN_NAME:-} event=${RUN_EVENT:-} branch=${RUN_BRANCH:-})"
+                exit 0
+              fi
+              DEPLOY_SHA="${RUN_HEAD_SHA:-}"
+              if ! printf '%s' "$DEPLOY_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+                echo "::error::Invalid production deployment commit SHA"
+                exit 1
+              fi
+              ASSOCIATED=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${DEPLOY_SHA}/pulls")
+              PR_LIST=$(printf '%s' "$ASSOCIATED" | jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$DEPLOY_SHA" '.[] | select(.state == "closed" and .merged_at != null and .merged_at != "" and .base.ref == "main" and .base.repo.full_name == $repo and .merge_commit_sha == $sha) | .number')
+              COUNT=$(printf '%s\n' "$PR_LIST" | grep -c . || true)
+              if [ "$COUNT" -eq 0 ]; then
+                echo "::notice::No merged pull request matches deployed commit ${DEPLOY_SHA}; skipping"
+                exit 0
+              fi
+              if [ "$COUNT" -ne 1 ]; then
+                echo "::error::Expected one merged pull request for deployed commit ${DEPLOY_SHA}, found ${COUNT}"
+                exit 1
+              fi
+              PR_NUMBER="$PR_LIST"
+              load_pr
+              if ! merged_to_main || [ "$MERGE_SHA" != "$DEPLOY_SHA" ]; then
+                echo "::error::PR #${PR_NUMBER} is not merged into main at deployed commit ${DEPLOY_SHA}"
+                exit 1
+              fi
+              if ! preview_exists "$PR_NUMBER"; then
+                echo "::notice::No preview directory exists for merged PR #${PR_NUMBER}; skipping"
+                exit 0
+              fi
+              if [ "${RUN_CONCLUSION:-}" != "success" ] || ! verify_live "$RUN_ID"; then
+                emit_target true
+                echo "::warning::Production deployment or live verification failed for merged PR #${PR_NUMBER} at ${DEPLOY_SHA}; preview retained"
+                exit 0
+              fi
+              emit_target false
+              ;;
+            *)
+              echo "::notice::Unsupported cleanup event ${EVENT_NAME:-}; skipping"
+              exit 0
+              ;;
+          esac
 
       - name: Require preview repository token
         if: steps.resolve.outputs.skip != 'true'
@@ -360,6 +470,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          DEPLOY_SHA: ${{ steps.resolve.outputs.deploy_sha }}
         run: |
           set -euo pipefail
           git -C "${GITHUB_WORKSPACE}/preview-site" config user.name "0xviz-preview-bot"
@@ -368,15 +480,17 @@ jobs:
             cd "${GITHUB_WORKSPACE}/preview-site"
             git fetch origin main
             git checkout -B main origin/main
-            rm -rf "pr-${PR_NUMBER}"
             PR_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
             STATE=$(printf '%s' "$PR_JSON" | jq -r '.state')
             MERGED_AT=$(printf '%s' "$PR_JSON" | jq -r '.merged_at')
-            if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ]; then
+            MERGE_SHA=$(printf '%s' "$PR_JSON" | jq -r '.merge_commit_sha')
+            LIVE_SHA=$(printf '%s' "$PR_JSON" | jq -r '.head.sha')
+            if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ] || [ "$MERGE_SHA" != "$DEPLOY_SHA" ] || [ "$LIVE_SHA" != "$HEAD_SHA" ]; then
               echo "retired=false" >> "$GITHUB_OUTPUT"
-              echo "::notice::Skipping preview cleanup because PR #${PR_NUMBER} is not merged before push (state=${STATE})"
+              echo "::notice::Skipping preview cleanup for PR #${PR_NUMBER}: merged state or commit no longer matches verified production deployment before push"
               exit 0
             fi
+            rm -rf "pr-${PR_NUMBER}"
             git add -A
             if git diff --cached --quiet; then
               echo "retired=true" >> "$GITHUB_OUTPUT"
@@ -395,7 +509,7 @@ jobs:
   record:
     name: Record reconciled preview status
     needs: [publish, cleanup]
-    if: always() && (needs.publish.outputs.changed == 'true' || needs.cleanup.outputs.changed == 'true')
+    if: always() && (needs.publish.outputs.changed == 'true' || needs.cleanup.outputs.changed == 'true' || needs.cleanup.outputs.blocked == 'true')
     runs-on: ubuntu-latest
     concurrency:
       group: 0xviz-pr-preview-status-${{ needs.publish.outputs.pr_number || needs.cleanup.outputs.pr_number || github.run_id }}
@@ -414,10 +528,17 @@ jobs:
           PUB_SHA: ${{ needs.publish.outputs.head_sha }}
           CLN_PR: ${{ needs.cleanup.outputs.pr_number }}
           CLN_SHA: ${{ needs.cleanup.outputs.head_sha }}
+          DEPLOY_SHA: ${{ needs.cleanup.outputs.deploy_sha }}
+          BLOCKED: ${{ needs.cleanup.outputs.blocked }}
+          BLOCKER_URL: ${{ needs.cleanup.outputs.blocker_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ "$PUBLISHED" = "true" ]; then
+          if [ "$BLOCKED" = "true" ]; then
+            ACTION=blocker
+            PR_NUMBER="$CLN_PR"
+            HEAD_SHA="$CLN_SHA"
+          elif [ "$PUBLISHED" = "true" ]; then
             ACTION=publish
             PR_NUMBER="$PUB_PR"
             HEAD_SHA="$PUB_SHA"
@@ -433,6 +554,7 @@ jobs:
           PR_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
           STATE=$(printf '%s' "$PR_JSON" | jq -r '.state')
           MERGED_AT=$(printf '%s' "$PR_JSON" | jq -r '.merged_at')
+          MERGE_SHA=$(printf '%s' "$PR_JSON" | jq -r '.merge_commit_sha')
           LIVE_SHA=$(printf '%s' "$PR_JSON" | jq -r '.head.sha')
           STATUS=""
           if [ "$ACTION" = "publish" ]; then
@@ -442,19 +564,26 @@ jobs:
               echo "::notice::Skipping publication status for PR #${PR_NUMBER}; cleanup job owns retirement status"
               exit 0
             fi
+          elif [ "$ACTION" = "blocker" ]; then
+            if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ] || [ "$MERGE_SHA" != "$DEPLOY_SHA" ]; then
+              echo "::notice::Skipping blocker report for PR #${PR_NUMBER}; merged state or merge commit changed"
+              exit 0
+            fi
+            STATUS=blocked
           else
-            if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ]; then
-              echo "::notice::Skipping retirement status for non-merged PR #${PR_NUMBER}"
+            if [ "$STATE" != "closed" ] || [ "$MERGED_AT" = "null" ] || [ -z "$MERGED_AT" ] || [ "$MERGE_SHA" != "$DEPLOY_SHA" ]; then
+              echo "::notice::Skipping retirement status for PR #${PR_NUMBER}; merged state or merge commit changed"
               exit 0
             fi
             STATUS=retired
           fi
+          update_preview_body() {
           if [ "$STATUS" = "active" ]; then
             PREVIEW_URL="${PREVIEW_URL_BASE}/pr-${PR_NUMBER}/"
             PREVIEW_LINE="Preview: ${PREVIEW_URL}"
           else
             PREVIEW_URL=""
-            PREVIEW_LINE="Preview: N/A — preview retired after merge"
+            PREVIEW_LINE="Preview: N/A — preview retired after verified production deployment"
           fi
           BODY_FILE="${RUNNER_TEMP}/pr-body-${PR_NUMBER}.md"
           gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > "$BODY_FILE"
@@ -475,6 +604,10 @@ jobs:
           PY
           jq -n --rawfile body "$BODY_FILE" '{body:$body}' | \
             gh api --method PATCH "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --input - >/dev/null
+          }
+          if [ "$STATUS" != "blocked" ]; then
+            update_preview_body
+          fi
           COMMENT_FILE="${RUNNER_TEMP}/preview-comment-${PR_NUMBER}.md"
           if [ "$STATUS" = "active" ]; then
             {
@@ -485,13 +618,28 @@ jobs:
               printf -- '- **Artifact:** %s%s/\n' "$PREVIEW_URL" "$HEAD_SHA"
               printf -- '- **Workflow run:** %s\n' "$RUN_URL"
               printf -- '- **Isolation:** separate public preview site; production is untouched.\n'
-              printf -- '- **Retention/cleanup:** retained until this PR is merged; confirmed merge removes only `pr-%s/`.\n' "$PR_NUMBER"
+              printf -- '- **Retention/cleanup:** retained until this PR is merged and its production deployment is live-verified; merge removes only `pr-%s/`.\n' "$PR_NUMBER"
             } > "$COMMENT_FILE"
+          elif [ "$STATUS" = "blocked" ]; then
+            {
+              printf '%s\n' '<!-- 0xviz-preview -->'
+              printf '### 0xViz PR preview — cleanup blocked\n\n'
+              printf 'Preview for PR #%s at head `%s` is retained because production deployment or live verification did not succeed for merge commit `%s`.\n\n' "$PR_NUMBER" "$HEAD_SHA" "$DEPLOY_SHA"
+              printf -- '- **Production deployment run:** %s\n' "$BLOCKER_URL"
+              printf -- '- **Preview (still served):** %s/pr-%s/\n' "$PREVIEW_URL_BASE" "$PR_NUMBER"
+              printf -- '- **Status:** blocked; no retired status was written and `pr-%s/` was not removed.\n' "$PR_NUMBER"
+            } > "$COMMENT_FILE"
+            {
+              printf '### 0xViz preview cleanup blocked\n\n'
+              printf -- '- PR #%s merge commit `%s`: production deployment or live verification failed.\n' "$PR_NUMBER" "$DEPLOY_SHA"
+              printf -- '- Preview retained at %s/pr-%s/.\n' "$PREVIEW_URL_BASE" "$PR_NUMBER"
+              printf -- '- Production run: %s\n' "$BLOCKER_URL"
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             {
               printf '%s\n' '<!-- 0xviz-preview -->'
               printf '### 0xViz PR preview — retired\n\n'
-              printf 'Preview for PR #%s at head `%s` was retired after confirmed merge. Only `pr-%s/` was removed; production was not touched.\n\n' "$PR_NUMBER" "$HEAD_SHA" "$PR_NUMBER"
+              printf 'Preview for PR #%s at head `%s` was retired after merged PR #%s and verified production deployment of `%s`. Only `pr-%s/` was removed; production was not touched.\n\n' "$PR_NUMBER" "$HEAD_SHA" "$PR_NUMBER" "$DEPLOY_SHA" "$PR_NUMBER"
               printf -- '- **Cleanup run:** %s\n' "$RUN_URL"
             } > "$COMMENT_FILE"
           fi
