@@ -83,7 +83,7 @@ eq(reloaded.snapshot().selection, undefined, 'restore does not invent a selectio
 reloaded.select({ drawingId: 'line-1' })
 same(reloaded.snapshot().selection, { drawingId: 'line-1' }, 'drawing selection updates snapshot')
 reloaded.updateSetting('line-1', 'color', 'var(--up)')
-same(reloaded.snapshot().drawings.find((drawing) => drawing.id === 'line-1')?.settings, { color: 'var(--up)', width: 2, opacity: 1, lineStyle: 'solid' }, 'settings edit merges one key while preserving other settings')
+same(reloaded.snapshot().drawings.find((drawing) => drawing.id === 'line-1')?.settings, { color: 'var(--up)', width: 1, opacity: 1, lineStyle: 'solid' }, 'settings edit merges one key while preserving other settings')
 reloaded.setVisible('line-1', false)
 eq(reloaded.snapshot().drawings.find((drawing) => drawing.id === 'line-1')?.visible, false, 'visibility toggle hides a drawing')
 const hiddenSnapshot = JSON.stringify(reloaded.snapshot().drawings)

@@ -30,7 +30,7 @@ const LABELS: Readonly<Record<string, string>> = {
   color: 'Color', width: 'Width', lineStyle: 'Line style', opacity: 'Opacity', bandColor: 'Band color', bandOpacity: 'Band opacity', bandMultiplier: 'Band multiplier',
   showBands: 'Show bands', valueAreaColor: 'Value area color', pocColor: 'POC color', levelColor: 'Level color', buckets: 'Buckets', valueAreaPercent: 'Value area %',
 }
-const LINE_STYLE_LABELS: Readonly<Record<DrawingLineStyle, string>> = { solid: 'Solid', dotted: 'Dotted' }
+const LINE_STYLE_LABELS: Readonly<Record<DrawingLineStyle, string>> = { solid: 'Line', dotted: 'Dot' }
 const FINITE = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
 const tokenLabel = (token: string): string => token.replace(/^var\(/, '').replace(/\)$/, '').replace(/^--/, '')
 

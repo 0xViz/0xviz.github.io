@@ -2,8 +2,8 @@ import type { AnalysisSettings, Drawing, DrawingHandle, DrawingPoint, DrawingToo
 import { DEFAULT_DRAWING_LINE_STYLE } from '../render.ts'
 
 export const LINE_TOOL_ID = 'line'
-/** Theme-token defaults: primary drawing stroke, 2 px width, full opacity, solid stroke. */
-export const LINE_DEFAULT_SETTINGS: AnalysisSettings = Object.freeze({ color: 'var(--chart-drawing)', width: 2, opacity: 1, lineStyle: DEFAULT_DRAWING_LINE_STYLE })
+/** Theme-token defaults: primary drawing stroke, 1 px width, full opacity, solid stroke. */
+export const LINE_DEFAULT_SETTINGS: AnalysisSettings = Object.freeze({ color: 'var(--chart-drawing)', width: 1, opacity: 1, lineStyle: DEFAULT_DRAWING_LINE_STYLE })
 
 export interface LineEndpoints { readonly start: DrawingPoint; readonly end: DrawingPoint }
 
