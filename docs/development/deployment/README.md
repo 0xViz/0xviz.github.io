@@ -1,9 +1,8 @@
 # GitHub Pages Deployment Readiness
 
-This document records the hosting decision and deployment preparation for the Official Web App
-distribution path. It covers readiness only: no repository transfer or rename, organization change,
-GitHub Pages setting, DNS change, workflow execution, live deployment, tag or release has been
-performed by this preparation.
+This document records the hosting decision and deployment behavior for the Official Web App
+distribution path. The official site is live at <https://0xviz.github.io>, and merges to `main`
+deploy it automatically with post-deploy live verification; earlier preparation notes are historical.
 
 ## Hosting decision and target
 
@@ -17,17 +16,10 @@ organization repository named `<organization>.github.io`. For the organization `
 `https://0xviz.github.io` therefore requires an organization Pages site repository named
 `0xviz.github.io` under the `0xViz` organization: `0xViz/0xviz.github.io`.
 
-The current repository is `0xAnre/0xViz`, not `0xViz/0xviz.github.io`. Enabling Pages on the current
-repository would produce a project site at `https://0xanre.github.io/0xViz/` (served from a subpath,
-which would also need a Vite `base` change), not the target root URL. Transferring the repository to
-the `0xViz` organization and renaming it to `0xviz.github.io` requires separate explicit user
-approval and is not performed here. The transfer and rename also affect remotes, clone URLs, issue
-and pull request links, repository settings and documentation references, so they need their own
-approved task.
-
-The free `0xViz` organization and the `0xviz.github.io` repository must exist, be owned by `0xViz`
-and be public before the exact target can be published. Creating or changing the organization or
-repository requires separate explicit user approval.
+The target is met by the public organization repository `0xViz/0xviz.github.io`, and the official
+site is live at `https://0xviz.github.io`. Historically, the repository was `0xAnre/0xViz` during
+readiness preparation and transfer/rename was pending; that prerequisite is superseded by the live
+site and is recorded here only as historical context.
 
 ### Free-plan and public-repository constraints
 
@@ -59,8 +51,7 @@ different base path, which is outside this target.
 
 The target is the GitHub Pages `github.io` host. No custom domain is assumed, no `CNAME` file is
 added and no DNS change is needed. GitHub provisions HTTPS for the `github.io` site; keep
-**Enforce HTTPS** enabled in repository Pages settings when Pages is enabled with separate
-approval. The target URL is `https://0xviz.github.io`.
+**Enforce HTTPS** enabled in repository Pages settings. The target URL is `https://0xviz.github.io`.
 
 ### SPA fallback and 404 considerations
 
@@ -75,22 +66,15 @@ runtime file is added because there are no client routes to preserve. If client-
 introduced later, revisit a 404 fallback or a dedicated Pages configuration in its own approved
 task.
 
-## Prepared workflow
+## Production workflow
 
-The workflow is in [`.github/workflows/pages.yml`](../../../.github/workflows/pages.yml). It is
-prepared but not executed and does not publish anything by itself.
+The production workflow is in [`.github/workflows/pages.yml`](../../../.github/workflows/pages.yml).
 
 ### Trigger policy
 
-The workflow is triggered only by `workflow_dispatch` (manual). It has no `push`, branch, tag,
-schedule or pull request trigger, so merging the workflow cannot deploy a site. A manual run also
-requires explicit user approval for the first live deployment and any later go-live.
-
-After the user explicitly approves live publishing, the approved change is to add a `push` trigger
-limited to the `main` branch (keeping `workflow_dispatch` as an override) and to approve live
-deployments through the `github-pages` environment gate. That workflow change, Pages enablement,
-environment protection and each go-live decision must be approved separately; no automatic
-deployment trigger is added in this task.
+The workflow runs automatically on `push` to `main` and keeps `workflow_dispatch` as manual recovery;
+it has no pull-request, tag, schedule or release trigger. Merging a PR to `main` therefore deploys
+production automatically, while a manual dispatch is explicit recovery and must pass live verification.
 
 ### Permissions and environment
 
@@ -103,9 +87,9 @@ Top-level permissions are minimal:
 | `id-token: write` | Obtain the short-lived OpenID Connect token used by Pages. |
 
 The job targets the `github-pages` environment and exposes the deployment URL from the
-`actions/deploy-pages` step output as the environment URL. Before a live deployment, the user
-should restrict the `github-pages` environment deployment branches to `main` and optionally configure
-required reviewers as an approval gate. The workflow uses only the standard `GITHUB_TOKEN` and the
+`actions/deploy-pages` step output as the environment URL. The `github-pages` environment should
+restrict deployments to `main` and may configure required reviewers. The workflow uses only the standard
+`GITHUB_TOKEN` and the
 Pages OpenID Connect token; it references no repository, organization or environment secrets and no
 untrusted input in `run` blocks. The checkout step sets `persist-credentials: false` because no later
 step needs stored Git credentials.
@@ -125,13 +109,18 @@ Actions are pinned to stable major tags:
 The workflow sets up Node.js `22` (satisfying the repository's Node.js 22.18 or newer requirement
 at the current 22.x release line), installs with `npm ci`, builds with `npm run build`, configures
 Pages metadata, uploads `dist/` as the Pages artifact and deploys it with `actions/deploy-pages`.
-`actions/configure-pages` keeps its default `enablement: false`, so the workflow does not enable
-Pages settings; the user enables Pages separately before the first approved live run. The workflow
-does not use a `pull_request_target` trigger, third-party actions, custom shell scripts or secrets.
+`actions/configure-pages` keeps its default `enablement: false`. The workflow uses no
+`pull_request_target` trigger, third-party actions or repository secrets.
 
-Concurrency uses the `pages` group with `cancel-in-progress: false`, which prevents simultaneous
-Pages deployments while allowing an in-progress deployment to finish. Manual-only triggering makes
-overlapping runs unlikely; this setting avoids cancelling a deployment mid-publish.
+After deployment, the same job runs a deterministic live verification against `https://0xviz.github.io/`:
+it extracts this run's root-relative `/assets/...` references from `dist/index.html`, confirms they
+exist locally, fetches the live entry and each asset over HTTPS and compares them byte-for-byte with
+the local build. Pages propagation uses a bounded retry (12 attempts, 10-second delay), and the
+workflow fails if live verification does not pass.
+
+Concurrency uses the `pages` group with `cancel-in-progress: false`, which serializes automatic
+merges to `main` and manual recovery runs, preventing simultaneous Pages deployments while allowing
+an in-progress deployment to finish.
 
 ### Cache and reproducibility
 
@@ -145,19 +134,22 @@ locked dependency tree at the triggered commit.
 
 The deployment assumes the Pages site is enabled with **Source: GitHub Actions** and, on the Free
 plan, a public repository. Making the repository private changes the availability constraint and
-is a separate decision. If the repository is not transferred or renamed as required, the
-deployed site is not the requested `https://0xviz.github.io` target. A failed or cancelled run does
-not replace the current live deployment; a Pages deployment is only updated when the artifact and
-deployment steps succeed. Deployment failures should be investigated and rerun only after the
-correct settings and approval are in place.
+is a separate decision. The target is met by the live `https://0xviz.github.io` site. A cancelled
+run, or a failure in the build, artifact upload or deployment steps, does not replace the current
+live deployment; the Pages deployment is only updated when the artifact and deployment steps
+succeed. Once `Deploy to GitHub Pages` completes, the new artifact is live: if the subsequent
+`Verify live production deployment` step fails, the run fails but the newly deployed artifact
+remains live with no automatic rollback (see
+[Post-deploy verification and rollback](#post-deploy-verification-and-rollback)). If production
+deployment or live verification fails for a merged PR, its isolated preview is retained and reported
+as a blocker instead of being retired; see [Pull request previews](../previews/README.md#mechanics).
 
 ## Pre-deploy verification checklist
 
-Before the first live deployment, and again before any later go-live, the user or approved release
-operator confirms:
+Before a manual recovery deployment or any hosting-setting change, the user or approved operator
+confirms:
 
-- The `0xViz/0xviz.github.io` repository requirement is met by a separately approved transfer and
-  rename, and the repository is public.
+- The `0xViz/0xviz.github.io` repository is public and Pages serves the official site from it.
 - Release gate #55 (release verification, license notices, release notes and readiness checklist)
   is complete for the chosen release candidate, with the exact commit SHA selected and approved for
   publication.
@@ -167,14 +159,15 @@ operator confirms:
   secrets, credentials or machine-specific paths are present in the repository or build inputs.
 - GitHub Pages is enabled for the repository with **Source: GitHub Actions** and **Enforce HTTPS**
   enabled, and the `github-pages` environment restricts deployment branches as intended.
-- The workflow file on the deployed branch still has manual-only triggering (unless automatic
-  deployment was separately approved), minimal permissions and no unexpected secret references.
+- The workflow file on `main` still has only `push`-to-`main` plus `workflow_dispatch` triggers,
+  minimal permissions and no unexpected secret references.
 - A local `npm run preview` smoke check of the production build passes, and the expected deployment
   commit SHA is recorded before dispatching the workflow.
 
 ## Post-deploy verification and rollback
 
-After an approved deployment, verify the live site:
+Each successful run already live-verifies the entry HTML and generated assets over HTTPS. For release
+acceptance, additionally verify in a browser:
 
 - `https://0xviz.github.io/` responds over HTTPS and serves the expected `index.html`.
 - The page loads its generated JavaScript, CSS and font assets from the same origin under the root
@@ -186,16 +179,17 @@ After an approved deployment, verify the live site:
 
 Rollback is manual and requires user approval. The operator can re-run a prior successful workflow
 run from the Actions history (which rebuilds and deploys that earlier commit), dispatch the workflow
-for an earlier approved commit, revert the bad commit on `main` and dispatch again after review, or
-disable GitHub Pages in repository settings to unpublish the site immediately. Uploaded workflow
+for an earlier approved commit, revert the bad commit on `main` and let automatic deployment (or a
+recovery dispatch) deploy it after review, or disable GitHub Pages in repository settings to unpublish
+the site immediately. Uploaded workflow
 artifacts are retained only for a short default period, so rollback should not rely on an expired
 stored artifact; re-running the workflow rebuilds from the selected commit.
 
 ## Release gate, license and approvals
 
 Release gate #55 covers release verification, license notices, release notes and the readiness
-checklist. No release or tag is created by this task, and live publishing waits for gate #55 and
-separate user approval. 0xViz remains under the MIT No Attribution license in
+checklist. Deployment creates no release or tag; release/tag publication remains a separate user
+decision. 0xViz remains under the MIT No Attribution license in
 [LICENSE](../../../LICENSE), with third-party notices preserved in
 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md) and the chart attribution described in
 [TradingView Lightweight Charts](../../../THIRD_PARTY_NOTICES.md#tradingview-lightweight-charts).
@@ -203,7 +197,7 @@ The current build does not copy `LICENSE` or `THIRD_PARTY_NOTICES.md` into `dist
 site must serve those notice files directly, adding them is a separate approved change and is not
 done here. The deployment must not replace or remove the repository license and notice files.
 
-The following user approvals are required before any corresponding action:
+Historically, before the 2026-12-27 go-live, the following approvals were required:
 
 1. **Organization and repository transfer/rename:** creating or changing the `0xViz` organization or
    repository, transferring `0xAnre/0xViz` to `0xViz`, and renaming it to `0xviz.github.io`.
@@ -217,8 +211,10 @@ The following user approvals are required before any corresponding action:
 5. **Custom domain or DNS changes:** not assumed for `https://0xviz.github.io`; any custom domain,
    DNS or certificate change needs separate explicit approval.
 
-No agent performs repository transfer or rename, organization changes, Pages enablement, workflow
-dispatch, live publishing, release creation or merge on the user's behalf.
+Current status: the official site is live, Pages enablement is complete, and the user approved
+automatic `push`-to-`main` deployment and verified preview cleanup gating in Issue #188. Remaining
+separate user decisions are custom domain/DNS changes and release/tag publication. Agents never
+merge, enable auto-merge, manually dispatch production/preview workflows, publish live or create tags.
 
 ## Related documentation and current status
 
@@ -234,6 +230,5 @@ dispatch, live publishing, release creation or merge on the user's behalf.
 
 The user-facing distribution documentation in
 [docs/user-guide/README.md](../../user-guide/README.md#official-web-app) and
-[docs/user-guide/hosting.md](../../user-guide/hosting.md) is not edited by this preparation task and
-continues to state that no official hosting target is selected or published; updating those pages
-belongs to a separately approved documentation change once the hosting decision is published.
+[docs/user-guide/hosting.md](../../user-guide/hosting.md) reflects the live official site and automatic
+verified deployment on merges to `main`.

@@ -1,14 +1,17 @@
 # 0xViz GitHub Pages Readiness — `https://0xviz.github.io`
 
-**Snapshot:** `2026-12-26`, final release candidate `a1ea496e178193fe40cc3acc8175284e4ca840f7` on `main`;
-PR #140 branch refreshed by merging `origin/main` (merge commit
-`3495868615f99d9cc443d9139e17655f0b7fe74f`) and updating these readiness documents. The approved minimum
-license/notice fixes are applied at the PR #140 head. This document records readiness only. **No
-repository transfer or rename, organization change, Pages enablement, workflow dispatch, live deployment,
-release/tag publication or credential handling has been performed.** See
-[release notes](release-notes.md), [release readiness checklist](release-readiness-checklist.md) and the
-detailed [GitHub Pages deployment readiness](../development/deployment/README.md) preparation (`#54` /
-PR #121).
+**Current snapshot:** `2026-12-27` (Issue `#188`, OPS-1). The official site is live at
+<https://0xviz.github.io>, and production deployment is automatic on `push` to `main` through
+[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) with deterministic post-deploy live
+verification. Merged PR previews retire only after that deployment and live verification succeed; failure
+retains the preview and reports a persistent blocker. This supersedes the historical manual-only/unexecuted
+state below.
+
+**Historical snapshot (`2026-12-26`):** final release candidate
+`a1ea496e178193fe40cc3acc8175284e4ca840f7` on `main`; the readiness-only observations below describe that
+earlier snapshot. See [release notes](release-notes.md),
+[release readiness checklist](release-readiness-checklist.md) and
+[GitHub Pages deployment readiness](../development/deployment/README.md) (`#54` / PR #121).
 
 ## Target and exact repository requirement
 
@@ -16,17 +19,14 @@ The hosting target is `https://0xviz.github.io` on the free `0xViz` organization
 organization site at `https://<organization>.github.io` only from a public organization repository named
 `<organization>.github.io`; the target therefore requires **`0xViz/0xviz.github.io`**.
 
-The current repository is **`0xAnre/0xViz`** (verified public at snapshot), not `0xViz/0xviz.github.io`.
-Enabling Pages on the current repository would produce a project site at `https://0xanre.github.io/0xViz/`
-served from a subpath (and would require a Vite `base` change), not the target root URL. Transfer to the
-`0xViz` organization and rename to `0xviz.github.io` require separate explicit user approval and a
-separately approved task because they affect remotes, clone URLs, issue/PR links, settings and
-documentation references.
+The target is met by the public organization repository **`0xViz/0xviz.github.io`**, and the site is
+live at `https://0xviz.github.io`. Historically at the `2026-12-26` snapshot the repository was
+`0xAnre/0xViz` and transfer/rename was pending; that prerequisite is superseded by the live site.
 
-## Read-only status checks at final-candidate snapshot
+## Historical read-only status checks at final-candidate snapshot
 
-Checked read-only via GitHub API while refreshing these docs at the final-candidate snapshot
-(2026-12-26):
+Checked read-only via GitHub API at the historical `2026-12-26` snapshot; the live site and automatic
+deployment supersede these preparation-time observations:
 
 - Current repository `0xAnre/0xViz`: public, default branch `main`.
 - GitHub Pages API lookup for `0xAnre/0xViz`: HTTP 404 — Pages is **not enabled**.
@@ -76,24 +76,24 @@ Checked read-only via GitHub API while refreshing these docs at the final-candid
   locally, as noted in the checklist). No SPA rewrite or `404.html` fallback is required for the current
   app; revisit only if client-side routing is introduced later.
 
-## Prepared manual-only workflow
+## Current production workflow (automatic deployment)
 
-[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) is merged but **unexecuted** and
-publishes nothing by itself. Static assertions against the workflow passed at candidate `71d950e` and the
-workflow file is unchanged versus `origin/main` at the final candidate:
+[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) is the live production deployment
+workflow and supersedes the historical manual-only preparation:
 
-- Trigger: `workflow_dispatch` only (manual); no `push`, branch, tag, schedule, release or pull request
-  trigger, so merging cannot deploy. Each live run requires separate user approval; after explicit
-  approval, adding a `push`-to-`main` trigger requires its own approved workflow change.
-- Minimal permissions: `contents: read`, `pages: write`, `id-token: write` only; job environment
-  `github-pages` with deployment URL from the `actions/deploy-pages` step output.
-- Concurrency: group `pages`, `cancel-in-progress: false`; Node.js `22` with npm cache keyed by the
-  lockfile and `npm ci`.
+- Trigger: automatic `push` to `main` plus `workflow_dispatch` manual recovery; no pull request, tag,
+  schedule or release trigger.
+- Minimal permissions: `contents: read`, `pages: write`, `id-token: write`; job environment
+  `github-pages`; concurrency group `pages`, `cancel-in-progress: false`; Node.js `22` and `npm ci`.
 - Pinned actions: `actions/checkout@v7` (`persist-credentials: false`), `actions/setup-node@v7`,
-  `actions/configure-pages@v6` (default `enablement: false`, so the workflow does not enable Pages),
-  `actions/upload-pages-artifact@v5` (`path: dist`), `actions/deploy-pages@v5`.
-- No repository/organization/environment secrets, third-party actions, untrusted inputs in `run` blocks
-  or `pull_request_target` trigger.
+  `actions/configure-pages@v6` (`enablement: false`), `actions/upload-pages-artifact@v5` (`path: dist`),
+  `actions/deploy-pages@v5`; no secrets, third-party actions, untrusted PR code or `pull_request_target`.
+- Post-deploy live verification: fetches `https://0xviz.github.io/` and this run's generated `/assets/...`
+  references from `dist/index.html` over HTTPS, compares byte-for-byte with the local build, retries with
+  a bounded delay for Pages propagation, and fails the run if verification does not pass.
+- Preview cleanup gating: a merged PR preview retires only after successful push-to-main production
+  deployment and live verification of its merge commit; failure retains the preview and reports a
+  persistent blocker comment and workflow summary.
 
 ## Optional MDV service and live-network limitations
 
@@ -133,22 +133,12 @@ readiness guide (`docs/development/deployment/README.md`) still records the pre-
 are not copied into `dist/`; that stale statement is outside this task's approved file scope and needs a
 separate approved documentation update.
 
-## Explicit user approval gates
+## Current approvals and remaining gates
 
-The following require separate explicit user approval before any corresponding action:
-
-1. **Organization and repository transfer/rename:** creating/changing the `0xViz` organization or
-   repository, transferring `0xAnre/0xViz` to `0xViz` and renaming it to `0xviz.github.io`.
-2. **Pages settings enablement:** enabling GitHub Pages with Source: GitHub Actions, enabling Enforce
-   HTTPS, restricting `github-pages` environment deployment branches and any required reviewers.
-3. **First live workflow run and publish:** dispatching the manual workflow on the approved release commit
-   after the pre-deploy checklist and `#55` release gate are satisfied, then post-deploy verification.
-4. **Later go-live and automatic deployment:** approving each later publication and separately approving
-   any change from manual-only dispatch to automatic `push`-to-`main` deployment.
-5. **Custom domain/DNS changes** (not assumed for `https://0xviz.github.io`) and **release/tag
-   publication**: separate explicit approval.
-
-Pre-deploy and post-deploy verification, rollback options and failure behavior are in the
-[deployment readiness guide](../development/deployment/README.md#pre-deploy-verification-checklist). No
-agent performs transfer/rename, Pages enablement, workflow dispatch, live publishing, release creation or
-merge on the user's behalf.
+Current status: the official site is live, Pages enablement is complete, and the user approved
+automatic deployment and verified preview cleanup gating in Issue `#188` (2026-12-27). Remaining
+separate user decisions are custom domain/DNS changes and release/tag publication. Release
+verification, rollback and failure behavior are in the
+[deployment guide](../development/deployment/README.md#post-deploy-verification-and-rollback). Agents never
+merge, enable auto-merge, manually dispatch production/preview workflows, publish live or create
+releases/tags.
