@@ -1,0 +1,105 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build production assets
+        run: npm run build
+      - name: Configure GitHub Pages metadata
+        uses: actions/configure-pages@v6
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+      - name: Verify live production deployment
+        env:
+          PRODUCTION_ORIGIN: https://0xviz.github.io
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          mapfile -t ASSET_PATHS < <(
+            grep -oE '(src|href)="/[^"#?]+"' dist/index.html |
+              sed -E 's/^[a-z]+="//; s/"$//' |
+              grep -E '^/assets/' |
+              sort -u || true
+          )
+          if [ "${#ASSET_PATHS[@]}" -eq 0 ]; then
+            echo "::error::No built asset references found in dist/index.html"
+            exit 1
+          fi
+          for path in "${ASSET_PATHS[@]}"; do
+            if [[ "$path" != /assets/* ]] || ! printf '%s' "$path" | grep -Eq '^/assets/[A-Za-z0-9._-]+$'; then
+              echo "::error::Unexpected asset reference: ${path}"
+              exit 1
+            fi
+            if [ ! -f "dist${path}" ]; then
+              echo "::error::Referenced asset is missing from local build: ${path}"
+              exit 1
+            fi
+          done
+          TMP_DIR="${RUNNER_TEMP}/live-verification"
+          rm -rf "$TMP_DIR"
+          mkdir -p "$TMP_DIR"
+          verify_live() {
+            curl --fail --silent --show-error --location \
+              --proto '=https' --tlsv1.2 \
+              --max-time 30 --retry 2 --retry-delay 2 \
+              --output "$TMP_DIR/index.html" "${PRODUCTION_ORIGIN}/" || return 1
+            cmp -s dist/index.html "$TMP_DIR/index.html" || return 1
+            local path file
+            for path in "${ASSET_PATHS[@]}"; do
+              file="${path#/}"
+              mkdir -p "$TMP_DIR/$(dirname "$file")"
+              curl --fail --silent --show-error --location \
+                --proto '=https' --tlsv1.2 \
+                --max-time 30 --retry 2 --retry-delay 2 \
+                --output "$TMP_DIR/${file}" "${PRODUCTION_ORIGIN}${path}" || return 1
+              cmp -s "dist${path}" "$TMP_DIR/${file}" || return 1
+            done
+          }
+          for attempt in $(seq 1 12); do
+            if verify_live; then
+              echo "Live production deployment verified: ${PRODUCTION_ORIGIN}/ and ${#ASSET_PATHS[@]} generated asset(s) match this build."
+              exit 0
+            fi
+            if [ "$attempt" -lt 12 ]; then
+              echo "Live verification attempt ${attempt} did not match; retrying in 10s"
+              sleep 10
+            fi
+          done
+          echo "::error::Live production verification failed after 12 attempts for ${PRODUCTION_ORIGIN}"
+          exit 1
