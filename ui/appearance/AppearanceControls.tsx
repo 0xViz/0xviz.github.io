@@ -1,6 +1,6 @@
 import { XIcon } from 'lucide-react'
 import { useState } from 'react'
-import { LINE_WIDTHS, THEMES, type AppearanceOverrides, type LineWidth, type ThemeId } from '../../workspace/appearance/index.ts'
+import { CANDLE_PART_KEYS, CANDLE_PARTS, LINE_WIDTHS, THEMES, type AppearanceOverrides, type CandlePart, type CandlePartOverrides, type LineWidth, type ThemeId } from '../../workspace/appearance/index.ts'
 import { Button } from '@/ui/primitives/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/primitives/dialog'
 import { FieldLegend, FieldSet } from '@/ui/primitives/field'
@@ -15,16 +15,22 @@ export interface AppearanceChoice { readonly id: string; readonly label: string 
 export interface AppearanceControlsProps { readonly tools?: readonly AppearanceChoice[]; readonly widgets?: readonly AppearanceChoice[]; readonly controller?: AppearanceController }
 export interface AppearanceDialogProps extends AppearanceControlsProps { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly returnFocusId?: string }
 
-const COLOR_FIELDS = [['candleUpColor', 'Candle up'], ['candleDownColor', 'Candle down'], ['indicatorColor', 'Indicator']] as const
+const COLOR_FIELDS = [['indicatorColor', 'Indicator']] as const
+const PART_LABELS: Record<CandlePart, string> = { body: 'Body', border: 'Border', wick: 'Wick' }
 const PALETTE = ['#ffffff', '#d4d4d4', '#808080', '#000000', '#f7525f', '#ff8a3d', '#ffc53d', '#4cd07d', '#2bb6a3', '#29b5e8', '#3b82f6', '#8b5cf6', '#a855f7', '#ec4899'] as const
 const FIELD_SET_CLASS = 'gap-2 rounded-md border border-border p-2'
 const LEGEND_CLASS = 'mb-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground'
 type Scope = 'global' | 'tool' | 'widget'
 
-function updateOverride(current: AppearanceOverrides, key: keyof AppearanceOverrides, value: string | number | undefined): AppearanceOverrides {
+function updateOverride(current: AppearanceOverrides, key: keyof AppearanceOverrides, value: unknown): AppearanceOverrides {
   const next: Record<string, unknown> = { ...current }
   if (value === undefined) delete next[key]; else next[key] = value
   return next as AppearanceOverrides
+}
+function updatePart(current: AppearanceOverrides, part: CandlePart, key: keyof CandlePartOverrides, value: unknown): AppearanceOverrides {
+  const partKey = CANDLE_PART_KEYS[part], next: Record<string, unknown> = { ...(current[partKey] ?? {}) }
+  if (value === undefined) delete next[key]; else next[key] = value
+  return updateOverride(current, partKey, Object.keys(next).length > 0 ? next : undefined)
 }
 const activeChoice = (choices: readonly AppearanceChoice[], selected: string): string => choices.some((choice) => choice.id === selected) ? selected : choices[0]?.id ?? ''
 const parseHex = (raw: string): string | undefined => { const value = raw.trim().replace(/^#/, ''); return /^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? `#${value.toLowerCase()}` : undefined }
@@ -64,14 +70,40 @@ function ColorField({ scope, fieldKey, label, color, disabled, onChange }: { sco
   )
 }
 
+function CandlePartField({ scope, part, value, disabled, onChange }: { scope: Scope; part: CandlePart; value: CandlePartOverrides | undefined; disabled?: boolean; onChange: (key: keyof CandlePartOverrides, value: unknown) => void }) {
+  const label = PART_LABELS[part], partKey = CANDLE_PART_KEYS[part], current = value ?? {}
+  return (
+    <div data-appearance-part={part} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm border border-border/60 px-1.5 py-1 text-muted-foreground">
+      <span className="font-medium text-foreground">{label}</span>
+      <div data-appearance-field={`${partKey}.visible`} data-appearance-active={current.visible === undefined ? 'false' : 'true'} className="inline-flex items-center gap-1">
+        <span>Visibility</span>
+        <HeaderSelect id={`${scope}-${part}-visible`} aria-label={`${scope} ${label} visibility`} value={current.visible === undefined ? 'inherit' : String(current.visible)} placeholder="Inherit" disabled={disabled} options={[{ value: 'inherit', label: 'Inherit' }, { value: 'true', label: 'Visible' }, { value: 'false', label: 'Hidden' }]} onValueChange={(next) => onChange('visible', next === 'inherit' ? undefined : next === 'true')} className="w-[5.75rem]" />
+        {current.visible !== undefined && <ClearButton scope={scope} label={`${label} visibility`} fieldKey={`${partKey}.visible`} disabled={disabled} onClick={() => onChange('visible', undefined)} />}
+      </div>
+      <ColorField scope={scope} fieldKey={`${partKey}.risingColor`} label={`${label} rising`} color={current.risingColor} disabled={disabled} onChange={(next) => onChange('risingColor', next)} />
+      <ColorField scope={scope} fieldKey={`${partKey}.fallingColor`} label={`${label} falling`} color={current.fallingColor} disabled={disabled} onChange={(next) => onChange('fallingColor', next)} />
+      <div data-appearance-field={`${partKey}.opacity`} data-appearance-active={current.opacity === undefined ? 'false' : 'true'} className="inline-flex items-center gap-1">
+        <span>Opacity</span>
+        <Input type="number" min={0} max={100} step={1} aria-label={`${scope} ${label} opacity`} className="h-6 w-16 text-xs" placeholder="Inherit" value={current.opacity === undefined ? '' : String(current.opacity)} disabled={disabled} onChange={(event) => { const raw = event.target.value; if (raw === '') { onChange('opacity', undefined); return } const parsed = Number(raw); if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) onChange('opacity', parsed) }} />
+        {current.opacity !== undefined && <ClearButton scope={scope} label={`${label} opacity`} fieldKey={`${partKey}.opacity`} disabled={disabled} onClick={() => onChange('opacity', undefined)} />}
+      </div>
+    </div>
+  )
+}
+
 function OverrideEditor({ scope, value, onChange, disabled }: { scope: Scope; value: AppearanceOverrides; onChange: (next: AppearanceOverrides) => void; disabled?: boolean }) {
   return (
-    <div data-appearance-editor={scope} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-      {COLOR_FIELDS.map(([key, label]) => <ColorField key={key} scope={scope} fieldKey={key} label={label} color={value[key]} disabled={disabled} onChange={(next) => onChange(updateOverride(value, key, next))} />)}
-      <div data-appearance-field="indicatorLineWidth" data-appearance-active={value.indicatorLineWidth === undefined ? 'false' : 'true'} className="inline-flex items-center gap-1 text-muted-foreground">
-        <span>Line width</span>
-        <HeaderSelect id={`${scope}-indicator-line-width`} aria-label={`${scope} indicator line width`} value={value.indicatorLineWidth === undefined ? 'inherit' : String(value.indicatorLineWidth)} placeholder="Line width" disabled={disabled} options={[{ value: 'inherit', label: 'Inherit' }, ...LINE_WIDTHS.map((width) => ({ value: String(width), label: `${width}px` }))]} onValueChange={(next) => onChange(updateOverride(value, 'indicatorLineWidth', next === 'inherit' ? undefined : Number(next) as LineWidth))} className="w-[6.25rem]" />
-        {value.indicatorLineWidth !== undefined && <ClearButton scope={scope} label="line width" fieldKey="indicatorLineWidth" disabled={disabled} onClick={() => onChange(updateOverride(value, 'indicatorLineWidth', undefined))} />}
+    <div data-appearance-editor={scope} className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1">
+        {CANDLE_PARTS.map((part) => <CandlePartField key={part} scope={scope} part={part} value={value[CANDLE_PART_KEYS[part]]} disabled={disabled} onChange={(key, next) => onChange(updatePart(value, part, key, next))} />)}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        {COLOR_FIELDS.map(([key, label]) => <ColorField key={key} scope={scope} fieldKey={key} label={label} color={value[key]} disabled={disabled} onChange={(next) => onChange(updateOverride(value, key, next))} />)}
+        <div data-appearance-field="indicatorLineWidth" data-appearance-active={value.indicatorLineWidth === undefined ? 'false' : 'true'} className="inline-flex items-center gap-1 text-muted-foreground">
+          <span>Line width</span>
+          <HeaderSelect id={`${scope}-indicator-line-width`} aria-label={`${scope} indicator line width`} value={value.indicatorLineWidth === undefined ? 'inherit' : String(value.indicatorLineWidth)} placeholder="Line width" disabled={disabled} options={[{ value: 'inherit', label: 'Inherit' }, ...LINE_WIDTHS.map((width) => ({ value: String(width), label: `${width}px` }))]} onValueChange={(next) => onChange(updateOverride(value, 'indicatorLineWidth', next === 'inherit' ? undefined : Number(next) as LineWidth))} className="w-[6.25rem]" />
+          {value.indicatorLineWidth !== undefined && <ClearButton scope={scope} label="line width" fieldKey="indicatorLineWidth" disabled={disabled} onClick={() => onChange(updateOverride(value, 'indicatorLineWidth', undefined))} />}
+        </div>
       </div>
     </div>
   )
