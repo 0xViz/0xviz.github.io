@@ -18,8 +18,8 @@ import {
 import type { AggregatedLiquidationBucket } from './aggregatedLiquidations.ts'
 import type { AggregatedLiquidationsPosition } from './aggregatedLiquidationsSettings.ts'
 import { paintPaneStatusDot, type PaneStatusLabel } from './paneStatusLabel.ts'
+import { liquidationsPaneStretchFactor } from './chartPaneSizing.ts'
 import {
-  AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX,
   resolveAggregatedLiquidationsPaneLayout,
 } from './aggregatedLiquidationsPaneLayout.ts'
 import {
@@ -296,9 +296,9 @@ export function createAggregatedLiquidationsChartOverlay(
 
   const applyPosition = (next: AggregatedLiquidationsPosition) => {
     const pane = series.getPane()
-    // The candle pane owns the candles and must never be reordered or resized
+    // The candle pane owns the candles and must never be reordered
     // by this overlay; only a pane that holds the liquidation series alone is
-    // safe to move and shrink.
+    // safe to move.
     if (paneHoldsCandleSeries(chart, pane)) return
 
     const layout = resolveAggregatedLiquidationsPaneLayout(next, chart.panes().length)
@@ -310,7 +310,6 @@ export function createAggregatedLiquidationsChartOverlay(
       invertScale: layout.invertScale,
       scaleMargins: layout.scaleMargins,
     })
-    series.getPane().setHeight(AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX)
   }
   applyPosition(position)
 
@@ -330,6 +329,7 @@ export function createAggregatedLiquidationsChartOverlay(
   // candle pane is skipped for the same reason `applyPosition` skips it.
   if (!paneHoldsCandleSeries(chart, series.getPane())) {
     series.priceScale().applyOptions({ autoScale: true })
+    series.getPane().setStretchFactor(liquidationsPaneStretchFactor(chart))
   }
 
   return {

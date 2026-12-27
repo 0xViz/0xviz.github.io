@@ -6,6 +6,7 @@ import {
   SquareDashedIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 /**
@@ -53,33 +54,40 @@ export function WorkspaceSwitcher({
           const isActive = workspaceId === activeWorkspaceId
 
           return (
-            <Button
-              key={workspaceId}
-              type="button"
-              size="sm"
-              variant={isActive ? 'secondary' : 'ghost'}
-              aria-pressed={isActive}
-              aria-label={label}
-              title={label}
-              className={cn('shrink-0', !isActive && 'text-muted-foreground')}
-              onClick={() => onSelect(workspaceId)}
-            >
-              <Icon />
-            </Button>
+            <Tooltip key={workspaceId}>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isActive ? 'secondary' : 'ghost'}
+                  aria-pressed={isActive}
+                  aria-label={label}
+                  className={cn('shrink-0', !isActive && 'text-muted-foreground')}
+                  onClick={() => onSelect(workspaceId)}
+                >
+                  <Icon />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent collisionPadding={16}>{label}</TooltipContent>
+            </Tooltip>
           )
         })}
       </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="shrink-0"
-        aria-label="Yeni çalışma alanı ekle"
-        title="Yeni çalışma alanı ekle"
-        onClick={onCreate}
-      >
-        <PlusIcon />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            aria-label="Yeni çalışma alanı ekle"
+            onClick={onCreate}
+          >
+            <PlusIcon />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent collisionPadding={16}>Yeni çalışma alanı ekle</TooltipContent>
+      </Tooltip>
     </div>
   )
 }

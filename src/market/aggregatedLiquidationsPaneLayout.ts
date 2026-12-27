@@ -1,6 +1,5 @@
 import type { AggregatedLiquidationsPosition } from './aggregatedLiquidationsSettings.ts'
 
-export const AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX = 88
 const PANE_SCALE_MARGIN = 0.08
 
 export type AggregatedLiquidationsPaneLayout = {

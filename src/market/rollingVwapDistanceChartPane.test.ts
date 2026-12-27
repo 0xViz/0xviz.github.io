@@ -21,7 +21,6 @@ import {
   removeRollingVwapDistancePane,
   setRollingVwapDistanceData,
   updateRollingVwapDistanceLiveData,
-  ROLLING_VWAP_DISTANCE_PANE_HEIGHT_SHARE,
   type RollingVwapDistanceCenterDerivation,
 } from './rollingVwapDistanceChartPane.ts'
 import {
@@ -48,6 +47,7 @@ type FakePriceLine = {
 }
 
 type FakeSeries = {
+  priceScale: () => { applyOptions: (options: unknown) => void }
   kind: 'baseline' | 'line'
   options: Record<string, unknown>
   stored: FakePoint[]
@@ -93,6 +93,7 @@ function makeSeries(kind: 'baseline' | 'line'): FakeSeries {
     setPane: (next) => {
       pane = next
     },
+    priceScale: () => ({ applyOptions: () => {} }),
     setData: (data) => {
       series.stored = [...data]
       series.setDataCalls.push(series.stored)
@@ -163,6 +164,8 @@ function makeChart(initialStretchFactors: readonly number[] = [2]) {
 
   let nextPane: FakePane | null = null
   const chart = {
+    // 1 037 px of plot above a 28 px time axis.
+    options: () => ({ height: 1_065 }),
     addPane: () => {
       const state = { stretchFactor: 1, index: paneStates.length }
       paneStates.push(state)
@@ -430,7 +433,7 @@ describe('rollingVwapDistanceChartPane creation', () => {
     }
   })
 
-  it('merges both signed levels and the 0 % anchor into the pane autoscale', () => {
+  it('puts both signed levels a quarter in from the pane edges', () => {
     const harness = makeChart()
     const bundle = createRollingVwapDistanceChartPane(harness.chart, {
       ...distanceSettings(),
@@ -439,11 +442,8 @@ describe('rollingVwapDistanceChartPane creation', () => {
     })
     const provider = bundle.line.options.autoscaleInfoProvider as AutoscaleInfoProvider
 
-    // Distances around zero (±2 %): the +50/−50 reference rows used to
-    // vanish because the scale followed the data only. Both levels and the
-    // 0 % baseline must stay inside the visible range.
     assert.deepEqual(provider(() => ({ priceRange: { minValue: -2, maxValue: 2 } })), {
-      priceRange: { minValue: -50, maxValue: 50 },
+      priceRange: { minValue: -100, maxValue: 100 },
     })
     // The load-bearing part of the bug: both reference lines still exist, so
     // an autoscaled range that reaches them draws both dashed rows.
@@ -451,9 +451,9 @@ describe('rollingVwapDistanceChartPane creation', () => {
       [bundle.referenceLines.upper.options().price, bundle.referenceLines.lower.options().price],
       [50, -50],
     )
-    // A data range wider than the levels is widened, never clipped to them.
-    assert.deepEqual(provider(() => ({ priceRange: { minValue: -80, maxValue: 3 } })), {
-      priceRange: { minValue: -80, maxValue: 50 },
+    // A larger move widens both sides equally, so the lines stay symmetric.
+    assert.deepEqual(provider(() => ({ priceRange: { minValue: -180, maxValue: 3 } })), {
+      priceRange: { minValue: -180, maxValue: 180 },
     })
     // The library's own scale margins survive the merge.
     assert.deepEqual(
@@ -462,7 +462,7 @@ describe('rollingVwapDistanceChartPane creation', () => {
         margins: { below: 4, above: 6 },
       })),
       {
-        priceRange: { minValue: -50, maxValue: 50 },
+        priceRange: { minValue: -100, maxValue: 100 },
         margins: { below: 4, above: 6 },
       },
     )
@@ -483,15 +483,14 @@ describe('rollingVwapDistanceChartPane creation', () => {
     })
     const provider = bundle.line.options.autoscaleInfoProvider as AutoscaleInfoProvider
     assert.deepEqual(provider(() => ({ priceRange: { minValue: -2, maxValue: 2 } })), {
-      priceRange: { minValue: -60, maxValue: 60 },
+      priceRange: { minValue: -120, maxValue: 120 },
     })
   })
 
-  it('sizes the pane from the other panes instead of a fixed index', () => {
+  it('opens as tall as the RSI pane', () => {
     const harness = makeChart([2])
     createRollingVwapDistanceChartPane(harness.chart, distanceSettings())
-    const share = harness.pane.getStretchFactor() / (2 + harness.pane.getStretchFactor())
-    assert.ok(Math.abs(share - ROLLING_VWAP_DISTANCE_PANE_HEIGHT_SHARE) < 1e-9)
+    assert.equal(harness.pane.getStretchFactor(), 0.26)
   })
 })
 

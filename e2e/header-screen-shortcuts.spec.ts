@@ -85,6 +85,19 @@ test('compact header controls expose names, tooltips, active state, and retained
   expect(bar.y - corner.y - corner.height).toBe(16)
   expect(panel.y).toBe(bar.y)
   expect(panel.x).toBe(first.x)
+  // The theme icon ends on the workspace's right edge, above the last panel column.
+  const theme = (await page.getByRole('button', { name: 'Tema seç' }).boundingBox())!
+  expect(theme.x + theme.width).toBe(bar.x - 16)
+
+  // Workspace icons use the same tooltip as the screen bar, not the browser's own.
+  for (const name of ['Workspace 1', 'Yeni çalışma alanı ekle']) {
+    const button = page.getByRole('button', { name })
+    await expect(button).not.toHaveAttribute('title')
+    await button.hover()
+    await expectTooltip(page, name)
+    await page.mouse.move(400, 500, { steps: 5 })
+    await expectTooltipDismissed(page)
+  }
 
   for (let screenNumber = 1; screenNumber <= 5; screenNumber += 1) {
     const button = page.getByRole('button', { name: `Go to Screen ${screenNumber}` })

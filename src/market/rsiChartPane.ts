@@ -2,19 +2,20 @@ import {
   BaselineSeries,
   LineSeries,
   LineStyle,
-  type AutoscaleInfo,
   type BaselineData,
   type IChartApi,
   type IPaneApi,
   type IPriceLine,
   type ISeriesApi,
-  type PriceScaleMargins,
   type Time,
 } from 'lightweight-charts'
 import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
   computePaneStretchFactor,
+  createLevelAutoscaleInfoProvider,
+  LEVEL_PANE_SCALE_MARGINS,
+  oscillatorPaneStretchFactor,
   paneHeightShare,
   sumPaneStretchFactors,
 } from './chartPaneSizing.ts'
@@ -47,47 +48,6 @@ export const RSI_THRESHOLD_FILL_OPACITY_PERCENT = 25
  * (an empty pane is dropped by the library), so nothing here depends on pane
  * indices — other panes (e.g. Aggregated Liquidations) may come and go.
  */
-
-/**
- * Visible RSI range: a modest zoom into the middle of the 0–100 scale. The
- * values, thresholds and level price lines keep their true prices (70/30);
- * the range only decides how much pane height each unit gets. RSI readings
- * outside 5–95 are outside the visible area by design — no clamping or padding.
- */
-const RSI_PRICE_RANGE: AutoscaleInfo = { priceRange: { minValue: 5, maxValue: 95 } }
-
-/** `autoscaleInfoProvider` runs on every layout pass, so reuse one constant. */
-const RSI_AUTOSCALE_INFO_PROVIDER = () => RSI_PRICE_RANGE
-
-/**
- * Empty space above/below the visible range. The library default (0.1 / 0.1)
- * would map only 80 % of the pane height to the scale and pack the 70/30
- * reference lines together; 0.02 / 0.02 maps 96 % of the pane onto the 5–95
- * range. At the 22 % default share (~233 px pane at a 1061 px plot) that is
- * ~49.8 px per 20-unit gap — more than the previous ~47.7 px — while the small
- * non-zero margin keeps the last-value label and the scale edges clear of the
- * pane boundary (a 0 / 0 margin would risk clipping them).
- */
-const RSI_PRICE_SCALE_MARGINS: PriceScaleMargins = { top: 0.02, bottom: 0.02 }
-
-/**
- * Default share of the chart's plot height (all panes together) the RSI pane
- * opens with: ~233 px of a ~1061 px plot area. The default is relative, so it
- * stays responsive to chart size; the vertical spacing between the 70/30
- * lines comes from the visible range, not from this share.
- */
-export const RSI_PANE_HEIGHT_SHARE = 0.22
-
-/**
- * Stretch factor that gives the RSI pane `share` of the plot height. Sizing
- * math is shared with the other non-candle panes (`chartPaneSizing.ts`).
- */
-export function computeRsiPaneStretchFactor(
-  otherPaneStretchTotal: number,
-  share: number = RSI_PANE_HEIGHT_SHARE,
-): number {
-  return computePaneStretchFactor(otherPaneStretchTotal, share, RSI_PANE_HEIGHT_SHARE)
-}
 
 /**
  * Share of the plot height the pane occupies right now, used to remember a user
@@ -150,6 +110,7 @@ function toRsiFillDataPoint(point: RsiPoint): BaselineData<Time> {
 }
 
 type RsiThresholdFillSeriesOptions = {
+  levels: RsiSettings
   baseValue: number
   topFillColor1: string
   topFillColor2: string
@@ -190,7 +151,10 @@ function createRsiThresholdFillSeries(
     priceLineVisible: false,
     crosshairMarkerVisible: false,
     pointMarkersVisible: false,
-    autoscaleInfoProvider: RSI_AUTOSCALE_INFO_PROVIDER,
+    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(
+      options.levels.oversold,
+      options.levels.overbought,
+    ),
   })
 }
 
@@ -244,10 +208,9 @@ export function createRsiChartPane(
   const otherPanesStretch = sumPaneStretchFactors(chart)
   const pane = chart.addPane()
   pane.setStretchFactor(
-    computeRsiPaneStretchFactor(
-      otherPanesStretch,
-      rememberedShare ?? RSI_PANE_HEIGHT_SHARE,
-    ),
+    rememberedShare === null
+      ? oscillatorPaneStretchFactor(chart)
+      : computePaneStretchFactor(otherPanesStretch, rememberedShare),
   )
   const lineDefault = MARKET_STYLE_DEFAULTS.primaryLine
   const series = pane.addSeries(LineSeries, {
@@ -263,16 +226,22 @@ export function createRsiChartPane(
     priceLineVisible: false,
     lastValueVisible: true,
     crosshairMarkerVisible: false,
-    autoscaleInfoProvider: RSI_AUTOSCALE_INFO_PROVIDER,
+    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(
+      sanitized.oversold,
+      sanitized.overbought,
+    ),
   })
-  // Native price-scale margins only: the 5–95 visible range, the RSI values and
-  // every level price stay exactly as configured — more of the pane height is
-  // simply mapped onto that range.
-  series.priceScale().applyOptions({ scaleMargins: RSI_PRICE_SCALE_MARGINS })
+  // A restored manual candle scale leaves `autoScale: false` in the chart-wide
+  // template that new panes inherit, so autoscale is set explicitly.
+  series.priceScale().applyOptions({
+    autoScale: true,
+    scaleMargins: LEVEL_PANE_SCALE_MARGINS,
+  })
   // Pane double-click / empty-space handling resolves the RSI pane by series
   // identity, because the pane index changes as other panes come and go.
   registerChartPaneRoleSeries(chart, 'rsi', series)
   const overboughtFillSeries = createRsiThresholdFillSeries(pane, {
+    levels: sanitized,
     baseValue: sanitized.overbought,
     topFillColor1: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
     topFillColor2: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR),
@@ -282,6 +251,7 @@ export function createRsiChartPane(
     visible: sanitized.thresholdGlow,
   })
   const oversoldFillSeries = createRsiThresholdFillSeries(pane, {
+    levels: sanitized,
     baseValue: sanitized.oversold,
     topFillColor1: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
     topFillColor2: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
@@ -337,15 +307,22 @@ export function applyRsiPaneSettings(
     price: sanitized.oversold,
     title: String(sanitized.oversold),
   })
+  const autoscaleInfoProvider = createLevelAutoscaleInfoProvider(
+    sanitized.oversold,
+    sanitized.overbought,
+  )
+  bundle.series.applyOptions({ autoscaleInfoProvider })
   // Move each native baseline immediately; no candle refetch and no history
   // re-send are needed for the new thresholds or the glow toggle to take effect.
   bundle.overboughtFillSeries.applyOptions({
     baseValue: { type: 'price', price: sanitized.overbought },
     visible: sanitized.thresholdGlow,
+    autoscaleInfoProvider,
   })
   bundle.oversoldFillSeries.applyOptions({
     baseValue: { type: 'price', price: sanitized.oversold },
     visible: sanitized.thresholdGlow,
+    autoscaleInfoProvider,
   })
 }
 
