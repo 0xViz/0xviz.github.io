@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX,
   resolveAggregatedLiquidationsPaneLayout,
 } from './aggregatedLiquidationsPaneLayout.ts'
 
@@ -27,7 +26,4 @@ describe('resolveAggregatedLiquidationsPaneLayout', () => {
     })
   })
 
-  it('keeps the fixed liquidation pane height', () => {
-    assert.equal(AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX, 88)
-  })
 })

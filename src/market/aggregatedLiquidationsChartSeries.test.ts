@@ -4,7 +4,6 @@ import {
   AggregatedLiquidationsSeriesPrimitive,
   createAggregatedLiquidationsChartOverlay,
 } from './aggregatedLiquidationsChartSeries.ts'
-import { AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX } from './aggregatedLiquidationsPaneLayout.ts'
 import { aggregatedLiquidationsPaneLabel } from './aggregatedLiquidationsPaneLabel.ts'
 import { registerCandleChartSeries } from './candlePane.ts'
 import { resolveChartPaneRolePane } from './chartPaneRoles.ts'
@@ -50,7 +49,7 @@ function fakePaneCanvas(plotWidth: number, paneHeight: number) {
         context: typeof context
         horizontalPixelRatio: number
         verticalPixelRatio: number
-        bitmapSize: { width: number; height: number }
+        bitmapSize: { width: number; factor: number }
       }) => void,
     ) =>
       fn({
@@ -63,20 +62,23 @@ function fakePaneCanvas(plotWidth: number, paneHeight: number) {
   return { target, dots }
 }
 
+/** Pane height the painted-geometry checks use. */
+const PANE_HEIGHT_PX = 58
+
 type FakePane = {
   paneIndex: () => number
   moveTo: (paneIndex: number) => void
-  setHeight: (height: number) => void
+  setStretchFactor: (factor: number) => void
   getHTMLElement: () => null
 }
 
 type PaneEvent =
   | { operation: 'moveTo'; pane: FakePane; target: number }
-  | { operation: 'setHeight'; pane: FakePane; height: number }
+  | { operation: 'setStretchFactor'; pane: FakePane; factor: number }
 
 function createFakePane(
   panes: FakePane[],
-  heights: Map<FakePane, number>,
+  stretchFactors: Map<FakePane, number>,
   paneEvents: PaneEvent[],
 ): FakePane {
   const pane: FakePane = {
@@ -88,9 +90,9 @@ function createFakePane(
       panes.splice(from, 1)
       panes.splice(paneIndex, 0, pane)
     },
-    setHeight: (height) => {
-      paneEvents.push({ operation: 'setHeight', pane, height })
-      heights.set(pane, height)
+    setStretchFactor: (factor) => {
+      paneEvents.push({ operation: 'setStretchFactor', pane, factor })
+      stretchFactors.set(pane, factor)
     },
     getHTMLElement: () => null,
   }
@@ -127,7 +129,7 @@ function createHarness({
   modelPriceScaleRecalculation?: boolean
 } = {}) {
   const panes: FakePane[] = []
-  const heights = new Map<FakePane, number>()
+  const stretchFactors = new Map<FakePane, number>()
   const paneEvents: PaneEvent[] = []
   const scaleOptions: Array<{
     invertScale?: boolean
@@ -152,11 +154,11 @@ function createHarness({
    */
   const template: { autoScale: boolean } = { autoScale: true }
 
-  const otherPane = createFakePane(panes, heights, paneEvents)
+  const otherPane = createFakePane(panes, stretchFactors, paneEvents)
   if (paneAboveCandles) panes.push(otherPane)
-  const candlePane = createFakePane(panes, heights, paneEvents)
+  const candlePane = createFakePane(panes, stretchFactors, paneEvents)
   panes.push(candlePane)
-  const liquidationPane = createFakePane(panes, heights, paneEvents)
+  const liquidationPane = createFakePane(panes, stretchFactors, paneEvents)
 
   /** Visible bar range the fake time scale reports; `null` = no data yet. */
   let visibleTimeRange: { from: number; to: number } | null = null
@@ -212,7 +214,7 @@ function createHarness({
     if (!modelPriceScaleRecalculation) return null
     const range = scaleState.visibleRange
     if (!range || range.from === range.to) return null
-    const height = AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX
+    const height = PANE_HEIGHT_PX
     const margins = scaleOptions.at(-1)?.scaleMargins ?? { top: 0, bottom: 0 }
     const topPx = margins.top * height
     const bottomPx = margins.bottom * height
@@ -223,6 +225,8 @@ function createHarness({
   }
 
   const chart = {
+    // 1 037 px of plot above a 28 px time axis.
+    options: () => ({ height: 1_065 }),
     addSeries: (_type: unknown, options: Record<string, unknown> | undefined, paneIndex: number) => {
       addSeriesCount += 1
       addSeriesPaneIndexes.push(paneIndex)
@@ -267,7 +271,7 @@ function createHarness({
     chart,
     series,
     panes,
-    heights,
+    stretchFactors,
     scaleOptions,
     candlePane,
     liquidationPane,
@@ -339,7 +343,7 @@ describe('AggregatedLiquidationsPaneView status dot', () => {
     primitive.updateAllViews()
     const renderer = primitive.paneViews()[0].renderer()
     assert.ok(renderer)
-    const canvas = fakePaneCanvas(220, AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX)
+    const canvas = fakePaneCanvas(220, PANE_HEIGHT_PX)
     renderer.draw(canvas.target as never)
     return canvas.dots.map((dot) => dot.style)
   }
@@ -559,9 +563,9 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     // placeholder (the `0` / `0.5` axis the issue reports).
     const zeroCoordinate = harness.priceToCoordinate(0)
     const peakCoordinate = harness.priceToCoordinate(750_000)
-    assert.ok(zeroCoordinate !== null && zeroCoordinate > AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX - 5)
+    assert.ok(zeroCoordinate !== null && zeroCoordinate > PANE_HEIGHT_PX - 5)
     assert.ok(peakCoordinate !== null && peakCoordinate >= 0)
-    assert.ok(peakCoordinate !== null && peakCoordinate <= AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX)
+    assert.ok(peakCoordinate !== null && peakCoordinate <= PANE_HEIGHT_PX)
 
     overlay.dispose()
   })
@@ -571,7 +575,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     const overlay = createAggregatedLiquidationsChartOverlay(harness.chart as never, 'bottom', paneLabel)
 
     assert.equal(harness.panes[1], harness.liquidationPane)
-    assert.equal(harness.heights.get(harness.liquidationPane), AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX)
+    assert.equal(harness.stretchFactors.get(harness.liquidationPane), (2 * 77) / 1_037)
     // `at(-2)`: creation re-asserts autoscale after the layout options.
     assert.deepEqual(harness.scaleOptions.at(-2), {
       invertScale: false,
@@ -585,7 +589,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     overlay.setPosition('top')
     assert.equal(harness.panes[0], harness.liquidationPane)
     assert.equal(harness.panes[1], harness.candlePane)
-    assert.equal(harness.heights.get(harness.liquidationPane), AGGREGATED_LIQUIDATIONS_PANE_HEIGHT_PX)
+    assert.equal(harness.stretchFactors.get(harness.liquidationPane), (2 * 77) / 1_037)
     // The position change applied the layout options last (the creation-time
     // autoscale re-assertion belongs to the entries before it).
     assert.deepEqual(harness.scaleOptions.at(-1), {
@@ -654,7 +658,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     assert.equal(harness.panes[0], harness.otherPane)
     assert.equal(harness.panes[1], harness.candlePane)
     assert.equal(harness.panes[2], harness.liquidationPane)
-    assert.equal(harness.heights.get(harness.candlePane), undefined)
+    assert.equal(harness.stretchFactors.get(harness.candlePane), undefined)
     assert.deepEqual(
       harness.paneEvents.filter((event) => event.pane === harness.candlePane),
       [],
@@ -663,7 +667,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     overlay.setPosition('top')
     assert.equal(harness.panes[0], harness.liquidationPane)
     assert.equal(harness.panes[2], harness.candlePane)
-    assert.equal(harness.heights.get(harness.candlePane), undefined)
+    assert.equal(harness.stretchFactors.get(harness.candlePane), undefined)
     assert.deepEqual(
       harness.paneEvents.filter((event) => event.pane === harness.candlePane),
       [],
@@ -702,7 +706,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
 
     assert.deepEqual(harness.paneEvents, [])
     assert.equal(harness.candlePane.paneIndex(), 0)
-    assert.equal(harness.heights.get(harness.candlePane), undefined)
+    assert.equal(harness.stretchFactors.get(harness.candlePane), undefined)
     assert.deepEqual(harness.scaleOptions, [])
 
     overlay.setPosition('top')

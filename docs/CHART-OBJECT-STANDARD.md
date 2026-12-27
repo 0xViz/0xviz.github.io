@@ -374,6 +374,14 @@ pipeline and every interaction stay exactly as they are.
   The nested fill geometry, draw order (fills behind candles/outlines/halos)
   and one-native-centre-plus-one-primitive architecture are unchanged.
 
+## Indicator pane heights (MUST)
+
+RSI, Rolling VWAP distance and Aggregated Liquidations size their pane once, on
+creation, with a stretch factor from `src/market/chartPaneSizing.ts`. RSI and the
+distance pane open equally tall. Never call `pane.setHeight()`: it squeezes panes
+created in the same frame to the library's 30 px minimum when a chart is rebuilt
+(workspace switch). `e2e/indicator-pane-heights.spec.ts` covers this.
+
 ## Rolling VWAP distance pane (#288, MUST)
 
 A separately selectable `rolling-vwap-distance` indicator renders the signed
@@ -405,10 +413,10 @@ selection** of any kind.
   appears on the axis; the line's series `title` adds the window label to its
   in-pane last-value plate immediately left of the percent axis label (see
   **Window badge**). The line's
-  `autoscaleInfoProvider` merges both signed levels and the 0 % anchor into
-  the data range (the RSI mechanism, widening rather than replacing the base
-  implementation), so a level outside the visible distances still draws its
-  reference row; with no data in the visible range it keeps the library's
+  `autoscaleInfoProvider` is the RSI pane's (`createLevelAutoscaleInfoProvider`):
+  both levels sit a quarter in from the top and bottom edge, and values beyond
+  that widen the range equally on both sides, so the two lines stay centred in
+  both panes. With no data in the visible range it keeps the library's
   `null`, so an empty pane grows no scale of its own. Removal goes through
   `chart.removeSeries`; no fixed pane index is used.
   The pane registers the `rolling-vwap-distance` role

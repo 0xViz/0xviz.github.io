@@ -2,7 +2,6 @@ import {
   BaselineSeries,
   LineSeries,
   LineStyle,
-  type AutoscaleInfoProvider,
   type IChartApi,
   type IPaneApi,
   type IPriceLine,
@@ -14,6 +13,9 @@ import type { ChartSeriesBundle } from './applyChartLiveCandle.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
   computePaneStretchFactor,
+  createLevelAutoscaleInfoProvider,
+  LEVEL_PANE_SCALE_MARGINS,
+  oscillatorPaneStretchFactor,
   paneHeightShare,
   sumPaneStretchFactors,
 } from './chartPaneSizing.ts'
@@ -68,9 +70,6 @@ import type { CandleInterval, MarketCandle } from './types.ts'
  * between the two levels is never painted, and the line keeps its neutral color
  * there, including across the zero anchor.
  */
-
-/** Default share of the plot height, matching the RSI pane's relative sizing. */
-export const ROLLING_VWAP_DISTANCE_PANE_HEIGHT_SHARE = 0.2
 
 /** Percent-formatted price scale and last-value label for the distance pane. */
 const DISTANCE_PRICE_FORMAT = {
@@ -187,32 +186,6 @@ function createLevelPriceLine(
   })
 }
 
-/**
- * Pane autoscale that always keeps both signed levels and the 0 % baseline
- * inside the visible price range, the way RSI pins its 5–95 range so its
- * level lines are never scrolled out of view. The data range still decides
- * the rest: the base implementation is widened, never replaced, so a level
- * typed far outside the current distances still draws its reference row
- * instead of reading as an inert setting. With no data in the visible range
- * the base implementation returns `null` and the provider keeps that, so an
- * empty pane shows no scale and no level rows of its own.
- */
-function createLevelAutoscaleInfoProvider(
-  settings: RollingVwapDistanceSettings,
-): AutoscaleInfoProvider {
-  return (baseImplementation) => {
-    const base = baseImplementation()
-    if (base === null || base.priceRange === null) return base
-    return {
-      ...base,
-      priceRange: {
-        minValue: Math.min(base.priceRange.minValue, settings.lowerLevelPercent, 0),
-        maxValue: Math.max(base.priceRange.maxValue, settings.upperLevelPercent, 0),
-      },
-    }
-  }
-}
-
 export function createRollingVwapDistanceChartPane(
   chart: IChartApi,
   settings: RollingVwapDistanceSettings,
@@ -227,11 +200,9 @@ export function createRollingVwapDistanceChartPane(
   const otherPanesStretch = sumPaneStretchFactors(chart)
   const pane = chart.addPane()
   pane.setStretchFactor(
-    computePaneStretchFactor(
-      otherPanesStretch,
-      rememberedShare ?? ROLLING_VWAP_DISTANCE_PANE_HEIGHT_SHARE,
-      ROLLING_VWAP_DISTANCE_PANE_HEIGHT_SHARE,
-    ),
+    rememberedShare === null
+      ? oscillatorPaneStretchFactor(chart)
+      : computePaneStretchFactor(otherPanesStretch, rememberedShare),
   )
 
   const fills: RollingVwapDistanceFillSeries = {
@@ -268,7 +239,15 @@ export function createRollingVwapDistanceChartPane(
     crosshairMarkerVisible: false,
     pointMarkersVisible: false,
     priceFormat: DISTANCE_PRICE_FORMAT,
-    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(sanitized),
+    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(
+      sanitized.lowerLevelPercent,
+      sanitized.upperLevelPercent,
+    ),
+  })
+  // Same scale setup as the RSI pane, so both draw their level lines alike.
+  line.priceScale().applyOptions({
+    autoScale: true,
+    scaleMargins: LEVEL_PANE_SCALE_MARGINS,
   })
   // Pane double-click / empty-space handling resolves the pane by series
   // identity, because the pane index changes as other panes come and go.
@@ -373,7 +352,10 @@ export function applyRollingVwapDistanceSettings(
     title: windowLabel,
     // A new provider (not a mutated one) re-runs the pane autoscale with the
     // new levels, so both reference rows stay reachable in the same frame.
-    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(sanitized),
+    autoscaleInfoProvider: createLevelAutoscaleInfoProvider(
+      sanitized.lowerLevelPercent,
+      sanitized.upperLevelPercent,
+    ),
   })
   bundle.referenceLines.upper.applyOptions({
     price: sanitized.upperLevelPercent,

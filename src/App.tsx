@@ -533,7 +533,7 @@ function App() {
           />
         </div>
 
-        <div className="ml-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-2 md:shrink-0">
+        <div className="ml-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-4 md:shrink-0">
           <ThemeSelect value={theme} onChange={handleThemeChange} />
           <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
         </div>

@@ -12,11 +12,9 @@ import {
   applyRsiPaneRenderContext,
   applyRsiPaneSettings,
   clearRsiPaneData,
-  computeRsiPaneStretchFactor,
   createRsiChartPane,
   moveRsiPaneAbove,
   removeRsiChartPane,
-  RSI_PANE_HEIGHT_SHARE,
   RSI_THRESHOLD_FILL_OPACITY_PERCENT,
   rsiPaneHeightShare,
   setRsiPaneHistoryData,
@@ -185,6 +183,8 @@ function makeChart(initialPaneStretchFactors: readonly number[] = [2]) {
   const pane = paneApi(rsiState)
 
   const chart = {
+    // 1 037 px of plot above a 28 px time axis.
+    options: () => ({ height: 1_065 }),
     addPane: () => {
       calls.push('chart.addPane')
       paneStates.push(rsiState)
@@ -241,7 +241,7 @@ const DEFAULTS: RsiSettings = {
 const CANDLE_BASELINE = 2
 
 /** Stretch factor the RSI pane opens with on a fresh chart. */
-const DEFAULT_STRETCH_FACTOR = computeRsiPaneStretchFactor(CANDLE_BASELINE)
+const DEFAULT_STRETCH_FACTOR = CANDLE_BASELINE * 0.13
 
 /** Series colour of the in-band stroke: primary line colour at the fixed fade. */
 const DEFAULT_IN_BAND_COLOR = rsiNeutralBandLineColor(
@@ -254,6 +254,12 @@ function assertShare(actual: number, expected: number, message?: string): void {
     Math.abs(actual - expected) < 1e-9,
     message ?? `expected share ${expected}, got ${actual}`,
   )
+}
+
+function assertFillOptions(options: unknown, price: number, visible: boolean): void {
+  const actual = options as { baseValue?: unknown; visible?: unknown }
+  assert.deepEqual(actual.baseValue, { type: 'price', price })
+  assert.equal(actual.visible, visible)
 }
 
 describe('createRsiChartPane', () => {
@@ -273,12 +279,12 @@ describe('createRsiChartPane', () => {
     assert.deepEqual(bundle.settings, DEFAULTS)
   })
 
-  it('bounds the RSI scale to the visible 5-95 range through the series autoscale provider', () => {
+  it('puts the 70/30 lines a quarter in from both edges of the pane', () => {
     const harness = makeChart()
     createRsiChartPane(harness.chart, DEFAULTS)
     const provider = harness.createdSeriesOptions().autoscaleInfoProvider as AutoscaleInfoProvider
-    assert.deepEqual(provider(() => null), {
-      priceRange: { minValue: 5, maxValue: 95 },
+    assert.deepEqual(provider(() => ({ priceRange: { minValue: 35, maxValue: 65 } })), {
+      priceRange: { minValue: 10, maxValue: 90 },
     })
   })
 
@@ -329,8 +335,8 @@ describe('createRsiChartPane', () => {
       assert.equal(options.crosshairMarkerVisible, false)
       assert.equal(options.pointMarkersVisible, false)
       const provider = options.autoscaleInfoProvider as AutoscaleInfoProvider
-      assert.deepEqual(provider(() => null), {
-        priceRange: { minValue: 5, maxValue: 95 },
+      assert.deepEqual(provider(() => ({ priceRange: { minValue: 35, maxValue: 65 } })), {
+        priceRange: { minValue: 10, maxValue: 90 },
       })
     }
   })
@@ -493,12 +499,18 @@ describe('applyRsiPaneSettings', () => {
     })
 
     const [overboughtFill, oversoldFill] = harness.baselineSeriesBundles()
-    assert.deepEqual(overboughtFill.applyOptionsCalls, [
-      { baseValue: { type: 'price', price: 85 }, visible: true },
-    ])
-    assert.deepEqual(oversoldFill.applyOptionsCalls, [
-      { baseValue: { type: 'price', price: 15 }, visible: true },
-    ])
+    assert.equal(overboughtFill.applyOptionsCalls.length, 1)
+    assert.equal(oversoldFill.applyOptionsCalls.length, 1)
+    assertFillOptions(overboughtFill.applyOptionsCalls[0], 85, true)
+    assertFillOptions(oversoldFill.applyOptionsCalls[0], 15, true)
+    // Every series of the pane follows the new levels, so 85/15 sit a quarter in.
+    for (const bundle of [harness.seriesBundle, overboughtFill, oversoldFill]) {
+      const provider = bundle.applyOptionsCalls.at(-1)
+        ?.autoscaleInfoProvider as AutoscaleInfoProvider
+      assert.deepEqual(provider(() => ({ priceRange: { minValue: 40, maxValue: 60 } })), {
+        priceRange: { minValue: -20, maxValue: 120 },
+      })
+    }
     // Threshold changes must not trigger a candle refetch or history re-send.
     assert.equal(harness.seriesBundle.setDataCalls.length, 0)
   })
@@ -519,14 +531,8 @@ describe('applyRsiPaneSettings', () => {
       thresholdGlow: false,
     })
     const [overboughtFill, oversoldFill] = harness.baselineSeriesBundles()
-    assert.deepEqual(overboughtFill.applyOptionsCalls.at(-1), {
-      baseValue: { type: 'price', price: 70 },
-      visible: false,
-    })
-    assert.deepEqual(oversoldFill.applyOptionsCalls.at(-1), {
-      baseValue: { type: 'price', price: 30 },
-      visible: false,
-    })
+    assertFillOptions(overboughtFill.applyOptionsCalls.at(-1), 70, false)
+    assertFillOptions(oversoldFill.applyOptionsCalls.at(-1), 30, false)
   })
 })
 
@@ -791,53 +797,12 @@ describe('RSI native threshold fill', () => {
 })
 
 describe('RSI pane default height', () => {
-  it('derives the stretch factor from the candle-pane baseline so the pane opens at 22 %', () => {
-    const factor = computeRsiPaneStretchFactor(CANDLE_BASELINE)
-    // The old constant 0.35 only produced 0.35 / (2 + 0.35) ≈ 14.9 %.
-    assert.equal(factor, (CANDLE_BASELINE * RSI_PANE_HEIGHT_SHARE) / (1 - RSI_PANE_HEIGHT_SHARE))
-    assertShare(factor / (CANDLE_BASELINE + factor), RSI_PANE_HEIGHT_SHARE)
-    assert.ok(Math.abs(RSI_PANE_HEIGHT_SHARE - 0.22) < 1e-9)
-  })
-
-  it('keeps the share at 22 % for any other-pane total (dragged candles, extra panes)', () => {
-    for (const otherStretchTotal of [1, 1.4, 2, 3.5, 8]) {
-      const factor = computeRsiPaneStretchFactor(otherStretchTotal)
-      assertShare(factor / (otherStretchTotal + factor), RSI_PANE_HEIGHT_SHARE)
+  it('opens with the same factor whichever panes already exist', () => {
+    for (const panes of [[CANDLE_BASELINE], [CANDLE_BASELINE, 0.15], [1.2, 1.06]]) {
+      const harness = makeChart(panes)
+      createRsiChartPane(harness.chart, DEFAULTS)
+      assert.deepEqual(harness.stretchFactorCalls(), [`stretchFactor:${DEFAULT_STRETCH_FACTOR}`])
     }
-  })
-
-  it('falls back to the candle-pane baseline when the chart reports no other panes', () => {
-    const fallback = computeRsiPaneStretchFactor(CANDLE_BASELINE)
-    assert.equal(computeRsiPaneStretchFactor(0), fallback)
-    assert.equal(computeRsiPaneStretchFactor(-1), fallback)
-    assert.equal(computeRsiPaneStretchFactor(Number.NaN), fallback)
-    assert.equal(computeRsiPaneStretchFactor(Number.POSITIVE_INFINITY), fallback)
-  })
-
-  it('clamps a degenerate remembered share instead of collapsing the pane', () => {
-    const clampedMax = computeRsiPaneStretchFactor(CANDLE_BASELINE, 0.8)
-    assert.equal(computeRsiPaneStretchFactor(CANDLE_BASELINE, 0.99), clampedMax)
-    assert.ok(computeRsiPaneStretchFactor(CANDLE_BASELINE, 0) > 0)
-    assert.equal(
-      computeRsiPaneStretchFactor(CANDLE_BASELINE, Number.NaN),
-      computeRsiPaneStretchFactor(CANDLE_BASELINE),
-    )
-  })
-
-  it('sets the sizing factor once, on creation, using the live total of other panes', () => {
-    // Candle pane only: 2.
-    const harness = makeChart()
-    const bundle = createRsiChartPane(harness.chart, DEFAULTS)
-    assert.equal(sumPaneStretchFactors(harness.chart), CANDLE_BASELINE + DEFAULT_STRETCH_FACTOR)
-    assertShare(rsiPaneHeightShare(harness.chart, bundle.pane) ?? 0, RSI_PANE_HEIGHT_SHARE)
-
-    // Candle pane plus a fixed-height liquidations pane that is already there.
-    const withLiquidations = makeChart([CANDLE_BASELINE, 0.7])
-    const liquidationsBundle = createRsiChartPane(withLiquidations.chart, DEFAULTS)
-    assertShare(
-      rsiPaneHeightShare(withLiquidations.chart, liquidationsBundle.pane) ?? 0,
-      RSI_PANE_HEIGHT_SHARE,
-    )
   })
 
   it('never re-applies the default factor on later RSI updates (manual drag wins)', () => {
@@ -868,14 +833,14 @@ describe('RSI pane default height', () => {
   it('restores a user-dragged share when the pane is re-created after a toggle', () => {
     const harness = makeChart()
     const firstBundle = createRsiChartPane(harness.chart, DEFAULTS)
-    // Drag the RSI pane taller than the default 22 %.
+    // Drag the RSI pane taller than the default.
     const draggedRsiStretch = 1.5
     harness.dragPaneSeparator(
       CANDLE_BASELINE + DEFAULT_STRETCH_FACTOR - draggedRsiStretch,
       draggedRsiStretch,
     )
     const draggedShare = rsiPaneHeightShare(harness.chart, firstBundle.pane)
-    assert.ok(draggedShare !== null && draggedShare > RSI_PANE_HEIGHT_SHARE)
+    assert.ok(draggedShare !== null && draggedShare > 0.13)
 
     // Indicator toggled off …
     removeRsiChartPane(harness.chart, firstBundle)

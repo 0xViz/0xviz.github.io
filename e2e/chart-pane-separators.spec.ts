@@ -144,7 +144,7 @@ async function readChartPanes(page: Page): Promise<ChartPanes> {
       .map((value) => Number.parseInt(value, 16))
 
     const paneRows = rows.filter(
-      (row) => !isSeparator(row) && row.getBoundingClientRect().height > 40,
+      (row) => !isSeparator(row) && row.getBoundingClientRect().height > 32,
     )
     const panes = paneRows.map((row) => {
       const rect = row.getBoundingClientRect()
@@ -220,7 +220,7 @@ async function capturePlotPixels(page: Page, paneIndex: number) {
     if (!(table instanceof HTMLTableElement)) throw new Error('table missing')
     const rows = Array.from(table.rows)
     const paneRows = rows.filter(
-      (row) => row.style.height !== '1px' && row.getBoundingClientRect().height > 40,
+      (row) => row.style.height !== '1px' && row.getBoundingClientRect().height > 32,
     )
     const cell = paneRows[index]?.cells[1]
     const canvases = Array.from(cell?.querySelectorAll('canvas') ?? []) as HTMLCanvasElement[]
@@ -241,7 +241,7 @@ async function countPlotPixelChanges(page: Page, paneIndex: number): Promise<num
     if (!(table instanceof HTMLTableElement)) throw new Error('table missing')
     const rows = Array.from(table.rows)
     const paneRows = rows.filter(
-      (row) => row.style.height !== '1px' && row.getBoundingClientRect().height > 40,
+      (row) => row.style.height !== '1px' && row.getBoundingClientRect().height > 32,
     )
     const cell = paneRows[index]?.cells[1]
     const canvases = Array.from(cell?.querySelectorAll('canvas') ?? []) as HTMLCanvasElement[]
@@ -276,7 +276,7 @@ test('indicator panes hide the separator line and keep hover, selection and resi
   expect(initial.panes).toHaveLength(4)
   expect(initial.separators).toHaveLength(3)
   for (const pane of initial.panes) {
-    expect(pane.height).toBeGreaterThan(40)
+    expect(pane.height).toBeGreaterThan(32)
     expect(pane.plotWidth).toBeGreaterThan(200)
     expect(pane.canvasCount).toBe(2)
   }
@@ -337,7 +337,7 @@ test('indicator panes hide the separator line and keep hover, selection and resi
     .toBeGreaterThan(50)
 
   // Stacking still works and persists: move the liquidations pane to Top and
-  // reload; the first pane is the 88 px liquidations pane again.
+  // reload; the first pane is the liquidations pane again.
   await page.locator(`#${PANEL_ID}-indicators`).click()
   await page
     .getByRole('menuitem', { name: 'Aggregated Liquidations · Binance data settings' })
@@ -349,9 +349,9 @@ test('indicator panes hide the separator line and keep hover, selection and resi
   await expect(dialog).toHaveCount(0)
   await expect
     .poll(async () => (await readChartPanes(page)).panes[0]?.height ?? 0, { timeout: 10_000 })
-    .toBeGreaterThan(60)
+    .toBeGreaterThan(32)
   const topStacked = await readChartPanes(page)
-  expect(topStacked.panes[0]!.height).toBeLessThan(120)
+  expect(topStacked.panes[0]!.height).toBeLessThanOrEqual(62)
   expect(topStacked.separators).toHaveLength(3)
   for (const separator of topStacked.separators) {
     expect(separator.background).toBe(CREAM_CHART_BACKGROUND)
@@ -363,8 +363,8 @@ test('indicator panes hide the separator line and keep hover, selection and resi
     .poll(async () => (await readChartPanes(page)).panes.length, { timeout: 30_000 })
     .toBe(4)
   const afterReload = await readChartPanes(page)
-  expect(afterReload.panes[0]!.height).toBeGreaterThan(60)
-  expect(afterReload.panes[0]!.height).toBeLessThan(120)
+  expect(afterReload.panes[0]!.height).toBeGreaterThan(32)
+  expect(afterReload.panes[0]!.height).toBeLessThanOrEqual(62)
   for (const separator of afterReload.separators) {
     expect(separator.background).toBe(CREAM_CHART_BACKGROUND)
   }
