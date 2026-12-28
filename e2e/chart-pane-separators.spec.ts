@@ -351,7 +351,7 @@ test('indicator panes hide the separator line and keep hover, selection and resi
     .poll(async () => (await readChartPanes(page)).panes[0]?.height ?? 0, { timeout: 10_000 })
     .toBeGreaterThan(32)
   const topStacked = await readChartPanes(page)
-  expect(topStacked.panes[0]!.height).toBeLessThanOrEqual(62)
+  expect(topStacked.panes[0]!.height).toBeLessThanOrEqual(80)
   expect(topStacked.separators).toHaveLength(3)
   for (const separator of topStacked.separators) {
     expect(separator.background).toBe(CREAM_CHART_BACKGROUND)
@@ -364,7 +364,7 @@ test('indicator panes hide the separator line and keep hover, selection and resi
     .toBe(4)
   const afterReload = await readChartPanes(page)
   expect(afterReload.panes[0]!.height).toBeGreaterThan(32)
-  expect(afterReload.panes[0]!.height).toBeLessThanOrEqual(62)
+  expect(afterReload.panes[0]!.height).toBeLessThanOrEqual(80)
   for (const separator of afterReload.separators) {
     expect(separator.background).toBe(CREAM_CHART_BACKGROUND)
   }

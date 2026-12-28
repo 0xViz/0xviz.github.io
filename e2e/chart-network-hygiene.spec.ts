@@ -87,9 +87,10 @@ async function readLiquidationBarInk(page: Page): Promise<LiquidationBarInk> {
     if (!(table instanceof HTMLTableElement)) {
       return { long: 0, short: 0, panes: 0 }
     }
-    const paneRows = Array.from(table.rows).filter(
-      (row) => row.style.height !== '1px' && row.getBoundingClientRect().height > 40,
-    )
+    // Without the separators and the time axis, which is the last row.
+    const paneRows = Array.from(table.rows)
+      .filter((row) => row.getBoundingClientRect().height > 3)
+      .slice(0, -1)
     const pane = paneRows[paneRows.length - 1]
     const canvases = Array.from(pane?.cells[1]?.querySelectorAll('canvas') ?? [])
     let long = 0
