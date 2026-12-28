@@ -19,7 +19,7 @@ globalThis.localStorage = {
   setItem: (key: string, value: string) => void memory.set(key, value),
 } as unknown as Storage
 globalThis.document = {
-  documentElement: { dataset: {}, style: {}, classList: { toggle: () => true } },
+  documentElement: { dataset: {}, style: { setProperty: () => {}, removeProperty: () => '' }, classList: { toggle: () => true } },
 } as unknown as Document
 
 const KEY = '0xdeck-widget-line-instances'

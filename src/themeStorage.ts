@@ -1,12 +1,17 @@
+import { customThemeAppearance, customThemeTokens, findCustomTheme, type CustomThemeId, type CustomThemePalette } from './customThemes.ts'
+
 export const THEMES = ['neutral', 'stone', 'mauve', 'taupe', 'olive', 'black', 'cream'] as const
 
-export type Theme = (typeof THEMES)[number]
+export type BuiltInTheme = (typeof THEMES)[number]
+
+/** A built-in theme, or the id of one the user made (`customThemes.ts`). */
+export type Theme = BuiltInTheme | CustomThemeId
 
 export type ThemeAppearance = 'light' | 'dark'
 
-export const DEFAULT_THEME: Theme = 'neutral'
+export const DEFAULT_THEME: BuiltInTheme = 'neutral'
 
-export const THEME_LABELS: Record<Theme, string> = {
+export const THEME_LABELS: Record<BuiltInTheme, string> = {
   neutral: 'Neutral',
   stone: 'Stone',
   mauve: 'Mauve',
@@ -21,7 +26,7 @@ export const THEME_LABELS: Record<Theme, string> = {
  * shadcn `.dark` variant class and the browser-native `color-scheme`, so Cream renders
  * shadcn's light component branches instead of dark fragments on a light surface.
  */
-export const THEME_APPEARANCES: Record<Theme, ThemeAppearance> = {
+export const THEME_APPEARANCES: Record<BuiltInTheme, ThemeAppearance> = {
   neutral: 'dark',
   stone: 'dark',
   mauve: 'dark',
@@ -31,9 +36,14 @@ export const THEME_APPEARANCES: Record<Theme, ThemeAppearance> = {
   cream: 'light',
 }
 
+export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
+  return THEMES.includes(value as BuiltInTheme)
+}
+
 export const THEME_STORAGE_KEY = '0xdeck-theme'
 
 let current: Theme | null = null
+let painted: string | null = null
 const themeListeners = new Set<() => void>()
 
 /** The theme this tab shows; another tab can show a different one. */
@@ -41,7 +51,7 @@ export function activeTheme(): Theme {
   return (current ??= loadTheme())
 }
 
-/** Runs after the palette of a newly chosen theme is on the page. */
+/** Runs after a new palette is on the page: another theme, or an edit of a custom one. */
 export function onThemeChange(listener: () => void): () => void {
   themeListeners.add(listener)
   return () => {
@@ -49,27 +59,55 @@ export function onThemeChange(listener: () => void): () => void {
   }
 }
 
-export function applyTheme(theme: Theme) {
-  const changed = theme !== activeTheme()
-  current = theme
+/** Puts a palette on the page. A custom one overrides the tokens of a built-in theme. */
+function paint(theme: BuiltInTheme, palette?: CustomThemePalette) {
   const root = document.documentElement
-  const appearance = THEME_APPEARANCES[theme]
+  const appearance = palette ? customThemeAppearance(palette) : THEME_APPEARANCES[theme]
 
-  root.dataset.theme = theme
-  // Dark themes keep the `.dark` class for shadcn's `dark:` variants. Cream removes it so
+  // Market colors, radius and the other tokens that are not derived come from the built-in block.
+  // They must be readable, so a dark theme that was made light takes them from Cream.
+  root.dataset.theme =
+    THEME_APPEARANCES[theme] === appearance ? theme : appearance === 'light' ? 'cream' : DEFAULT_THEME
+  for (const [token, color] of Object.entries(customThemeTokens(palette))) {
+    if (color === null) root.style.removeProperty(token)
+    else root.style.setProperty(token, color)
+  }
+  // Dark themes keep the `.dark` class for shadcn's `dark:` variants. Light ones remove it so
   // inputs, tabs and badges use their light branches, and switching back restores it.
   root.classList.toggle('dark', appearance === 'dark')
   // Native widgets (scrollbars, form controls) follow the active palette too.
   root.style.colorScheme = appearance
-  if (changed) for (const listener of [...themeListeners]) listener()
+
+  const next = JSON.stringify([theme, palette])
+  const changed = painted !== next
+  painted = next
+  return changed
+}
+
+function notify() {
+  for (const listener of [...themeListeners]) listener()
+}
+
+export function applyTheme(theme: Theme) {
+  const switched = theme !== activeTheme()
+  current = theme
+  const custom = isBuiltInTheme(theme) ? undefined : findCustomTheme(theme)
+  const base = isBuiltInTheme(theme) ? theme : custom?.base
+  const repainted = paint(isBuiltInTheme(base) ? base : DEFAULT_THEME, custom?.colors)
+  if (switched || repainted) notify()
+}
+
+/** Shows a palette that is still being edited; `applyTheme(activeTheme())` ends the preview. */
+export function previewPalette(base: BuiltInTheme, palette: CustomThemePalette) {
+  if (paint(base, palette)) notify()
 }
 
 export function loadTheme(): Theme {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY)
-    if (saved && THEMES.includes(saved as Theme)) {
-      return saved as Theme
-    }
+    if (isBuiltInTheme(saved)) return saved
+    const custom = saved ? findCustomTheme(saved) : undefined
+    if (custom) return custom.id
   } catch {
     // ignore
   }
