@@ -7,7 +7,7 @@
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
  *
- * Candle, account-fill and liquidation channels connect to the exchange directly; every other
+ * Candle, ticker, account-fill and liquidation channels connect to the exchange directly; every other
  * channel still goes through the backend relay.
  */
 import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
@@ -21,6 +21,7 @@ import { createDirectKlineStream } from '@/market/directKlineStream'
 import { parseHyperliquidUserFillsChannel } from '@/market/hyperliquidAccount'
 import { createDirectUserFillsStream } from '@/market/hyperliquidFillsDirect'
 import { createDirectLiquidationsStream } from '@/market/liquidationsDirect'
+import { createPerpTickerStream, parsePerpTickerChannel } from '@/market/perpTicker'
 import { parseMarketKlineChannel } from '@/market/types'
 import {
   WidgetStreamClient,
@@ -35,6 +36,11 @@ export type WidgetStreamSubscription = SharedStreamHandlers<
 
 const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
   createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
+    // The backend has no ticker relay, so this one is direct in both modes.
+    const tickerExchange = parsePerpTickerChannel(channel)
+    if (tickerExchange) {
+      return createPerpTickerStream({ channel, exchange: tickerExchange, ...handlers })
+    }
     if (MARKET_DATA_SOURCE === 'direct') {
       const kline = parseMarketKlineChannel(channel)
       if (kline) return createDirectKlineStream({ channel, ...kline, ...handlers })
