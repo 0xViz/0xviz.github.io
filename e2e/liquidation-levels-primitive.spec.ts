@@ -369,7 +369,7 @@ test.describe('liquidation level primitive — DPR 1', () => {
       [120, -4],
       [124, 5],
     ] as const
-    const maxWidth = painted.plotWidthCss * 0.25
+    const maxWidth = painted.plotWidthCss * 0.1
     for (const [price, size] of pricesAndSizes) {
       const expectedWidth = (Math.abs(size) / 5) * maxWidth
       const matching = bars.filter(

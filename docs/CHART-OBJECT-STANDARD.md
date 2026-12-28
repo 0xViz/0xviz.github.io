@@ -580,7 +580,7 @@ verified live schema and provenance are in
 [MARKETLENS-LIQUIDATION-LEVELS.md](./MARKETLENS-LIQUIDATION-LEVELS.md).
 
 - **Fixed defaults, user-restylable bars.** Long `#22C55E` / short `#EF4444` (the shared semantic
-  pair) at 60 % opacity, 25 % max bar width. The user may restyle the pair because a bar drawn over
+  pair) at 60 % opacity, 10 % max bar width. The user may restyle the pair because a bar drawn over
   candles is a legibility preference; the *sides* never change meaning. Defaults come from
   `marketSemanticColors.ts`; no feature-local hex literal exists.
 - **Current profile, not a time series.** Bars are drawn at their liquidation price with the current
