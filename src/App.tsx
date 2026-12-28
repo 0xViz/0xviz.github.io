@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PanelHeaderControls } from './PanelHeaderControls'
+import { panelHeaderSlotId } from './lib/panelHeaderSlot'
 import { ScreenButton } from './ScreenButton'
 import { BREAKPOINTS, COLS, ROW_HEIGHT, breakpointFromWidth } from './breakpoints'
 import {
@@ -738,7 +739,8 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                       // header that grows then would resize the chart below it.
                       className={cn(
                         'panel-drag-handle !flex cursor-grab items-center gap-1.5 px-2 pb-1 pt-1.5 active:cursor-grabbing',
-                        widgetHasHeaderControls(definition) && 'min-h-[34px]',
+                        (widgetHasHeaderControls(definition) || definition.headerSlot) &&
+                          'min-h-[34px]',
                       )}
                     >
                       {!definition.hideHeaderTitle && (
@@ -748,6 +750,12 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                       )}
                       {widgetHasHeaderControls(definition) && (
                         <MemoPanelHeaderControls panelId={panel.id} onClone={handleClonePanel} />
+                      )}
+                      {definition.headerSlot && (
+                        <div
+                          id={panelHeaderSlotId(panel.id)}
+                          className="flex min-w-0 flex-1 items-center"
+                        />
                       )}
                       <CardAction className="!col-start-auto !row-span-1 !row-start-auto ml-auto shrink-0">
                         <Button

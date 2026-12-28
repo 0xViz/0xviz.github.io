@@ -178,8 +178,9 @@ test('a workspace created in another tab survives a layout save in this tab', as
   const handle = page.locator('.panel-drag-handle').first()
   const box = await handle.boundingBox()
   expect(box).not.toBeNull()
-  const startX = box!.x + box!.width / 2
-  const startY = box!.y + box!.height / 2
+  // The free strip between the note tabs and the Notes buttons, below the resize edge.
+  const startX = box!.x + box!.width - 100
+  const startY = box!.y + box!.height - 8
   await page.mouse.move(startX, startY)
   await page.mouse.down()
   await page.mouse.move(startX + 240, startY + 160, { steps: 12 })

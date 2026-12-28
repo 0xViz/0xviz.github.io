@@ -39,6 +39,11 @@ export type WidgetDefinition = {
    * used by the Widgets menu and the close-button `aria-label`.
    */
   hideHeaderTitle?: boolean
+  /**
+   * Render an empty slot in the panel header that the widget body fills through a portal
+   * (`panelHeaderSlotId`). Wrap its controls in `.panel-controls`; the rest drags the panel.
+   */
+  headerSlot?: boolean
   component: ComponentType<WidgetInstanceProps>
   grid: WidgetGrid
   headerSettings: WidgetSettingsFields

@@ -47,6 +47,10 @@ async function openNotes(page: Page, notes = twoNotes) {
 }
 
 const textarea = (page: Page) => page.locator('.panel-body textarea')
+async function chooseInMenu(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name: 'Notes menu' }).click()
+  await page.getByRole('menuitem', { name }).click()
+}
 const storedNotes = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key) ?? '', NOTES_KEY)
 
@@ -70,13 +74,13 @@ test('two tabs on one workspace keep both edits', async ({ page, context }) => {
 test('deleting a note asks first', async ({ page }) => {
   await openNotes(page)
   const dialog = page.getByRole('dialog', { name: 'Delete note?' })
-  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await chooseInMenu(page, 'Delete note')
   await expect(dialog).toContainText('Alpha')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
   expect(await storedNotes(page)).toContain('# Alpha')
 
-  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await chooseInMenu(page, 'Delete note')
   await dialog.getByRole('button', { name: 'Delete note' }).click()
   await expect(textarea(page)).toHaveValue('# Beta')
   expect(await storedNotes(page)).not.toContain('# Alpha')
@@ -122,11 +126,10 @@ test('unreadable notes are kept as a copy', async ({ page }) => {
 test('a backup brings deleted notes back', async ({ page }) => {
   await openNotes(page)
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Notes backup' }).click()
-  await page.getByRole('menuitem', { name: /Download/ }).click()
+  await chooseInMenu(page, /Download/)
   const backup = await (await download).path()
 
-  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await chooseInMenu(page, 'Delete note')
   await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click()
   await page.getByLabel('Notes backup file').setInputFiles({
     name: 'backup.json',
@@ -138,4 +141,43 @@ test('a backup brings deleted notes back', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('tab', { name: 'Alpha' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Beta' })).toBeVisible()
+})
+
+test('the note controls share the panel header', async ({ page }) => {
+  await openNotes(page)
+  const header = page.locator('.panel-drag-handle')
+  await header.getByRole('button', { name: 'New note' }).click()
+  await expect(header.getByRole('tab')).toHaveCount(3)
+  await expect(textarea(page)).toHaveValue(/^# untitled-1/)
+
+  await header.getByRole('button', { name: 'Preview' }).click()
+  await expect(page.locator('.panel-body h1')).toHaveText('untitled-1')
+  await header.getByRole('button', { name: 'Edit' }).click()
+
+  await header.getByRole('button', { name: 'Close untitled-1' }).click()
+  await expect(header.getByRole('tab')).toHaveCount(2)
+  await chooseInMenu(page, 'untitled-1')
+  await expect(textarea(page)).toHaveValue(/^# untitled-1/)
+
+  // However many tabs are open, the free strip beside them still drags the panel.
+  for (let index = 0; index < 12; index += 1) {
+    await header.getByRole('button', { name: 'New note' }).click()
+  }
+  // The new note's tab is scrolled into the strip, also once its title grows.
+  await textarea(page).fill('# A longer title')
+  await expect(header.getByRole('tab', { selected: true })).toContainText('A longer title')
+  const strip = (await header.getByRole('tablist').boundingBox())!
+  const active = (await header.getByRole('tab', { selected: true }).boundingBox())!
+  expect(active.x).toBeGreaterThanOrEqual(strip.x - 1)
+  expect(active.x + active.width).toBeLessThanOrEqual(strip.x + strip.width + 1)
+  const panel = page.locator('[data-grid-panel]')
+  const before = (await panel.boundingBox())!
+  const headerBox = (await header.boundingBox())!
+  const plus = (await header.getByRole('button', { name: 'New note' }).boundingBox())!
+  const start = { x: plus.x + plus.width + 12, y: headerBox.y + headerBox.height - 8 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 100, start.y + 60, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await panel.boundingBox())!.x).toBeGreaterThan(before.x + 40)
 })
