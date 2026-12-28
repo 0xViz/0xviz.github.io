@@ -4820,15 +4820,14 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   /**
    * Re-apply theme-derived chrome when the palette changes while this chart is mounted.
    * `applyOptions` repaints the existing chart instance: no re-creation, no history refetch,
-   * no viewport reset and no series/candle colour changes, except the RSI line's fixed in-band
-   * contrast floor, which is derived from the same theme tokens. Chart chrome (background, the
-   * axis/value label gray, pane separators, crosshair) follows the theme; the current price line
-   * stays on the full text token, and series plus label plate colours do not follow the theme.
+   * no viewport reset. Chart chrome (background, the axis/value label gray, pane separators,
+   * crosshair) follows the theme tokens, the current price line stays on the full text token, and
+   * the RSI line's fixed in-band contrast floor is derived from the same tokens. The user's own
+   * candle, indicator and drawing colors of the theme come from `applyThemeColors`, which runs
+   * first because its effect is registered first.
    */
   useEffect(() => {
-    const root = document.documentElement
-    let appliedTheme = root.dataset.theme
-    const applyThemeToChart = () => {
+    return onThemeChange(() => {
       const chart = chartRef.current
       if (!chart) return
       const colors = readThemeColors()
@@ -4838,16 +4837,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       seriesRef.current?.candle.applyOptions(btcPerpetualCurrentPriceLineOptions(colors.text))
       const rsi = seriesRef.current?.rsi
       if (rsi) applyRsiPaneRenderContext(rsi, themeRsiRenderContext(colors))
-    }
-    const observer = new MutationObserver(() => {
-      if (root.dataset.theme === appliedTheme) return
-      appliedTheme = root.dataset.theme
-      applyThemeToChart()
     })
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => {
-      observer.disconnect()
-    }
   }, [])
 
   useEffect(() => {

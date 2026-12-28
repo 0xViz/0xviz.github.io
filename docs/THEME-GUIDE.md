@@ -54,6 +54,12 @@ Full token blocks: `src/index.css`.
 
 ---
 
+## Custom themes
+
+**New theme** in the theme menu copies the current theme; the user names it and picks four colors (background, panels, text, accent). `src/customThemes.ts` derives the other tokens and `paint` in `src/themeStorage.ts` sets them inline over the `data-theme` block of the base theme. A palette with dark text on light panels is treated as light, and takes its market colors from Cream if the base is dark. The new theme also starts with the chart colors of the copied one.
+
+---
+
 ## Add a new theme
 
 ### 1. Get preset colors

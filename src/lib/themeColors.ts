@@ -162,3 +162,27 @@ export function writeThemedRecord(
   else records[panelId] = record
   localStorage.setItem(key, JSON.stringify(records))
 }
+
+function updateThemeColors(update: (colors: SettingColors) => void): void {
+  const map = readMap(THEME_COLORS_STORAGE_KEY) as ThemeColorMap
+  for (const panel of Object.values(map)) {
+    if (!isObject(panel)) continue
+    for (const colors of Object.values(panel)) if (isObject(colors)) update(colors as SettingColors)
+  }
+  localStorage.setItem(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
+}
+
+/** A copied theme starts with the chart colors of the theme it was copied from. */
+export function copyThemeColors(from: Theme, to: Theme): void {
+  updateThemeColors((colors) => {
+    if (colors[from] !== undefined) colors[to] = colors[from]
+  })
+}
+
+/** Forgets the chart colors of a deleted theme. */
+export function deleteThemeColors(theme: Theme): void {
+  updateThemeColors((colors) => {
+    delete colors[theme]
+    if (colors.savedIn === theme) delete colors.savedIn
+  })
+}
