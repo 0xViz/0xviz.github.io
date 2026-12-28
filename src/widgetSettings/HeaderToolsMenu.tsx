@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PencilRulerIcon } from 'lucide-react'
+import { PencilRulerIcon, Undo2Icon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,6 +68,8 @@ type HeaderToolsMenuProps = {
   onAnchoredVwapDelete?: (instanceId: string) => void
   onAnchoredVwapLockToggle?: (instanceId: string, locked: boolean) => void
   onAnchoredVwapVisibilityToggle?: (instanceId: string, hidden: boolean) => void
+  lastDeletedDrawing?: string | null
+  onUndoDrawingDelete?: () => void
   chartObjectSettingsTarget?: ChartObjectSettingsTarget | null
   onChartObjectSettingsTargetChange?: (target: ChartObjectSettingsTarget | null) => void
 }
@@ -101,6 +103,8 @@ export function HeaderToolsMenu({
   onAnchoredVwapDelete,
   onAnchoredVwapLockToggle,
   onAnchoredVwapVisibilityToggle,
+  lastDeletedDrawing = null,
+  onUndoDrawingDelete,
   chartObjectSettingsTarget = null,
   onChartObjectSettingsTargetChange,
 }: HeaderToolsMenuProps) {
@@ -291,6 +295,15 @@ export function HeaderToolsMenu({
               onDelete={onRectangleDelete ? () => onRectangleDelete(instance.id) : undefined}
             />
           ))}
+          {lastDeletedDrawing !== null && onUndoDrawingDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={disabled} onSelect={onUndoDrawingDelete}>
+                <Undo2Icon data-icon="inline-start" />
+                Undo delete {lastDeletedDrawing}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <RectangleFillStyleDialog
