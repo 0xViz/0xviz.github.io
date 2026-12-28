@@ -52,6 +52,7 @@ import {
 } from '@/widgets/registry'
 import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
+import { shellButtonClass } from './shellButtonClass'
 import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
@@ -637,7 +638,7 @@ function App() {
                     key={panel.id}
                     data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2"
+                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset"
                     style={{ zIndex: panelZIndex(panel.id) }}
                   >
                     <CardHeader
@@ -715,6 +716,7 @@ function App() {
                   type="button"
                   size="icon-sm"
                   variant={screenLock ? 'secondary' : 'outline'}
+                  className={shellButtonClass(screenLock)}
                   aria-pressed={screenLock}
                   aria-label={SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}
                   onClick={handleToggleScreenLock}

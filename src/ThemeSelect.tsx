@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { shellButtonClass } from './shellButtonClass'
 import { THEME_LABELS, THEMES, type Theme } from './themeStorage'
 
 type ThemeSelectProps = {
@@ -21,7 +22,7 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="Tema seç">
+            <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Tema seç">
               <PaletteIcon />
             </Button>
           </DropdownMenuTrigger>

@@ -9,7 +9,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import { NameInput } from './NameInput'
+import { shellButtonClass } from './shellButtonClass'
 
 /**
  * Fixed monochrome icon cycle: workspace N always renders the same icon, whatever its id,
@@ -77,7 +79,7 @@ export function WorkspaceSwitcher({
                       variant={isActive ? 'secondary' : 'outline'}
                       aria-pressed={isActive}
                       aria-label={label}
-                      className="shrink-0"
+                      className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
                       onClick={() => onSelect(workspaceId)}
                       onDoubleClick={() => setRenamingId(workspaceId)}
                     >
@@ -108,7 +110,7 @@ export function WorkspaceSwitcher({
             type="button"
             size="sm"
             variant="outline"
-            className="shrink-0"
+            className={cn('shrink-0 px-1.75', shellButtonClass())}
             aria-label="Yeni çalışma alanı ekle"
             onClick={onCreate}
           >
