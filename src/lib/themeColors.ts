@@ -1,7 +1,8 @@
 import { activeTheme, type Theme } from '../themeStorage.ts'
 
 /**
- * Colors and opacities of the per-panel settings, remembered per theme.
+ * The look of the per-panel settings, remembered per theme: colors, opacities, line widths and
+ * styles, and which candle parts are visible. "Colors" below means all of these.
  *
  * Every setting keeps its own `{ [panelId]: record }` key. Next to it, this key holds only the
  * colors of those records: `{ [panelId]: { [settingKey]: { [theme]: colors } } }`. A save stores
@@ -18,11 +19,13 @@ export const THEME_COLORS_STORAGE_KEY = '0xdeck-widget-theme-colors'
 const BASE = '*'
 
 /** Color fields by key; a list of objects is stored as `[id, colors]` pairs. */
-type ColorTree = { [key: string]: string | number | ColorTree | ColorList }
+type ColorTree = { [key: string]: string | number | boolean | ColorTree | ColorList }
 type ColorList = [id: string, colors: ColorTree][]
 type SettingColors = Partial<Record<Theme | typeof BASE, ColorTree | ColorList>> & {
   /** The theme whose colors the record itself holds. */
   savedIn?: Theme
+  /** The colors include widths, styles and visibility. */
+  lineLook?: true
 }
 type ThemeColorMap = Record<string, Record<string, SettingColors>>
 
@@ -42,31 +45,53 @@ function readMap(key: string): JsonObject {
   }
 }
 
-/** A hex string, or a number in a field (or group of fields) named `…opacity…`. */
-function isColorValue(value: unknown, inOpacity: boolean): value is string | number {
-  return typeof value === 'number'
-    ? inOpacity
-    : typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value)
+/** What a field (or a group of fields) with this name holds. */
+type FieldGroup = 'opacity' | 'width' | 'style' | undefined
+
+function fieldGroup(key: string): FieldGroup {
+  if (/opacit/i.test(key)) return 'opacity'
+  if (/lineWidth/i.test(key)) return 'width'
+  return /lineStyle/i.test(key) ? 'style' : undefined
 }
 
-const isOpacityKey = (key: string) => /opacit/i.test(key)
+/** Line width, line style and the visibility of a candle part. */
+function isLineLook(value: unknown, key: string, group: FieldGroup): boolean {
+  return (
+    (typeof value === 'number' && group === 'width') ||
+    (typeof value === 'string' && group === 'style') ||
+    (typeof value === 'boolean' && key === 'visible')
+  )
+}
 
-export function extractColors(value: unknown, inOpacity = false): ColorTree | ColorList {
+/** A hex color, an opacity, or part of the line look. */
+function isThemed(value: unknown, key: string, group: FieldGroup): boolean {
+  return (
+    (typeof value === 'number' && group === 'opacity') ||
+    (typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value)) ||
+    isLineLook(value, key, group)
+  )
+}
+
+export function extractColors(
+  value: unknown,
+  accept: typeof isThemed = isThemed,
+  parentGroup?: FieldGroup,
+): ColorTree | ColorList {
   if (Array.isArray(value)) {
     return value.flatMap((item): ColorList =>
       isObject(item) && typeof item.id === 'string'
-        ? [[item.id, extractColors(item) as ColorTree]]
+        ? [[item.id, extractColors(item, accept) as ColorTree]]
         : [],
     )
   }
   const colors: ColorTree = {}
   if (!isObject(value)) return colors
   for (const [key, field] of Object.entries(value)) {
-    const opacity = inOpacity || isOpacityKey(key)
-    if (isColorValue(field, opacity)) {
-      colors[key] = field
+    const group = fieldGroup(key) ?? parentGroup
+    if (accept(field, key, group)) {
+      colors[key] = field as string | number | boolean
     } else if (field !== null && typeof field === 'object') {
-      const nested = extractColors(field, opacity)
+      const nested = extractColors(field, accept, group)
       if (Object.keys(nested).length > 0) colors[key] = nested
     }
   }
@@ -77,7 +102,7 @@ export function extractColors(value: unknown, inOpacity = false): ColorTree | Co
 export function replaceColors(
   value: unknown,
   colors: ColorTree | ColorList | undefined,
-  inOpacity = false,
+  parentGroup?: FieldGroup,
 ): unknown {
   if (Array.isArray(value)) {
     const byId = new Map(Array.isArray(colors) ? colors : [])
@@ -90,12 +115,12 @@ export function replaceColors(
   const tree = isObject(colors) ? (colors as ColorTree) : {}
   const result: JsonObject = {}
   for (const [key, field] of Object.entries(value)) {
-    const opacity = inOpacity || isOpacityKey(key)
-    if (isColorValue(field, opacity)) {
+    const group = fieldGroup(key) ?? parentGroup
+    if (isThemed(field, key, group)) {
       if (Object.hasOwn(tree, key)) result[key] = tree[key]
     } else {
       const nested = Object.hasOwn(tree, key) ? tree[key] : undefined
-      result[key] = replaceColors(field, typeof nested === 'object' ? nested : undefined, opacity)
+      result[key] = replaceColors(field, typeof nested === 'object' ? nested : undefined, group)
     }
   }
   for (const [key, color] of Object.entries(tree)) {
@@ -103,6 +128,42 @@ export function replaceColors(
     if (!Object.hasOwn(value, key) && !Array.isArray(color)) result[key] = color
   }
   return result
+}
+
+/** `base` with everything `colors` holds on top. */
+function mergeColors(
+  base: ColorTree | ColorList,
+  colors: ColorTree | ColorList,
+): ColorTree | ColorList {
+  if (Array.isArray(base) || Array.isArray(colors)) {
+    const merged = new Map(Array.isArray(base) ? base : [])
+    for (const [id, tree] of Array.isArray(colors) ? colors : []) {
+      merged.set(id, mergeColors(merged.get(id) ?? {}, tree) as ColorTree)
+    }
+    return [...merged]
+  }
+  const merged = { ...base }
+  for (const [key, value] of Object.entries(colors)) {
+    const below = merged[key]
+    merged[key] =
+      typeof value === 'object' && typeof below === 'object' ? mergeColors(below, value) : value
+  }
+  return merged
+}
+
+/**
+ * Widths, styles and visibility were shared by all themes at first. Colors stored back then get
+ * the ones of the record, so every theme starts from what it showed.
+ */
+function withLineLook(stored: SettingColors, record: unknown): SettingColors {
+  if (stored.lineLook) return stored
+  const look = extractColors(record, isLineLook)
+  const next: SettingColors = { ...stored }
+  for (const theme of Object.keys(stored) as (keyof SettingColors)[]) {
+    if (theme === 'savedIn' || theme === 'lineLook') continue
+    next[theme] = mergeColors(look, stored[theme] ?? {})
+  }
+  return next
 }
 
 function settingColors(panelId: string, key: string): SettingColors {
@@ -113,7 +174,7 @@ function settingColors(panelId: string, key: string): SettingColors {
 
 /** `record` in the colors of the active theme. */
 export function withThemeColors<T>(key: string, panelId: string, record: T): T {
-  const stored = settingColors(panelId, key)
+  const stored = withLineLook(settingColors(panelId, key), record)
   const colors = stored[activeTheme()] ?? stored[BASE]
   return colors === undefined ? record : (replaceColors(record, colors) as T)
 }
@@ -145,13 +206,15 @@ export function writeThemedRecord(
   const records = readMap(key)
   const map = readMap(THEME_COLORS_STORAGE_KEY) as ThemeColorMap
   const stored = settingColors(panelId, key)
+  const before = Object.hasOwn(records, panelId) ? records[panelId] : startingRecord
   const next: SettingColors = {
-    ...stored,
-    [BASE]:
-      stored[BASE] ??
-      extractColors(Object.hasOwn(records, panelId) ? records[panelId] : startingRecord),
+    ...withLineLook(stored, before),
+    // The record is what its theme shows, also after an edit by an older version.
+    ...(stored.savedIn && { [stored.savedIn]: extractColors(before) }),
+    [BASE]: withLineLook(stored, before)[BASE] ?? extractColors(before),
     [activeTheme()]: extractColors(record),
     savedIn: activeTheme(),
+    lineLook: true,
   }
   if (JSON.stringify(next) !== JSON.stringify(stored)) {
     map[panelId] = { ...map[panelId], [key]: next }

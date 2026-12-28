@@ -179,7 +179,7 @@ function CandleColorsDialogBody({
         <p className="text-xs text-muted-foreground">
           Borders use the native 1px candle border. Unchecked parts stay hidden and keep
           their chosen colors and opacity. Applies to
-          this chart only; themes do not change these colors.
+          this chart in the current theme only.
         </p>
       </div>
       <DialogFooter className="shrink-0">

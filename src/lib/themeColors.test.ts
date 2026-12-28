@@ -7,7 +7,12 @@ import {
 } from '../marketIndicatorPresentationStorage.ts'
 import { applyTheme, type Theme } from '../themeStorage.ts'
 import { copyPanelSettings } from './clonePanel.ts'
-import { readThemedRecord, withThemeColors, writeThemedRecord } from './themeColors.ts'
+import {
+  readThemedRecord,
+  THEME_COLORS_STORAGE_KEY,
+  withThemeColors,
+  writeThemedRecord,
+} from './themeColors.ts'
 
 const memory = new Map<string, string>()
 globalThis.localStorage = {
@@ -96,6 +101,47 @@ describe('theme colors', () => {
     writeThemedRecord(KEY, 'a', [line('l1', '#111111')])
     memory.set(KEY, JSON.stringify({ a: [line('l2', '#ff0000')] }))
     assert.deepEqual(readThemedRecord(KEY, 'a'), [line('l2', '#ff0000')])
+  })
+
+  it('keeps widths, line styles and visibility in their own theme', () => {
+    const record = (width: number, style: string, visible: boolean) => ({
+      lineWidth: width,
+      bandLineStyles: { band1: style },
+      bandLineWidths: { band1: width },
+      body: { visible },
+      histogramWidthPercent: 30,
+      hidden: false,
+    })
+    writeThemedRecord(KEY, 'a', record(3, 'dotted', false), record(1, 'solid', true))
+    show('black')
+    assert.deepEqual(readThemedRecord(KEY, 'a'), record(1, 'solid', true))
+    writeThemedRecord(KEY, 'a', record(2, 'solid', true))
+    show('cream')
+    assert.deepEqual(readThemedRecord(KEY, 'a'), record(3, 'dotted', false))
+  })
+
+  it('starts every theme from the shared widths of colors stored before', () => {
+    const styled = (strokeColor: string, lineWidth: number) => [{ id: 'l1', strokeColor, lineWidth }]
+    memory.set(KEY, JSON.stringify({ a: styled('#00ff00', 3) }))
+    memory.set(
+      THEME_COLORS_STORAGE_KEY,
+      JSON.stringify({
+        a: {
+          [KEY]: {
+            '*': [['l1', { strokeColor: '#111111' }]],
+            cream: [['l1', { strokeColor: '#ff0000' }]],
+            black: [['l1', { strokeColor: '#00ff00' }]],
+            savedIn: 'black',
+          },
+        },
+      }),
+    )
+    assert.deepEqual(readThemedRecord(KEY, 'a'), styled('#ff0000', 3))
+    writeThemedRecord(KEY, 'a', styled('#ff0000', 1))
+    show('black')
+    assert.deepEqual(readThemedRecord(KEY, 'a'), styled('#00ff00', 3))
+    show('olive')
+    assert.deepEqual(readThemedRecord(KEY, 'a'), styled('#111111', 3))
   })
 
   it('is cloned with the panel', () => {

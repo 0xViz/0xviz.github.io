@@ -104,7 +104,7 @@ export const THEME_APPEARANCES: Record<Theme, ThemeAppearance> = {
 
 Do not change spacing, font sizes, radius, or layout per theme. Themes change color tokens only.
 
-The colors a user gives to candles, indicators and drawings are remembered per theme (`src/lib/themeColors.ts`). A theme that was never edited shows the colors from before the first edit.
+The colors, opacities, line widths and line styles a user gives to candles, indicators and drawings, and the candle parts that are hidden, are remembered per theme (`src/lib/themeColors.ts`). A theme that was never edited shows the look from before the first edit.
 
 ---
 

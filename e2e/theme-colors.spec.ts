@@ -266,6 +266,55 @@ test('a theme switch shows the colors of that theme on every object', async ({ p
   expect(await changedPixels(page, before, after)).toBe(0)
 })
 
+test('line widths and styles belong to the theme they were made in', async ({ page }) => {
+  const thick = { lineWidth: 4, lineStyle: 'dotted' }
+  const look: Record<string, unknown> = {
+    '0xdeck-widget-market-indicator-presentation': { 'triple-ema': thick, rsi: thick },
+    '0xdeck-widget-line-instances': [
+      ['line-a', { strokeColor: START.line, strokeOpacity: 100, ...thick }],
+    ],
+    '0xdeck-widget-anchored-vwap-instances': [['avwap-a', { settings: { vwapLine: thick } }]],
+    '0xdeck-widget-rolling-vwap-instances': [['rvwap-a', { settings: thick }]],
+    '0xdeck-widget-rolling-vwap-distance-settings': thick,
+  }
+  // What the first edit stored for the other themes: only the line has a look of its own.
+  const start = (key: string) =>
+    key === '0xdeck-widget-line-instances'
+      ? [['line-a', { strokeColor: START.line, strokeOpacity: 100, lineWidth: 1 }]]
+      : {}
+  const seed: Record<string, unknown> = {
+    '0xdeck-widget-theme-colors': {
+      [PANEL]: Object.fromEntries(
+        Object.entries(look).map(([key, olive]) => [
+          key,
+          { '*': start(key), olive, lineLook: true },
+        ]),
+      ),
+    },
+    '0xdeck-widget-line-instances': {
+      [PANEL]: [{ ...line(START.line), lineWidth: 1 }],
+    },
+    '0xdeck-widget-anchored-vwap-instances': {
+      [PANEL]: [{ id: 'avwap-a', anchorTime: at(35), displaySequence: 1, settings: {} }],
+    },
+    '0xdeck-widget-rolling-vwap-instances': {
+      [PANEL]: [{ id: 'rvwap-a', enabled: true, displaySequence: 1, settings: {} }],
+    },
+  }
+  await openChart(page, seed, ['triple-ema', 'rsi', 'rolling-vwap-distance'])
+  const before = await chartImage(page)
+
+  // The mounted chart changes in place to exactly what a fresh load of that theme shows.
+  await selectTheme(page, 'Olive')
+  const olive = await chartImage(page)
+  await page.reload()
+  await waitForChart(page)
+  expect(await changedPixels(page, olive, await chartImage(page))).toBe(0)
+
+  await selectTheme(page, 'Neutral')
+  expect(await changedPixels(page, before, await chartImage(page))).toBe(0)
+})
+
 test('an edit stays in the theme it was made in', async ({ page }) => {
   await openChart(page, { '0xdeck-widget-line-instances': { [PANEL]: [line(START.line)] } }, [
     'triple-ema',
@@ -279,6 +328,7 @@ test('an edit stays in the theme it was made in', async ({ page }) => {
   await page.locator('#candle-part-body-rising').click()
   await page.locator('[data-slot="popover-content"]').getByRole('gridcell', { name: 'Red base' }).click()
   await page.keyboard.press('Escape')
+  await page.locator('#candle-part-wick-visible').uncheck()
   await candleDialog.getByRole('button', { name: 'Save' }).click()
   await expect(candleDialog).toHaveCount(0)
 
@@ -287,17 +337,20 @@ test('an edit stays in the theme it was made in', async ({ page }) => {
   const emaDialog = page.getByRole('dialog').first()
   await emaDialog.getByRole('button', { name: /color/i }).first().click()
   await page.locator('[data-slot="popover-content"]').getByRole('gridcell', { name: 'Red base' }).click()
+  await page.getByRole('radio', { name: 'Dot' }).click()
   await page.keyboard.press('Escape')
   await emaDialog.getByRole('button', { name: 'Save' }).click()
   await expect(emaDialog).toHaveCount(0)
 
   const rising = 'data-candle-rising-color'
   await expect(chart(page)).toHaveAttribute(rising, '#D15F5B')
+  await expect(chart(page)).toHaveAttribute('data-candle-wick-visible', 'false')
   const cream = await chartImage(page)
 
   // Neutral looks exactly like before the Cream edits, and Cream like after them.
   await selectTheme(page, 'Neutral')
   await expect(chart(page)).toHaveAttribute(rising, '#DBDBDB')
+  await expect(chart(page)).toHaveAttribute('data-candle-wick-visible', 'true')
   expect(await changedPixels(page, before, await chartImage(page))).toBe(0)
   await selectTheme(page, 'Cream')
   await expect(chart(page)).toHaveAttribute(rising, '#D15F5B')
