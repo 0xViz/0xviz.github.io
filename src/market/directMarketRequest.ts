@@ -51,7 +51,7 @@ export async function requestMarketRows(
       throw new Error(`${exchange} market data request timed out`, { cause: error })
     }
     // `fetch` reports every network-level failure as a TypeError, which the
-    // panel would otherwise describe as a missing 0xDeck backend.
+    // panel would otherwise describe as a missing 0xViz backend.
     if (error instanceof TypeError) {
       throw new Error(`${exchange} could not be reached. Check your connection, then refresh.`, {
         cause: error,

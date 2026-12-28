@@ -12,21 +12,21 @@ description: >-
 
 # Lightweight Charts skill
 
-These instructions started from TradingView's Lightweight Charts agent skill and include corrections for lightweight-charts 5.2. The upstream work is Apache-2.0. This directory includes that `LICENSE` and `NOTICE`. They apply to these skill files and do not replace the 0xDeck project license.
+These instructions started from TradingView's Lightweight Charts agent skill and include corrections for lightweight-charts 5.2. The upstream work is Apache-2.0. This directory includes that `LICENSE` and `NOTICE`. They apply to these skill files and do not replace the 0xViz project license.
 Upstream source: github.com/tradingview/lightweight-charts (.github/skills/lightweight-charts).
 
 Works the same whether the project is a downstream npm consumer app or an upstream `lightweight-charts` source checkout. Detect which one you are in (below) and resolve every API name from whatever typings are locally available.
 
-## 0xDeck project contracts (this repository)
+## 0xViz project contracts (this repository)
 
-This checkout adds normative chart rules on top of this skill; they win for 0xDeck work:
+This checkout adds normative chart rules on top of this skill; they win for 0xViz work:
 [docs/CHART-OBJECT-STANDARD.md](../../../docs/CHART-OBJECT-STANDARD.md), especially its
 [performance and cost contracts](../../../docs/CHART-OBJECT-STANDARD.md#performance-and-cost-contracts-must),
 [series primitive redraw lifecycle](../../../docs/CHART-OBJECT-STANDARD.md#series-primitive-redraw-lifecycle-must)
 and [Rolling VWAP band primitive](../../../docs/CHART-OBJECT-STANDARD.md#rolling-vwap-band-primitive-262-must).
 The per-object cost inventory and evidence live in
 [the chart performance audit](../../../docs/CHART-PERFORMANCE-AUDIT.md). Where this skill and the
-project standard disagree for 0xDeck code, the project standard is authoritative; the upstream API
+project standard disagree for 0xViz code, the project standard is authoritative; the upstream API
 guidance here still governs correctness.
 
 ## Source lookup order
@@ -184,7 +184,7 @@ If these repo paths do not exist in the user's project, do not ask them to creat
 - **`IPanePrimitive` views render across the whole pane; `ISeriesPrimitive` views are clipped to the series.** Pick the right base.
 - **The renderer interface is `IPrimitivePaneRenderer`, not `IPanePrimitivePaneRenderer`.** The view is `IPanePrimitivePaneView` and its `renderer()` returns `IPrimitivePaneRenderer | null` — the names are deliberately asymmetric. There is no `IPanePrimitivePaneRenderer` export; grep `dist/typings.d.ts` if unsure.
 - **`ICustomSeriesPaneView` is heavier than a primitive** — only use it when you need a true series API (data, scales, autoscale). For decorations, use a primitive.
-- **`updateAllViews()` must not request another update.** It is the library's own view-rebuild callback (data change, pan/zoom, resize, pane reorder); calling `requestUpdate()` from it, from `renderer()` or from a view `update()` creates a frame loop that never settles. Ask for a redraw only from your `attached()` initialization, your external setters and your public update path — one request per explicit setter is correct, because the chart (not your primitive) coalesces requested updates into painted frames; do not add your own batching or debounce. Test it with counters: in a unit test idle `updateAllViews()` must add zero requests, an external change exactly one, a gesture stays bounded by its own events, and `detached()` must stop scheduling; painted frames and rAF-level idle quiescence need a real-library browser test. In 0xDeck this is normative ([chart standard](../../../docs/CHART-OBJECT-STANDARD.md#series-primitive-redraw-lifecycle-must)); see `.agents/skills/lightweight-charts-plugin-authoring/SKILL.md` for the plugin-level checklist.
+- **`updateAllViews()` must not request another update.** It is the library's own view-rebuild callback (data change, pan/zoom, resize, pane reorder); calling `requestUpdate()` from it, from `renderer()` or from a view `update()` creates a frame loop that never settles. Ask for a redraw only from your `attached()` initialization, your external setters and your public update path — one request per explicit setter is correct, because the chart (not your primitive) coalesces requested updates into painted frames; do not add your own batching or debounce. Test it with counters: in a unit test idle `updateAllViews()` must add zero requests, an external change exactly one, a gesture stays bounded by its own events, and `detached()` must stop scheduling; painted frames and rAF-level idle quiescence need a real-library browser test. In 0xViz this is normative ([chart standard](../../../docs/CHART-OBJECT-STANDARD.md#series-primitive-redraw-lifecycle-must)); see `.agents/skills/lightweight-charts-plugin-authoring/SKILL.md` for the plugin-level checklist.
 
 ### Wrappers (React/Vue/etc.)
 

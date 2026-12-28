@@ -1,5 +1,5 @@
 /**
- * Browser → 0xDeck backend client for pre-aggregated liquidation history.
+ * Browser → 0xViz backend client for pre-aggregated liquidation history.
  *
  * Every chart interval reads **one** `buckets` response for the loaded candle
  * range: the backend runs a single SQL `GROUP BY` over the stored events and

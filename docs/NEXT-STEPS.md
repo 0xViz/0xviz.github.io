@@ -2,7 +2,7 @@
 
 ## Goal
 
-Make 0xDeck a market research workspace canvas where users can combine built-in panels and custom widgets.
+Make 0xViz a market research workspace canvas where users can combine built-in panels and custom widgets.
 
 ## Done
 

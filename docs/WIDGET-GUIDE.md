@@ -1,8 +1,8 @@
 # Widget Guide
 
-How to add or customize widgets in 0xDeck. **Normative rules:** [WIDGET-STANDARD.md](./WIDGET-STANDARD.md). **Starter copy-paste:** [../templates/widget/README.md](../templates/widget/README.md). Shell, grid, and themes: [THEME-GUIDE.md](./THEME-GUIDE.md). Backend API: [../backend/README.md](../backend/README.md).
+How to add or customize widgets in 0xViz. **Normative rules:** [WIDGET-STANDARD.md](./WIDGET-STANDARD.md). **Starter copy-paste:** [../templates/widget/README.md](../templates/widget/README.md). Shell, grid, and themes: [THEME-GUIDE.md](./THEME-GUIDE.md). Backend API: [../backend/README.md](../backend/README.md).
 
-0xDeck is widget-native: start from [templates/widget/](../templates/widget/) or built-in panels, then add your own **reusable** market research widgets.
+0xViz is widget-native: start from [templates/widget/](../templates/widget/) or built-in panels, then add your own **reusable** market research widgets.
 
 **Scope:** Widget **body** only. The shell (title bar, header dropdowns, close, resize) lives in `App.tsx` as a shadcn `Card` and is shared by all widgets.
 

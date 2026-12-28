@@ -1,6 +1,6 @@
 # Widget starter template
 
-Copy-paste starting point for a new 0xDeck widget. Normative rules: [docs/WIDGET-STANDARD.md](../../docs/WIDGET-STANDARD.md). Wiring details: [docs/WIDGET-GUIDE.md](../../docs/WIDGET-GUIDE.md).
+Copy-paste starting point for a new 0xViz widget. Normative rules: [docs/WIDGET-STANDARD.md](../../docs/WIDGET-STANDARD.md). Wiring details: [docs/WIDGET-GUIDE.md](../../docs/WIDGET-GUIDE.md).
 
 ## Steps
 

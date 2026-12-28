@@ -1,6 +1,6 @@
 # Documentation
 
-Guides for building and extending the 0xDeck market research workspace canvas.
+Guides for building and extending the 0xViz market research workspace canvas.
 
 ## Start here
 

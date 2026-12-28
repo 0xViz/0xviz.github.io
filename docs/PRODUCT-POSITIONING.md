@@ -4,7 +4,7 @@
 
 **Market research workspace canvas**
 
-0xDeck is not primarily a trading terminal. It is a research-first canvas for building custom market workspaces.
+0xViz is not primarily a trading terminal. It is a research-first canvas for building custom market workspaces.
 
 The product gives users a blank surface where they can place, arrange, and combine widgets related to market research, trading workflows, datasets, notes, charts, KPIs, bots, and analytics.
 
@@ -66,7 +66,7 @@ Support it with:
 ### Hero
 
 ```md
-# 0xDeck
+# 0xViz
 
 A market research workspace canvas for building reusable custom trading and research widgets.
 
@@ -77,7 +77,7 @@ Start from a blank canvas. Add built-in panels. Create your own widgets — regi
 
 Most market tools force a fixed workflow.
 
-0xDeck gives users a surface they can reshape around their own research process.
+0xViz gives users a surface they can reshape around their own research process.
 
 ### What you can build
 
