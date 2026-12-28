@@ -144,7 +144,57 @@ function instance(
   }
 }
 
+const BAR_SECONDS = 60
+const LAST_OPEN_SECONDS = 1_795_000_000 - (1_795_000_000 % BAR_SECONDS)
+
+/** Slow waves around one price: the bands stay near-horizontal and apart from the centre line. */
+function candles(interval: string, count: number, beforeSeconds?: number) {
+  const lastOpen =
+    beforeSeconds === undefined ? LAST_OPEN_SECONDS : beforeSeconds - BAR_SECONDS
+  return Array.from({ length: count }, (_, index) => {
+    const time = lastOpen - (count - 1 - index) * BAR_SECONDS
+    const bar = time / BAR_SECONDS
+    const close = 80_000 + Math.sin(bar / 45) * 120 + Math.sin(bar / 7) * 30
+    const open = close + (bar % 2 === 0 ? -12 : 12)
+    return {
+      symbol: 'BTCUSDT',
+      interval,
+      time,
+      open,
+      high: Math.max(open, close) + 10,
+      low: Math.min(open, close) - 10,
+      close,
+      volume: 12.5,
+      closed: true,
+    }
+  })
+}
+
+/** Fixed candles and silent sockets, so the spec needs no backend and no live market. */
+async function mockMarket(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/api\/ws\//, () => {})
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const url = new URL(route.request().url())
+    const interval = url.searchParams.get('interval') ?? '1m'
+    const json = (body: unknown) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    if (url.pathname === '/api/health') return json({ status: 'ok', parquet_folder: '/data' })
+    if (!url.pathname.includes('/klines')) {
+      return route.fulfill({ status: 503, body: 'not mocked' })
+    }
+    const before = url.searchParams.get('before')
+    return json({
+      exchange: 'binance',
+      symbol: 'BTCUSDT',
+      interval,
+      candles: candles(interval, 750, before === null ? undefined : Number(before)),
+      available_from: null,
+    })
+  })
+}
+
 async function seedWorkspace(page: Page, instances: StoredInstance[]): Promise<void> {
+  await mockMarket(page)
   await page.addInitScript(
     ([workspaceKey, themeKey, instancesKey, panelId, seeded]) => {
       // Seed once per storage context: a reload must read the app's saved state,
