@@ -4,16 +4,16 @@ import {
   type CrosshairLineOptions,
   type CrosshairOptions,
   type DeepPartial,
-  type LineWidth,
 } from 'lightweight-charts'
 import { rgbaFromResolvedCssColor } from '../lib/resolveCssColor.ts'
+import {
+  BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY,
+  BTC_PERPETUAL_CURRENT_PRICE_LINE_WIDTH,
+} from './btcPerpetualCurrentPriceLineOptions.ts'
 
-/**
- * Lightweight Charts clamps crosshair line width to a 1px minimum, so the visual
- * weight is lowered through alpha instead: ~50% of the previous opaque default.
- */
-export const BTC_PERPETUAL_CROSSHAIR_LINE_OPACITY = 0.5
-export const BTC_PERPETUAL_CROSSHAIR_LINE_WIDTH: LineWidth = 1
+/** The crosshair shares the current price line's hairline width and opacity. */
+export const BTC_PERPETUAL_CROSSHAIR_LINE_OPACITY = BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY
+export const BTC_PERPETUAL_CROSSHAIR_LINE_WIDTH = BTC_PERPETUAL_CURRENT_PRICE_LINE_WIDTH
 export const BTC_PERPETUAL_CROSSHAIR_LINE_STYLE = LineStyle.LargeDashed
 
 /**
