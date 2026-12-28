@@ -72,7 +72,7 @@ export const DEFAULT_LIQUIDATION_LEVELS_SETTINGS: LiquidationLevelsSettings = {
   neutralOpacityPercent: 40,
   minHighlightUsd: LIQUIDATION_LEVELS_DEFAULT_MIN_HIGHLIGHT_USD,
   cumulativeColor: MARKET_STYLE_PALETTE.medium,
-  cumulativeOpacityPercent: 100,
+  cumulativeOpacityPercent: 40,
   maxWidthPercent: LIQUIDATION_LEVELS_DEFAULT_MAX_WIDTH_PERCENT,
   showCumulativeLine: true,
   showSymmetricReadout: true,

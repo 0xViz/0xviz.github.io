@@ -121,8 +121,8 @@ const BAR_SECONDS = 60
 const BAR_COUNT = 300
 const GREEN = 'rgba(34, 197, 94, 0.6)'
 const RED = 'rgba(239, 68, 68, 0.6)'
-/** The cumulative line and the paired-level tick, both in the default line color. */
-const LINE_COLOR = DEFAULT_LIQUIDATION_LEVELS_SETTINGS.cumulativeColor.toLowerCase()
+/** The cumulative line in its default color, and the opaque paired-level tick. */
+const LINE_STYLES = ['rgba(163, 163, 163, 0.4)', '#a3a3a3']
 
 let frames = 0
 let requestUpdates = 0
@@ -248,7 +248,7 @@ CanvasRenderingContext2D.prototype.strokeRect = function (
 
 /** True for a stroke painted in the color of the cumulative line. */
 function isProfileLineStroke(style: string): boolean {
-  return style.toLowerCase() === LINE_COLOR
+  return LINE_STYLES.includes(style.toLowerCase())
 }
 
 /**

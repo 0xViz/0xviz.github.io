@@ -202,7 +202,7 @@ test.describe('liquidation level primitive — cumulative line', () => {
     // One CSS pixel stroke on both sides, in the color of the line.
     for (const stroke of strokes) {
       expect(stroke.lineWidthCss).toBe(1)
-      expect(stroke.style.toLowerCase()).toBe('#a3a3a3')
+      expect(stroke.style).toBe('rgba(163, 163, 163, 0.4)')
     }
   })
 

@@ -632,7 +632,7 @@ verified live schema and provenance are in
   sums are still required: they give the baseline when spot is outside the visible band (the line
   enters at the notional between the band edge and spot) and every read-out value. The line is
   painted in its own color and opacity (`cumulativeColor` / `cumulativeOpacityPercent`, default
-  `#A3A3A3` at 100 %), the same for both sides and independent of the filter and the bar colors;
+  `#A3A3A3` at 40 %, the look of the gray bars), the same for both sides and independent of the filter and the bar colors;
   the paired-level tick uses that color at full opacity. A level exactly at
   spot contributes to neither side; an out-of-side position (long above spot, short below) is
   excluded from the line but still paints as a bar. A row whose price band straddles spot is

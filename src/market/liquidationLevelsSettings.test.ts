@@ -59,7 +59,7 @@ describe('liquidation level profile settings', () => {
       neutralOpacityPercent: 40,
       minHighlightUsd: 1_000_000,
       cumulativeColor: '#A3A3A3',
-      cumulativeOpacityPercent: 100,
+      cumulativeOpacityPercent: 40,
       maxWidthPercent: 10,
       showCumulativeLine: true,
       showSymmetricReadout: true,
