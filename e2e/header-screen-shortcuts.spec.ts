@@ -74,7 +74,7 @@ test('compact header controls expose names, tooltips, active state, and retained
   expect(bar.height).toBeGreaterThan(bar.width * 4)
   expect(bar.x).toBeGreaterThanOrEqual(workspace.x + workspace.width)
   // Header and bar form an L: the same 16px gap on every side of the icons.
-  const corner = (await page.getByRole('button', { name: 'Widget ekle' }).boundingBox())!
+  const corner = (await page.getByRole('button', { name: 'Add widget' }).boundingBox())!
   const first = (await page.locator('header').getByRole('button').first().boundingBox())!
   const panel = (await page.locator('main [data-slot="card"]').first().boundingBox())!
   expect(first.x).toBe(16)
@@ -86,11 +86,11 @@ test('compact header controls expose names, tooltips, active state, and retained
   expect(panel.y).toBe(bar.y)
   expect(panel.x).toBe(first.x)
   // The theme icon ends on the workspace's right edge, above the last panel column.
-  const theme = (await page.getByRole('button', { name: 'Tema seç' }).boundingBox())!
+  const theme = (await page.getByRole('button', { name: 'Choose theme' }).boundingBox())!
   expect(theme.x + theme.width).toBe(bar.x - 16)
 
   // Workspace icons use the same tooltip as the screen bar, not the browser's own.
-  for (const name of ['Workspace 1', 'Yeni çalışma alanı ekle']) {
+  for (const name of ['Workspace 1', 'Add workspace']) {
     const button = page.getByRole('button', { name })
     await expect(button).not.toHaveAttribute('title')
     await button.hover()
@@ -123,8 +123,8 @@ test('compact header controls expose names, tooltips, active state, and retained
       button: page.getByRole('button', { name: /Screen Lock off/ }),
       tooltip: 'Screen Lock off — lock workspace scrolling to the active screen',
     },
-    { button: page.getByRole('button', { name: 'Tema seç' }), tooltip: 'Choose theme' },
-    { button: page.getByRole('button', { name: 'Widget ekle' }), tooltip: 'Add widget (1 open)' },
+    { button: page.getByRole('button', { name: 'Choose theme' }), tooltip: 'Choose theme' },
+    { button: page.getByRole('button', { name: 'Add widget' }), tooltip: 'Add widget (1 open)' },
   ]
 
   for (const { button, tooltip } of iconControls) {
@@ -140,12 +140,12 @@ test('compact header controls expose names, tooltips, active state, and retained
     await page.mouse.move(0, 0)
   }
 
-  const themeButton = page.getByRole('button', { name: 'Tema seç' })
+  const themeButton = page.getByRole('button', { name: 'Choose theme' })
   await themeButton.click()
   await expect(page.getByRole('menuitemradio').first()).toBeVisible()
   await page.keyboard.press('Escape')
 
-  const widgetButton = page.getByRole('button', { name: 'Widget ekle' })
+  const widgetButton = page.getByRole('button', { name: 'Add widget' })
   await widgetButton.click()
   await expect(page.getByRole('menuitem').first()).toBeVisible()
   await page.keyboard.press('Escape')

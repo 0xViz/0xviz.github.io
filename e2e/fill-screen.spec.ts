@@ -112,7 +112,7 @@ test('a resized panel fills again, and controls or the body never do', async ({ 
 })
 
 test('a double-click inside a chart control or its dialog leaves the chart alone', async ({ page }) => {
-  await page.getByRole('button', { name: 'Widget ekle' }).click()
+  await page.getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: 'Perp Chart', exact: true }).click()
   const chart = page.locator('[data-grid-panel^="btc-perpetual-chart-"]')
   await chart.scrollIntoViewIfNeeded()

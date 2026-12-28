@@ -35,7 +35,7 @@ export function WidgetSelect({ panelCount, workspaceId, onAdd, onReopen }: Widge
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Widget ekle">
+            <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Add widget">
               <BlocksIcon />
             </Button>
           </DropdownMenuTrigger>

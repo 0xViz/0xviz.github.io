@@ -82,7 +82,7 @@ test('a deleted workspace also leaves the other tab and stays deleted', async ({
   await deleteWorkspace(page, 'ws-3')
   await expect(icon(other, 'ws-3')).toHaveCount(0)
   // The other tab saves its own workspace list.
-  await other.getByRole('button', { name: 'Widget ekle' }).click()
+  await other.getByRole('button', { name: 'Add widget' }).click()
   await other.getByRole('menuitem', { name: 'Market Times' }).click()
   await expect(other.locator('[data-grid-panel^="market-times-"]')).toBeVisible()
   expect(await storedIds(other)).toEqual(['ws-1', 'ws-2'])

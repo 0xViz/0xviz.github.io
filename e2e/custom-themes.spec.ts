@@ -6,7 +6,7 @@ const token = (page: Page, name: string) =>
   page.evaluate((key) => getComputedStyle(document.documentElement).getPropertyValue(key), name)
 const bodyColor = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-const openMenu = (page: Page) => page.getByRole('button', { name: 'Tema seç' }).click()
+const openMenu = (page: Page) => page.getByRole('button', { name: 'Choose theme' }).click()
 
 async function setHex(page: Page, field: string, hex: string) {
   await page.locator(`#custom-theme-${field}`).click()

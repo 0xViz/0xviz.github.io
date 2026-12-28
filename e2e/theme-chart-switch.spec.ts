@@ -309,7 +309,7 @@ function viewportShape(viewport: StoredViewport) {
 }
 
 async function selectTheme(page: Page, label: 'Cream' | 'Neutral' | 'Black') {
-  await page.getByRole('button', { name: 'Tema seç' }).click()
+  await page.getByRole('button', { name: 'Choose theme' }).click()
   await page.getByRole('menuitemradio', { name: label }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', label.toLowerCase())
 }
@@ -442,7 +442,7 @@ test('Cream chart canvas covers Binance, Hyperliquid and newly added charts', as
   expect(await bodyColor(page)).toBe(CREAM_PAGE_RGB)
 
   // A widget added after Cream has been selected reads the same shared token at creation.
-  await page.getByRole('button', { name: 'Widget ekle' }).click()
+  await page.getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: 'Perp Chart', exact: true }).click()
   await expect(containers).toHaveCount(3)
   await expect(containers.nth(2)).toHaveAttribute('aria-hidden', 'false', { timeout: 60_000 })
