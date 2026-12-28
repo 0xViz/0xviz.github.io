@@ -6,8 +6,8 @@ const at = (time: number) => ({ time, value: time })
 
 test('ticks closer than the gap keep the same array', () => {
   const points = [at(100)]
-  assert.equal(appendTrendPoint(points, at(104)), points)
-  assert.deepEqual(appendTrendPoint(points, at(105)), [at(100), at(105)])
+  assert.equal(appendTrendPoint(points, at(114)), points)
+  assert.deepEqual(appendTrendPoint(points, at(115)), [at(100), at(115)])
 })
 
 test('points older than the window are dropped', () => {

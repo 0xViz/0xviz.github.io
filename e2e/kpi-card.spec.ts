@@ -83,6 +83,27 @@ test('each card keeps its own exchange, also after a reload', async ({ page }) =
   await expect(panel(page, A)).toContainText('$300,000.0')
 })
 
+test('the last hour is drawn, and hovering it shows an earlier price', async ({ page }) => {
+  await mockExchanges(page)
+  await page.route(/fapi\.binance\.com/, (route) => {
+    const minute = Math.floor(Date.now() / 60_000) * 60_000
+    const rows = Array.from({ length: 50 }, (_, i) => {
+      const open = minute - (50 - i) * 60_000
+      return [open, '90000', '90000', '90000', '90000', '1', open + 59_999]
+    })
+    return route.fulfill({ json: rows })
+  })
+  await open(page, [A])
+  const line = panel(page, A).locator('svg path[stroke="currentColor"]')
+  await expect(line).toBeVisible()
+  const box = (await line.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(panel(page, A)).toContainText('$90,000.0')
+  await expect(panel(page, A)).toContainText(/\d\d:\d\d/)
+  await page.mouse.move(5, 500)
+  await expect(panel(page, A)).toContainText('$100,000.0')
+})
+
 test('two cards share one connection, and a lost one is shown until it is back', async ({ page }) => {
   const sockets = await mockExchanges(page)
   await open(page, [A, B])

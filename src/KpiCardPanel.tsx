@@ -129,7 +129,13 @@ function KpiCard({
           </span>
         )}
       </div>
-      <KpiTrendLine points={trend} value={value} falling={falling} onHover={setHovered} />
+      <KpiTrendLine
+        points={trend}
+        value={value}
+        falling={falling}
+        hovered={hovered}
+        onHover={setHovered}
+      />
     </div>
   )
 }

@@ -1,56 +1,91 @@
-import { Liveline } from 'liveline'
-import { useEffect, useRef, useState } from 'react'
-import { useThemeAppearance, useThemeRgb } from '@/hooks/useThemeRgb'
-import { KPI_TREND_SECONDS, type TrendPoint } from '@/lib/kpiTrend'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { TrendPoint } from '@/lib/kpiTrend'
+import { nearestPlaced, placeTrend, trendPath } from '@/lib/kpiTrendGeometry'
+import { cn } from '@/lib/utils'
 
 type KpiTrendLineProps = {
   points: TrendPoint[]
+  /** Live value: the line ends here. */
   value: number
   falling: boolean
+  hovered: TrendPoint | null
   onHover: (point: TrendPoint | null) => void
 }
 
-const PADDING = { top: 6, right: 10, bottom: 8, left: 0 }
-const noLabel = () => ''
-
-/** The only file that knows Liveline, so the library can be replaced here. */
-export function KpiTrendLine({ points, value, falling, onHover }: KpiTrendLineProps) {
+/** Drawn only when a price, the size or the hovered point changes; it never animates. */
+export function KpiTrendLine({ points, value, falling, hovered, onHover }: KpiTrendLineProps) {
   const container = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  const color = useThemeRgb(falling ? '--down' : '--up')
-  const theme = useThemeAppearance()
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const gradientId = useId()
 
-  // Liveline repaints on every frame, also on a screen the user has scrolled away from.
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      setVisible(entry.isIntersecting)
-      if (!entry.isIntersecting) onHover(null)
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize({ width, height })
     })
     observer.observe(container.current!)
     return () => observer.disconnect()
-  }, [onHover])
+  }, [])
+
+  const { width, height } = size
+  const placed = useMemo(() => {
+    const last = points.at(-1)
+    const live = last ? [...points.slice(0, -1), { ...last, value }] : []
+    return placeTrend(live, width, height)
+  }, [points, value, width, height])
+  const path = useMemo(() => trendPath(placed), [placed])
+  const end = placed.at(-1)
+  const marked = hovered && placed.find(({ point }) => point.time === hovered.time)
 
   return (
-    <div ref={container} className="min-h-0 flex-1" aria-hidden>
-      {visible && points.length > 1 && (
-        <Liveline
-          data={points}
-          value={value}
-          window={KPI_TREND_SECONDS}
-          color={color}
-          theme={theme}
-          pulse={false}
-          lineWidth={1.5}
-          grid={false}
-          badge={false}
-          momentum={false}
-          padding={PADDING}
-          cursor="default"
-          // The card shows the hovered value itself, so the axis and tooltip texts are left out.
-          tooltipY={-100}
-          formatTime={noLabel}
-          onHover={onHover}
-        />
+    <div
+      ref={container}
+      aria-hidden
+      className={cn('min-h-0 flex-1 overflow-hidden', falling ? 'text-down' : 'text-up')}
+      onPointerMove={(event) => {
+        const { left } = event.currentTarget.getBoundingClientRect()
+        onHover(nearestPlaced(placed, event.clientX - left)?.point ?? null)
+      }}
+      onPointerLeave={() => onHover(null)}
+    >
+      {end && path && (
+        <svg width={width} height={height} className="block">
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.25" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            d={`${path}V${height}H${placed[0].x}Z`}
+            fill={`url(#${gradientId})`}
+          />
+          <path
+            d={path}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {marked && (
+            <line
+              x1={marked.x}
+              x2={marked.x}
+              y2={height}
+              className="stroke-muted-foreground"
+              strokeOpacity="0.5"
+            />
+          )}
+          <circle
+            cx={(marked || end).x}
+            cy={(marked || end).y}
+            r="3.5"
+            fill="currentColor"
+            className="stroke-card"
+            strokeWidth="2"
+          />
+        </svg>
       )}
     </div>
   )

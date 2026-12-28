@@ -3,7 +3,7 @@ export type TrendPoint = { /** Epoch seconds. */ time: number; value: number }
 
 export const KPI_TREND_SECONDS = 3600
 /** The line ends at the live value anyway, so storing every tick would only cost memory. */
-const LIVE_POINT_GAP_SECONDS = 5
+const LIVE_POINT_GAP_SECONDS = 15
 
 export function appendTrendPoint(points: TrendPoint[], point: TrendPoint): TrendPoint[] {
   const last = points.at(-1)
