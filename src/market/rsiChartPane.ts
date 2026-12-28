@@ -40,6 +40,7 @@ import {
   updateThresholdFillPoint,
 } from './oscillatorLineLook.ts'
 import type { MarketCandle } from './types.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Fixed opacity for the threshold fill: a 25 % wash behind the RSI line while
@@ -102,15 +103,19 @@ function rsiGlowColor(color: string, settings: RsiSettings): string {
 export function applyRsiThresholdLook(bundle: RsiChartPaneBundle): void {
   const lineVisible = needsExcursionLines(bundle.series.options())
   const visible = lineVisible || bundle.settings.thresholdGlow
+  const overbought = withThemeDefaults(RSI_OVERBOUGHT_LINE_COLOR)
+  const oversold = withThemeDefaults(RSI_OVERSOLD_LINE_COLOR)
   bundle.overboughtFillSeries.applyOptions({
     lineVisible,
     visible,
-    topFillColor2: rsiGlowColor(RSI_OVERBOUGHT_LINE_COLOR, bundle.settings),
+    topFillColor2: rsiGlowColor(overbought, bundle.settings),
+    topLineColor: overbought,
   })
   bundle.oversoldFillSeries.applyOptions({
     lineVisible,
     visible,
-    bottomFillColor1: rsiGlowColor(RSI_OVERSOLD_LINE_COLOR, bundle.settings),
+    bottomFillColor1: rsiGlowColor(oversold, bundle.settings),
+    bottomLineColor: oversold,
   })
 }
 
@@ -216,7 +221,7 @@ export function createRsiChartPane(
   const sanitized = sanitizeRsiSettings(settings)
   const pane = chart.addPane()
   pane.setStretchFactor(indicatorPaneStretchFactor(chart, savedHeight))
-  const lineDefault = MARKET_STYLE_DEFAULTS.primaryLine
+  const lineDefault = withThemeDefaults(MARKET_STYLE_DEFAULTS.primaryLine)
   const series = pane.addSeries(LineSeries, {
     // In-band points omit a per-point color, so the series color is the faded
     // neutral-band stroke; outside the band each point carries the full
@@ -245,26 +250,28 @@ export function createRsiChartPane(
   // Pane double-click / empty-space handling resolves the RSI pane by series
   // identity, because the pane index changes as other panes come and go.
   registerChartPaneRoleSeries(chart, 'rsi', series)
+  const overboughtColor = withThemeDefaults(RSI_OVERBOUGHT_LINE_COLOR)
+  const oversoldColor = withThemeDefaults(RSI_OVERSOLD_LINE_COLOR)
   const overboughtFillSeries = createRsiThresholdFillSeries(pane, {
     levels: sanitized,
     baseValue: sanitized.overbought,
-    topFillColor1: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    topFillColor2: rsiGlowColor(RSI_OVERBOUGHT_LINE_COLOR, sanitized),
-    bottomFillColor1: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    bottomFillColor2: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    topLineColor: RSI_OVERBOUGHT_LINE_COLOR,
-    bottomLineColor: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
+    topFillColor1: rsiThresholdFillColor(overboughtColor, 0),
+    topFillColor2: rsiGlowColor(overboughtColor, sanitized),
+    bottomFillColor1: rsiThresholdFillColor(overboughtColor, 0),
+    bottomFillColor2: rsiThresholdFillColor(overboughtColor, 0),
+    topLineColor: overboughtColor,
+    bottomLineColor: rsiThresholdFillColor(overboughtColor, 0),
     visible: true,
   })
   const oversoldFillSeries = createRsiThresholdFillSeries(pane, {
     levels: sanitized,
     baseValue: sanitized.oversold,
-    topFillColor1: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    topFillColor2: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    bottomFillColor1: rsiGlowColor(RSI_OVERSOLD_LINE_COLOR, sanitized),
-    bottomFillColor2: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    topLineColor: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    bottomLineColor: RSI_OVERSOLD_LINE_COLOR,
+    topFillColor1: rsiThresholdFillColor(oversoldColor, 0),
+    topFillColor2: rsiThresholdFillColor(oversoldColor, 0),
+    bottomFillColor1: rsiGlowColor(oversoldColor, sanitized),
+    bottomFillColor2: rsiThresholdFillColor(oversoldColor, 0),
+    topLineColor: rsiThresholdFillColor(oversoldColor, 0),
+    bottomLineColor: oversoldColor,
     visible: true,
   })
   return {

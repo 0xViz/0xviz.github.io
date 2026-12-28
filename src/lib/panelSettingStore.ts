@@ -2,6 +2,7 @@ import { writeStorage } from './browserStorage.ts'
 import { onThemeChange } from '../themeStorage.ts'
 import { saveSetting } from './settingsPreview.ts'
 import { readThemedRecord, THEME_COLORS_STORAGE_KEY, writeThemedRecord } from './themeColors.ts'
+import { withThemeDefaults } from '../market/themeDefaultColors.ts'
 
 /**
  * One persisted setting per widget panel: `{ [panelId]: record }` under one key.
@@ -52,7 +53,10 @@ export function createPanelSettingStore<T>({
   const listeners = new Set<() => void>()
   let storageSyncBound = false
 
-  const loadStarting = () => sanitize(sharedKey ? readJson(sharedKey) : null)
+  const loadStarting = () => {
+    const shared = sharedKey ? readJson(sharedKey) : null
+    return sanitize(themed ? withThemeDefaults(shared) : shared)
+  }
 
   const load = (panelId: string): T => {
     const record = themed

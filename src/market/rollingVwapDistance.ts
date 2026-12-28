@@ -45,6 +45,7 @@ import {
   type RollingVwapSettings,
 } from './rollingVwapSettings.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Indicator registry id (`MARKET_INDICATOR_IDS`). */
 export const ROLLING_VWAP_DISTANCE_INDICATOR_ID = 'rolling-vwap-distance'
@@ -133,7 +134,7 @@ export function createDefaultRollingVwapDistanceSettings(): RollingVwapDistanceS
     upperLevelPercent: DEFAULT_ROLLING_VWAP_DISTANCE_UPPER_LEVEL_PERCENT,
     lowerLevelPercent: DEFAULT_ROLLING_VWAP_DISTANCE_LOWER_LEVEL_PERCENT,
     thresholdGlow: DEFAULT_ROLLING_VWAP_DISTANCE_THRESHOLD_GLOW,
-    lineColor: MARKET_STYLE_DEFAULTS.primaryLine.color,
+    lineColor: withThemeDefaults(MARKET_STYLE_DEFAULTS.primaryLine.color),
     lineOpacity: MARKET_STYLE_DEFAULTS.primaryLine.opacityPercent,
     lineWidth: DEFAULT_LINE_CHART_STROKE_WIDTH,
     lineStyle: DEFAULT_LINE_CHART_STROKE_STYLE,

@@ -1,5 +1,6 @@
 import { writeStorage } from './browserStorage.ts'
 import { activeTheme, type Theme } from '../themeStorage.ts'
+import { withThemeDefaults } from '../market/themeDefaultColors.ts'
 
 /**
  * The look of the per-panel settings, remembered per theme: colors, opacities, line widths and
@@ -11,6 +12,9 @@ import { activeTheme, type Theme } from '../themeStorage.ts'
  *
  * `BASE` holds the colors from before the first save. A theme that was never edited shows those,
  * and an object that did not exist yet has none, so it gets the default colors there.
+ *
+ * A default color among those is shown as the default of the active theme (`withThemeDefaults`), so
+ * a chart made in Black has Cream's own defaults in Cream, and the other way round.
  *
  * The record itself keeps the colors of the theme that saved it last (`savedIn`), so in that theme
  * it is read as it is. That also keeps an edit from a tab that still runs an older version.
@@ -176,8 +180,10 @@ function settingColors(panelId: string, key: string): SettingColors {
 /** `record` in the colors of the active theme. */
 export function withThemeColors<T>(key: string, panelId: string, record: T): T {
   const stored = withLineLook(settingColors(panelId, key), record)
-  const colors = stored[activeTheme()] ?? stored[BASE]
-  return colors === undefined ? record : (replaceColors(record, colors) as T)
+  const own = stored[activeTheme()]
+  if (own !== undefined) return replaceColors(record, own) as T
+  const start = stored[BASE]
+  return withThemeDefaults(start === undefined ? record : (replaceColors(record, start) as T))
 }
 
 /** The stored record of one panel in the colors of the active theme, or `undefined`. */

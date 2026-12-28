@@ -48,6 +48,7 @@ import {
   liquidationEventMarkSideVisible,
   type LiquidationEventMarksSettings,
 } from './liquidationEventMarksSettings.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Log decades the shared scale spans: 1× (the anchor) to 100× the threshold. */
 export const LIQUIDATION_EVENT_MARK_LOG_DECADES = 2
@@ -97,7 +98,7 @@ export const LIQUIDATION_EVENT_MARK_PREFILTER_CANDLES_AFTER = 3
 
 /** Fixed semantic side colours: long liquidations red, short green. */
 export function liquidationEventMarkColor(side: LiquidationSide): string {
-  return side === 'long' ? LIQUIDATION_LONG_COLOR : LIQUIDATION_SHORT_COLOR
+  return withThemeDefaults(side === 'long' ? LIQUIDATION_LONG_COLOR : LIQUIDATION_SHORT_COLOR)
 }
 
 /**

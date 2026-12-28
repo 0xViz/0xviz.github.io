@@ -6,6 +6,7 @@ import {
 } from './marketStylePalette.ts'
 import { isLineChartHexColor } from './lineChartStroke.ts'
 import { readRectangleFillStyle } from './rectangleColors.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Session (time-based) VWAP band fill resolution.
@@ -23,7 +24,7 @@ export function resolveSessionVwapBandFillStyle(
 
   const color = hasCustomColor
     ? presentation.fillColor!
-    : MARKET_STYLE_DEFAULTS.fill.color
+    : withThemeDefaults(MARKET_STYLE_DEFAULTS.fill.color)
   const opacityPercent = hasCustomOpacity
     ? presentation.fillOpacity!
     : MARKET_STYLE_DEFAULTS.fill.opacityPercent
@@ -36,7 +37,7 @@ export function sessionVwapBandFillColorInputValue(
 ): string {
   return isLineChartHexColor(presentationFillColor)
     ? presentationFillColor
-    : MARKET_STYLE_DEFAULTS.fill.color
+    : withThemeDefaults(MARKET_STYLE_DEFAULTS.fill.color)
 }
 
 /** Opacity picker value for the dialog: stored fill opacity, else the palette fill opacity. */

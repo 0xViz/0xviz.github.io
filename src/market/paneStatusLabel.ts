@@ -15,6 +15,7 @@ import {
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
 import type { MarketSourceToken } from './indicators.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 const PANE_STATUS_DOT_RADIUS_CSS = 2.5
 /** Vertical step between the dots of several profiles in one pane. */
@@ -101,7 +102,10 @@ export function paintPaneStatusDot(params: {
 }): void {
   const { context, horizontalPixelRatio, verticalPixelRatio, bitmapWidth, tone } = params
   if (!(bitmapWidth > 0)) return
-  context.fillStyle = marketStyleColorWithOpacity(PANE_STATUS_DOT_COLOR[tone], 90)
+  context.fillStyle = marketStyleColorWithOpacity(
+    withThemeDefaults(PANE_STATUS_DOT_COLOR[tone]),
+    90,
+  )
   context.beginPath()
   context.arc(
     bitmapWidth - PANE_STATUS_DOT_RIGHT_CSS * horizontalPixelRatio,

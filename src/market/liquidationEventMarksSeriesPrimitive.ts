@@ -47,6 +47,7 @@ import {
   MARKET_STYLE_PALETTE,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export type LiquidationEventMarksPrimitiveContext = {
   /**
@@ -84,7 +85,7 @@ function resolveLabelTextColor(chart: IChartApi): string {
   const textColor = chart.options().layout?.textColor
   return typeof textColor === 'string' && textColor.trim() !== ''
     ? textColor
-    : FALLBACK_LABEL_TEXT_COLOR
+    : withThemeDefaults(FALLBACK_LABEL_TEXT_COLOR)
 }
 
 function numericTime(time: Time | null | undefined): number | null {

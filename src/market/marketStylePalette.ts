@@ -4,7 +4,8 @@ import { rgbaFromResolvedCssColor } from '../lib/resolveCssColor.ts'
  * Single source of truth for BTC Perp tool/indicator styling.
  *
  * The palette is intentionally neutral grayscale — with the single
- * `pocRed` accent — so the same defaults stay legible on every theme; theme
+ * `pocRed` accent — and made for a dark chart; `themeDefaultColors.ts` holds the
+ * counterparts of a light theme. Theme
  * tokens keep driving chart text/background and candle colors. Never
  * re-declare these hex literals anywhere else — import from here instead.
  */

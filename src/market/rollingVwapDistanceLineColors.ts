@@ -6,6 +6,7 @@ import {
   type RollingVwapDistanceLevels,
   type RollingVwapDistancePoint,
 } from './rollingVwapDistance.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Threshold-based Rolling VWAP distance line colors, using Lightweight Charts'
@@ -34,8 +35,8 @@ export function rollingVwapDistanceLineColorForValue(
   levels: RollingVwapDistanceLevels,
 ): string | undefined {
   const state = rollingVwapDistanceThresholdState(value, levels)
-  if (state === 'above') return ROLLING_VWAP_DISTANCE_ABOVE_COLOR
-  if (state === 'below') return ROLLING_VWAP_DISTANCE_BELOW_COLOR
+  if (state === 'above') return withThemeDefaults(ROLLING_VWAP_DISTANCE_ABOVE_COLOR)
+  if (state === 'below') return withThemeDefaults(ROLLING_VWAP_DISTANCE_BELOW_COLOR)
   return undefined
 }
 

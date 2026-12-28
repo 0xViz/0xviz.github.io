@@ -41,6 +41,7 @@ import {
   registerChartPaneRoleSeries,
   unregisterChartPaneRoleSeries,
 } from './chartPaneRoles.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 type OverlayContext = {
   buckets: readonly AggregatedLiquidationBucket[]
@@ -85,10 +86,13 @@ class AggregatedLiquidationsRenderer implements IPrimitivePaneRenderer {
       context.rect(0, 0, bitmapSize.width, bitmapSize.height)
       context.clip()
 
+      const longColor = withThemeDefaults(LIQUIDATION_LONG_COLOR)
+      const shortColor = withThemeDefaults(LIQUIDATION_SHORT_COLOR)
+      const belowThresholdColor = withThemeDefaults(LIQUIDATION_BELOW_THRESHOLD_COLOR)
       for (const model of this._models) {
         for (const [bar, color] of [
-          [model.long, LIQUIDATION_LONG_COLOR],
-          [model.short, LIQUIDATION_SHORT_COLOR],
+          [model.long, longColor],
+          [model.short, shortColor],
         ] as const) {
           if (!bar) continue
           const x = Math.round(bar.x * horizontalPixelRatio)
@@ -97,7 +101,7 @@ class AggregatedLiquidationsRenderer implements IPrimitivePaneRenderer {
           const height = Math.max(0, Math.round((bar.bottom - bar.top) * verticalPixelRatio))
           if (width === 0 || height === 0) continue
           context.fillStyle = bar.belowThreshold
-            ? LIQUIDATION_BELOW_THRESHOLD_COLOR
+            ? belowThresholdColor
             : color
           context.fillRect(x, y, width, height)
         }
@@ -107,7 +111,7 @@ class AggregatedLiquidationsRenderer implements IPrimitivePaneRenderer {
         // The pane itself is the object, so its selection feedback is a rim
         // instead of a line halo (the bars have no line path).
         const inset = AGGREGATED_LIQUIDATIONS_SELECTION_RIM_WIDTH_PX
-        context.strokeStyle = AGGREGATED_LIQUIDATIONS_SELECTION_RIM_COLOR
+        context.strokeStyle = withThemeDefaults(AGGREGATED_LIQUIDATIONS_SELECTION_RIM_COLOR)
         context.lineWidth = inset * horizontalPixelRatio
         context.strokeRect(
           inset * horizontalPixelRatio,

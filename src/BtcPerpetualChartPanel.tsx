@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   CandlestickSeries,
   createChart,
@@ -107,6 +107,7 @@ import {
   applyRollingVwapDistanceHistory,
   applyRollingVwapDistanceRenderContext,
   applyRollingVwapDistanceSettings,
+  recolorRollingVwapDistanceLine,
   createRollingVwapDistanceChartPane,
   moveRollingVwapDistancePaneAbove,
   removeRollingVwapDistancePane,
@@ -533,7 +534,8 @@ import type { WidgetInstanceProps } from '@/widgets/registry/types'
 import type { WidgetStreamConnectionState } from '@/widgets/stream/client'
 import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 import type { ServerEventMessage } from '@/widgets/stream/messages'
-import { onThemeChange } from '@/themeStorage'
+import { activeAppearance, onThemeChange } from '@/themeStorage'
+import { withThemeDefaults } from '@/market/themeDefaultColors'
 import { resolveThemeCssColor } from '@/lib/resolveCssColor.ts'
 import {
   MARKET_STYLE_DUAL_LINE_SHADES,
@@ -603,9 +605,9 @@ function readThemeColors() {
           style.getPropertyValue('--background'),
         )
       : background,
-    ema: MARKET_STYLE_MULTI_LINE_SHADES,
-    ema100: MARKET_STYLE_DUAL_LINE_SHADES[0],
-    ema200: MARKET_STYLE_DUAL_LINE_SHADES[1],
+    ema: withThemeDefaults(MARKET_STYLE_MULTI_LINE_SHADES),
+    ema100: withThemeDefaults(MARKET_STYLE_DUAL_LINE_SHADES[0]),
+    ema200: withThemeDefaults(MARKET_STYLE_DUAL_LINE_SHADES[1]),
   }
 }
 
@@ -618,7 +620,7 @@ function themeRsiRenderContext(colors: ReturnType<typeof readThemeColors>) {
   return { backgroundColor: colors.paneBackground, foregroundColor: colors.text }
 }
 
-/** Fixed account-marker colors (same in every theme, both wallet exchanges). */
+/** Account-marker colors, the same for both wallet exchanges. */
 const ACCOUNT_MARKER_COLORS: HyperliquidMarkerColors = {
   buy: POSITION_MARKER_BUY_COLOR,
   sell: POSITION_MARKER_SELL_COLOR,
@@ -2736,6 +2738,20 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   useEffect(() => onThemeChange(applyThemeColors), [applyThemeColors])
 
+  /** Points beyond a level and position markers carry their own color, which a light theme changes. */
+  const appearance = useSyncExternalStore(onThemeChange, activeAppearance)
+  const shownAppearanceRef = useRef(appearance)
+  useEffect(() => {
+    if (shownAppearanceRef.current === appearance) return
+    shownAppearanceRef.current = appearance
+    const { rsi, rollingVwapDistance } = seriesRef.current ?? {}
+    if (rsi) setRsiPaneHistoryData(rsi, candlesRef.current)
+    if (rollingVwapDistance) {
+      applyRollingVwapDistanceSettings(rollingVwapDistance, rollingVwapDistanceSettingsRef.current)
+      recolorRollingVwapDistanceLine(rollingVwapDistance)
+    }
+  }, [appearance])
+
   const handleIntervalChange = useCallback(
     (next: CandleInterval) => {
       // Re-selecting the active interval must not mark the chart as not-ready:
@@ -4307,13 +4323,14 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     markers.setMarkers(
       hyperliquidFillGroupsToMarkers(
         groupHyperliquidFillMarkers(visible),
-        ACCOUNT_MARKER_COLORS,
+        withThemeDefaults(ACCOUNT_MARKER_COLORS),
         positionMarkerSettings.size,
       ),
     )
     accountMarkersByBucketRef.current = byBucket
   }, [
     accountFills,
+    appearance,
     candleRangeRevision,
     chartReady,
     interval,
