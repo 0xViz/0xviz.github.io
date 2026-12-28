@@ -256,3 +256,47 @@ export function deleteThemeColors(theme: Theme): void {
     if (colors.savedIn === theme) delete colors.savedIn
   })
 }
+
+/** The colors one object of a stored list has, per theme. */
+export type ObjectColors = Partial<Record<Theme | typeof BASE, ColorTree>>
+
+/** Every theme's colors of `item`, read before it leaves its list. */
+export function objectColors(key: string, panelId: string, item: { id: string }): ObjectColors {
+  const stored = withLineLook(settingColors(panelId, key), [item])
+  const colors: ObjectColors = {}
+  for (const theme of Object.keys(stored) as (keyof SettingColors)[]) {
+    if (theme === 'savedIn' || theme === 'lineLook') continue
+    const list = stored[theme]
+    const own = Array.isArray(list) ? list.find(([id]) => id === item.id) : undefined
+    if (own) colors[theme] = own[1]
+  }
+  return { ...colors, [activeTheme()]: extractColors(item) as ColorTree }
+}
+
+/** `item` in the active theme's colors, which can be another theme than the one it was removed in. */
+export function withObjectColors<T extends { id: string }>(item: T, colors: ObjectColors): T {
+  const own = colors[activeTheme()]
+  if (own) return replaceColors(item, own) as T
+  return withThemeDefaults(colors[BASE] ? (replaceColors(item, colors[BASE]) as T) : item)
+}
+
+/** Gives a returned object its colors back in every theme that lost them with it. */
+export function restoreObjectColors(
+  key: string,
+  panelId: string,
+  id: string,
+  colors: ObjectColors,
+): void {
+  const map = readMap(THEME_COLORS_STORAGE_KEY) as ThemeColorMap
+  const stored = settingColors(panelId, key)
+  const next: SettingColors = { ...stored }
+  for (const [theme, own] of Object.entries(colors) as [keyof ObjectColors, ColorTree][]) {
+    const list = stored[theme]
+    if (Array.isArray(list) && !list.some(([other]) => other === id)) {
+      next[theme] = [...list, [id, own]]
+    }
+  }
+  if (JSON.stringify(next) === JSON.stringify(stored)) return
+  map[panelId] = { ...map[panelId], [key]: next }
+  writeStorage(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
+}

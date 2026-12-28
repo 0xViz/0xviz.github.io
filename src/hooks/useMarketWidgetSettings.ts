@@ -59,6 +59,8 @@ type UseMarketWidgetSettingsArgs = {
   onAnchoredVwapDelete: (instanceId: string) => void
   onAnchoredVwapLockToggle?: (instanceId: string, locked: boolean) => void
   onAnchoredVwapVisibilityToggle?: (instanceId: string, hidden: boolean) => void
+  lastDeletedDrawing: string | null
+  onUndoDrawingDelete: () => void
   chartObjectSettingsTarget?: ChartObjectSettingsTarget | null
   onChartObjectSettingsTargetChange?: (target: ChartObjectSettingsTarget | null) => void
   disabled: boolean
@@ -110,6 +112,8 @@ export function useMarketWidgetSettings(args: UseMarketWidgetSettingsArgs) {
     onAnchoredVwapDelete,
     onAnchoredVwapLockToggle,
     onAnchoredVwapVisibilityToggle,
+    lastDeletedDrawing,
+    onUndoDrawingDelete,
     chartObjectSettingsTarget,
     onChartObjectSettingsTargetChange,
     disabled,
@@ -193,6 +197,8 @@ export function useMarketWidgetSettings(args: UseMarketWidgetSettingsArgs) {
       onAnchoredVwapLockToggle: headerSettings.tools === true ? onAnchoredVwapLockToggle : undefined,
       onAnchoredVwapVisibilityToggle:
         headerSettings.tools === true ? onAnchoredVwapVisibilityToggle : undefined,
+      lastDeletedDrawing: headerSettings.tools === true ? lastDeletedDrawing : undefined,
+      onUndoDrawingDelete: headerSettings.tools === true ? onUndoDrawingDelete : undefined,
       chartObjectSettingsTarget:
         headerSettings.tools === true ? chartObjectSettingsTarget : undefined,
       onChartObjectSettingsTargetChange:
@@ -244,6 +250,8 @@ export function useMarketWidgetSettings(args: UseMarketWidgetSettingsArgs) {
       onMarketIntervalChange,
       panelId,
       rollingVwapInstances,
+      lastDeletedDrawing,
+      onUndoDrawingDelete,
       chartObjectSettingsTarget,
       onChartObjectSettingsTargetChange,
     ],

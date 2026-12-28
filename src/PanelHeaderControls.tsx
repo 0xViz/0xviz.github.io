@@ -143,6 +143,8 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
             onAnchoredVwapDelete={settings.onAnchoredVwapDelete}
             onAnchoredVwapLockToggle={settings.onAnchoredVwapLockToggle}
             onAnchoredVwapVisibilityToggle={settings.onAnchoredVwapVisibilityToggle}
+            lastDeletedDrawing={settings.lastDeletedDrawing}
+            onUndoDrawingDelete={settings.onUndoDrawingDelete}
             chartObjectSettingsTarget={settings.chartObjectSettingsTarget}
             onChartObjectSettingsTargetChange={settings.onChartObjectSettingsTargetChange}
           />

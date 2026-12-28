@@ -66,6 +66,9 @@ export type WidgetSettingsRegistration = {
   onAnchoredVwapDelete?: (instanceId: string) => void
   onAnchoredVwapLockToggle?: (instanceId: string, locked: boolean) => void
   onAnchoredVwapVisibilityToggle?: (instanceId: string, hidden: boolean) => void
+  /** Name of the drawing `onUndoDrawingDelete` brings back, `null` when there is none. */
+  lastDeletedDrawing?: string | null
+  onUndoDrawingDelete?: () => void
   chartObjectSettingsTarget?: ChartObjectSettingsTarget | null
   onChartObjectSettingsTargetChange?: (target: ChartObjectSettingsTarget | null) => void
 }

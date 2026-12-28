@@ -11,6 +11,9 @@ import {
   type MouseEventParams,
   type Time,
 } from 'lightweight-charts'
+import { XIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useDeletedDrawings } from '@/hooks/useDeletedDrawings'
 import { useMarketWidgetSettings } from '@/hooks/useMarketWidgetSettings'
 import { nextLiveRefreshDelayMs } from '@/lib/liveRefresh'
 import { cn } from '@/lib/utils'
@@ -212,6 +215,7 @@ import { isAnchoredVwapDrawingBlockingPeerTools } from '@/market/anchoredVwapDra
 import { isLineDrawingBlockingPeerTools } from '@/market/lineInteraction'
 import { isRectangleDrawingBlockingPeerTools } from '@/market/rectanglePeerTools'
 import {
+  formatFixedRangeVolumeProfileInstanceLabel,
   sanitizeFixedRangeVolumeProfileInstances,
   setFixedRangeVolumeProfileInstanceExtendRight,
   type FixedRangeVolumeProfileInstance,
@@ -246,12 +250,14 @@ import {
   INITIAL_RECTANGLE_INTERACTION_STATE,
   type RectangleInteractionState,
 } from '@/market/rectangleInteraction'
+import { isUndoShortcut, restoreDrawing, takeDeletedDrawings } from '@/market/deletedDrawings'
 import {
   claimRectangleKeyboardPanel,
   isActiveRectangleKeyboardPanel,
   isRectangleKeyboardFocusOnOutsideControl,
 } from '@/market/rectangleKeyboardScope'
 import {
+  formatRectangleInstanceLabel,
   sanitizeRectangleInstances,
   setRectangleInstanceFillColor,
   setRectangleInstanceFillOpacity,
@@ -281,6 +287,7 @@ import {
 import type { ChartObjectSettingsTarget } from '@/market/chartObjectSettingsTypes'
 import type { LineChartStrokeStyle, LineChartStrokeWidth } from '@/market/lineChartStroke'
 import {
+  formatLineInstanceLabel,
   sanitizeLineInstances,
   setLineInstanceHidden,
   setLineInstanceLocked,
@@ -1188,6 +1195,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     pointerTime: null,
     pointerPrice: null,
   })
+  const undoClaimTimerRef = useRef<number | null>(null)
   const rectangleArmClaimTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const lineInstancesRef = useRef(lineInstances)
   const lineInteractionRef = useRef(lineInteraction)
@@ -1567,6 +1575,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       const container = containerRef.current
       if (!container) return
       if (!isRectangleKeyboardFocusOnOutsideControl(event.target, container)) return
+      // The Tools menu gives focus back to its button only after its closing animation. What was
+      // chosen there acts on this chart, so the shortcuts stay here.
+      if (event.target instanceof Element && event.target.id === `${panelId}-tools`) return
       if (isActiveRectangleKeyboardPanel(panelId)) {
         claimRectangleKeyboardPanel(null)
       }
@@ -1676,6 +1687,119 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     [panelId],
   )
 
+  const {
+    lastLabel: lastDeletedDrawing,
+    messageLabel: deletedDrawingMessage,
+    remember: rememberDeletedDrawings,
+    undo: undoDrawingDelete,
+    dismiss: dismissDeletedDrawingMessage,
+  } = useDeletedDrawings()
+
+  /** Keeps the shortcuts on this chart after a press on a menu or button that belongs to it. */
+  const keepKeyboardPanel = useCallback(() => {
+    if (undoClaimTimerRef.current !== null) window.clearTimeout(undoClaimTimerRef.current)
+    // After the press that chose this, which released the claim.
+    undoClaimTimerRef.current = window.setTimeout(() => {
+      undoClaimTimerRef.current = null
+      claimRectangleKeyboardPanel(panelId)
+    }, 0)
+  }, [panelId])
+
+  useEffect(
+    () => () => {
+      if (undoClaimTimerRef.current !== null) window.clearTimeout(undoClaimTimerRef.current)
+    },
+    [],
+  )
+
+  /** Every way to delete a drawing saves its list here, so all of them can be undone. */
+  const saveDrawingsAfterDelete = useCallback(
+    <T extends { id: string; displaySequence: number }>(
+      key: string,
+      listRef: { readonly current: T[] },
+      save: (next: T[]) => void,
+      label: (item: T) => string,
+      next: readonly T[],
+    ) => {
+      const deleted = takeDeletedDrawings(key, panelId, listRef.current, next)
+      save([...next])
+      if (deleted.length === 0) return
+      rememberDeletedDrawings(
+        deleted.map((drawing) => ({
+          label: label(drawing.item),
+          restore: () => restoreDrawing(key, panelId, listRef.current, drawing, save),
+        })),
+      )
+      keepKeyboardPanel()
+    },
+    [keepKeyboardPanel, panelId, rememberDeletedDrawings],
+  )
+
+  const handleUndoDrawingDelete = useCallback(() => {
+    if (undoDrawingDelete()) keepKeyboardPanel()
+  }, [keepKeyboardPanel, undoDrawingDelete])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isUndoShortcut(event)) return
+      if (chartObjectSettingsTargetRef.current !== null) return
+      if (!isActiveRectangleKeyboardPanel(panelId)) return
+      if (isEditableKeyboardTarget(event.target)) return
+      if (undoDrawingDelete()) event.preventDefault()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [panelId, undoDrawingDelete])
+
+  const saveFixedRangeVolumeProfilesAfterDelete = useCallback(
+    (next: readonly FixedRangeVolumeProfileInstance[]) =>
+      saveDrawingsAfterDelete(
+        WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY,
+        fixedRangeVolumeProfileInstancesRef,
+        persistFixedRangeVolumeProfileInstances,
+        formatFixedRangeVolumeProfileInstanceLabel,
+        next,
+      ),
+    [persistFixedRangeVolumeProfileInstances, saveDrawingsAfterDelete],
+  )
+
+  const saveRectanglesAfterDelete = useCallback(
+    (next: readonly RectangleInstance[]) =>
+      saveDrawingsAfterDelete(
+        WIDGET_RECTANGLE_INSTANCES_STORAGE_KEY,
+        rectangleInstancesRef,
+        persistRectangleInstances,
+        formatRectangleInstanceLabel,
+        next,
+      ),
+    [persistRectangleInstances, saveDrawingsAfterDelete],
+  )
+
+  const saveLinesAfterDelete = useCallback(
+    (next: readonly LineInstance[]) =>
+      saveDrawingsAfterDelete(
+        WIDGET_LINE_INSTANCES_STORAGE_KEY,
+        lineInstancesRef,
+        persistLineInstances,
+        formatLineInstanceLabel,
+        next,
+      ),
+    [persistLineInstances, saveDrawingsAfterDelete],
+  )
+
+  const saveAnchoredVwapsAfterDelete = useCallback(
+    (next: readonly AnchoredVwapInstance[]) =>
+      saveDrawingsAfterDelete(
+        WIDGET_ANCHORED_VWAP_INSTANCES_STORAGE_KEY,
+        anchoredVwapInstancesRef,
+        persistAnchoredVwapInstances,
+        formatAnchoredVwapInstanceLabel,
+        next,
+      ),
+    [persistAnchoredVwapInstances, saveDrawingsAfterDelete],
+  )
+
   const handleRectangleArm = useCallback(() => {
     claimRectangleKeyboardPanel(panelId)
     if (rectangleArmClaimTimerRef.current !== null) {
@@ -1721,11 +1845,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   const handleRectangleDelete = useCallback(
     (instanceId: string) => {
-      persistRectangleInstances(
+      saveRectanglesAfterDelete(
         rectangleInstancesRef.current.filter((item) => item.id !== instanceId),
       )
     },
-    [persistRectangleInstances],
+    [saveRectanglesAfterDelete],
   )
 
   const handleRectangleLockToggle = useCallback(
@@ -1806,9 +1930,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   const handleLineDelete = useCallback(
     (instanceId: string) => {
-      persistLineInstances(lineInstancesRef.current.filter((item) => item.id !== instanceId))
+      saveLinesAfterDelete(
+        lineInstancesRef.current.filter((item) => item.id !== instanceId),
+      )
     },
-    [persistLineInstances],
+    [saveLinesAfterDelete],
   )
 
   const handleAnchoredVwapArm = useCallback(() => {
@@ -1851,11 +1977,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   const handleAnchoredVwapDelete = useCallback(
     (instanceId: string) => {
-      persistAnchoredVwapInstances(
+      saveAnchoredVwapsAfterDelete(
         anchoredVwapInstancesRef.current.filter((item) => item.id !== instanceId),
       )
     },
-    [persistAnchoredVwapInstances],
+    [saveAnchoredVwapsAfterDelete],
   )
 
   const handleAnchoredVwapLockToggle = useCallback(
@@ -2363,11 +2489,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   const handleFixedRangeVolumeProfileDelete = useCallback(
     (instanceId: string) => {
-      persistFixedRangeVolumeProfileInstances(
+      saveFixedRangeVolumeProfilesAfterDelete(
         fixedRangeVolumeProfileInstancesRef.current.filter((item) => item.id !== instanceId),
       )
     },
-    [persistFixedRangeVolumeProfileInstances],
+    [saveFixedRangeVolumeProfilesAfterDelete],
   )
 
   const persistRollingVwapInstances = useCallback(
@@ -2933,6 +3059,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     onAnchoredVwapVisibilityToggle: handleAnchoredVwapVisibilityToggle,
     chartObjectSettingsTarget,
     onChartObjectSettingsTargetChange: handleChartObjectSettingsTargetChange,
+    lastDeletedDrawing,
+    onUndoDrawingDelete: handleUndoDrawingDelete,
     disabled: !chartReady && dataState.status === 'loading',
   })
 
@@ -2998,9 +3126,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       onRequestRender: () => {
         fixedRangeVolumeProfileSeriesAttachmentRef.current?.update()
       },
-      onInstancesChange: (instances) => {
-        persistFixedRangeVolumeProfileInstances([...instances])
-      },
+      onInstancesChange: saveFixedRangeVolumeProfilesAfterDelete,
       shouldHandleKeyboardShortcut: () => isActiveRectangleKeyboardPanel(panelId),
       getAnchoredVwapDrawingInteraction: () => anchoredVwapInteractionRef.current,
       getAnchoredVwapInstances: () => anchoredVwapInstancesRef.current,
@@ -3012,7 +3138,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       controller.dispose()
       fixedRangeVolumeProfileToolControllerRef.current = null
     }
-  }, [chartReady, panelId, persistFixedRangeVolumeProfileInstances])
+  }, [chartReady, panelId, persistFixedRangeVolumeProfileInstances, saveFixedRangeVolumeProfilesAfterDelete])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -3048,9 +3174,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           fixedRangeVolumeProfileSeriesAttachmentRef.current?.update()
         }
       },
-      onInstancesChange: (instances) => {
-        persistRectangleInstances(instances)
-      },
+      onInstancesChange: saveRectanglesAfterDelete,
       onInstanceCompleted: (instance) => {
         persistRectangleInstances([...rectangleInstancesRef.current, instance])
       },
@@ -3086,7 +3210,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       controller.dispose()
       rectangleToolControllerRef.current = null
     }
-  }, [chartReady, panelId, persistRectangleInstances])
+  }, [chartReady, panelId, persistRectangleInstances, saveRectanglesAfterDelete])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -3122,9 +3246,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           fixedRangeVolumeProfileSeriesAttachmentRef.current?.update()
         }
       },
-      onInstancesChange: (instances) => {
-        persistLineInstances(instances)
-      },
+      onInstancesChange: saveLinesAfterDelete,
       onInstanceCompleted: (instance) => {
         persistLineInstances([...lineInstancesRef.current, instance])
       },
@@ -3158,7 +3280,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       controller.dispose()
       lineToolControllerRef.current = null
     }
-  }, [chartReady, panelId, persistLineInstances])
+  }, [chartReady, panelId, persistLineInstances, saveLinesAfterDelete])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -3198,9 +3320,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         }
         anchoredVwapSeriesAttachmentRef.current?.update()
       },
-      onInstancesChange: (instances) => {
-        persistAnchoredVwapInstances(instances)
-      },
+      onInstancesChange: saveAnchoredVwapsAfterDelete,
       onInstanceUpdated: (instance) => {
         persistAnchoredVwapInstances(
           anchoredVwapInstancesRef.current.map((item) =>
@@ -3238,7 +3358,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       controller.dispose()
       anchoredVwapToolControllerRef.current = null
     }
-  }, [chartReady, panelId, persistAnchoredVwapInstances])
+  }, [chartReady, panelId, persistAnchoredVwapInstances, saveAnchoredVwapsAfterDelete])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -5702,6 +5822,36 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           </span>
         </div>
       )}
+
+      {/* Always in the page, so a screen reader announces the text that appears in it. */}
+      <div
+        role="status"
+        className="pointer-events-none absolute inset-x-0 bottom-9 z-20 flex justify-center px-2"
+      >
+        {deletedDrawingMessage !== null && (
+          <div
+            data-testid="deleted-drawing-message"
+            className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-md bg-popover py-1 pr-1 pl-2 text-xs text-popover-foreground ring-2 ring-foreground/10 ring-inset"
+          >
+            <span className="min-w-0 truncate">{deletedDrawingMessage} deleted.</span>
+            <Button type="button" variant="outline" size="xs" onClick={handleUndoDrawingDelete}>
+              Undo
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Dismiss message"
+              onClick={() => {
+                dismissDeletedDrawingMessage()
+                keepKeyboardPanel()
+              }}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        )}
+      </div>
 
       <div
         ref={containerRef}
