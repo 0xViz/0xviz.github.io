@@ -1,14 +1,14 @@
-/** Points of the KPI card's line: finished minutes from the exchange, then live values. */
+/** Points of the stat card's line: finished minutes from the exchange, then live values. */
 export type TrendPoint = { /** Epoch seconds. */ time: number; value: number }
 
-export const KPI_TREND_SECONDS = 3600
+export const STAT_TREND_SECONDS = 3600
 /** The line ends at the live value anyway, so storing every tick would only cost memory. */
 const LIVE_POINT_GAP_SECONDS = 15
 
 export function appendTrendPoint(points: TrendPoint[], point: TrendPoint): TrendPoint[] {
   const last = points.at(-1)
   if (last && point.time - last.time < LIVE_POINT_GAP_SECONDS) return points
-  const from = point.time - KPI_TREND_SECONDS
+  const from = point.time - STAT_TREND_SECONDS
   return [...points.filter((candidate) => candidate.time >= from), point]
 }
 

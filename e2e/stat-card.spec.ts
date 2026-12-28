@@ -1,7 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
-const A = 'kpi-card-e2e001'
-const B = 'kpi-card-e2e002'
+const A = 'stat-card-e2e001'
+const B = 'stat-card-e2e002'
 const panel = (page: Page, id: string) => page.locator(`[data-grid-panel="${id}"]`)
 
 const MESSAGES = {

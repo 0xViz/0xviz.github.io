@@ -1,4 +1,4 @@
-import { KPI_TREND_SECONDS, type TrendPoint } from './kpiTrend.ts'
+import { STAT_TREND_SECONDS, type TrendPoint } from './statTrend.ts'
 
 export type PlacedPoint = { x: number; y: number; point: TrendPoint }
 
@@ -14,7 +14,7 @@ export function placeTrend(points: TrendPoint[], width: number, height: number):
   const range = Math.max(...values) - min
   const right = width - INSET
   return points.map((point) => ({
-    x: right - ((last.time - point.time) / KPI_TREND_SECONDS) * right,
+    x: right - ((last.time - point.time) / STAT_TREND_SECONDS) * right,
     y:
       range > 0
         ? INSET + (1 - (point.value - min) / range) * (height - 2 * INSET)

@@ -1,11 +1,11 @@
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useBtcPriceKpi, type KpiReading } from '@/hooks/useBtcPriceKpi'
+import { useBtcPriceStat, type StatReading } from '@/hooks/useBtcPriceStat'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { kpiCardSettingsStore } from '@/kpiCardSettings'
-import { KpiTrendLine } from '@/KpiTrendLine'
-import type { TrendPoint } from '@/lib/kpiTrend'
+import { statCardSettingsStore } from '@/statCardSettings'
+import { StatTrendLine } from '@/StatTrendLine'
+import type { TrendPoint } from '@/lib/statTrend'
 import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { cn } from '@/lib/utils'
 import {
@@ -25,8 +25,8 @@ const usd = new Intl.NumberFormat('en-US', {
 })
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function KpiCardPanel({ panelId }: WidgetInstanceProps) {
-  const { exchange } = usePanelSetting(kpiCardSettingsStore, panelId)
+export function StatCardPanel({ panelId }: WidgetInstanceProps) {
+  const { exchange } = usePanelSetting(statCardSettingsStore, panelId)
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const findHeaderSlot = useCallback(
     (body: HTMLDivElement | null) =>
@@ -47,30 +47,30 @@ export function KpiCardPanel({ panelId }: WidgetInstanceProps) {
               placeholder="Exchange"
               options={[...TICKER_EXCHANGE_OPTIONS]}
               onValueChange={(value) =>
-                kpiCardSettingsStore.set(panelId, { exchange: value as TickerExchange })
+                statCardSettingsStore.set(panelId, { exchange: value as TickerExchange })
               }
             />
           </div>,
           headerSlot,
         )}
-      <BtcPriceKpi key={exchange} exchange={exchange} />
+      <BtcPriceStat key={exchange} exchange={exchange} />
     </div>
   )
 }
 
-function BtcPriceKpi({ exchange }: { exchange: TickerExchange }) {
+function BtcPriceStat({ exchange }: { exchange: TickerExchange }) {
   return (
-    <KpiCard
+    <StatCard
       label="BTC Price"
       format={usd.format}
-      reading={useBtcPriceKpi(exchange)}
+      reading={useBtcPriceStat(exchange)}
       offlineMessage={`${tickerExchangeName(exchange)} cannot be reached. Trying again…`}
     />
   )
 }
 
 /** Any single number with a 24h change: it does not know what the number is. */
-function KpiCard({
+function StatCard({
   label,
   format,
   reading,
@@ -78,7 +78,7 @@ function KpiCard({
 }: {
   label: string
   format: (value: number) => string
-  reading: KpiReading
+  reading: StatReading
   offlineMessage: string
 }) {
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
@@ -129,7 +129,7 @@ function KpiCard({
           </span>
         )}
       </div>
-      <KpiTrendLine
+      <StatTrendLine
         points={trend}
         value={value}
         falling={falling}

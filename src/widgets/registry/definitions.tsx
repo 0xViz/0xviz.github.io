@@ -1,5 +1,5 @@
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
-import { KpiCardPanel } from '@/KpiCardPanel'
+import { StatCardPanel } from '@/StatCardPanel'
 import {
   BTC_USDM_KLINE_CHANNELS,
   HYPERLIQUID_BTC_KLINE_CHANNELS,
@@ -68,10 +68,10 @@ export const WIDGET_REGISTRY = [
     },
   },
   {
-    id: 'kpi-card',
-    title: 'KPI Card',
+    id: 'stat-card',
+    title: 'Stat Card',
     description: 'BTC price · 24h change',
-    component: KpiCardPanel,
+    component: StatCardPanel,
     hideHeaderTitle: true,
     headerSlot: true,
     grid: { x: 0, y: 0, w: 7, h: 8, minW: 7, minH: 8 },

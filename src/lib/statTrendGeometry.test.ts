@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { KPI_TREND_SECONDS } from './kpiTrend.ts'
-import { nearestPlaced, placeTrend, trendPath } from './kpiTrendGeometry.ts'
+import { STAT_TREND_SECONDS } from './statTrend.ts'
+import { nearestPlaced, placeTrend, trendPath } from './statTrendGeometry.ts'
 
 const point = (time: number, value: number) => ({ time, value })
 
 test('the window spans the width and the range spans the height', () => {
-  const placed = placeTrend([point(0, 10), point(KPI_TREND_SECONDS, 20)], 206, 62)
+  const placed = placeTrend([point(0, 10), point(STAT_TREND_SECONDS, 20)], 206, 62)
   assert.deepEqual(placed.map(({ x, y }) => [x, y]), [[0, 56], [200, 6]])
 })
 

@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { TrendPoint } from '@/lib/kpiTrend'
-import { nearestPlaced, placeTrend, trendPath } from '@/lib/kpiTrendGeometry'
+import type { TrendPoint } from '@/lib/statTrend'
+import { nearestPlaced, placeTrend, trendPath } from '@/lib/statTrendGeometry'
 import { cn } from '@/lib/utils'
 
-type KpiTrendLineProps = {
+type StatTrendLineProps = {
   points: TrendPoint[]
   /** Live value: the line ends here. */
   value: number
@@ -13,7 +13,7 @@ type KpiTrendLineProps = {
 }
 
 /** Drawn only when a price, the size or the hovered point changes; it never animates. */
-export function KpiTrendLine({ points, value, falling, hovered, onHover }: KpiTrendLineProps) {
+export function StatTrendLine({ points, value, falling, hovered, onHover }: StatTrendLineProps) {
   const container = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const gradientId = useId()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { appendTrendPoint, KPI_TREND_SECONDS, mergeTrendHistory } from './kpiTrend.ts'
+import { appendTrendPoint, STAT_TREND_SECONDS, mergeTrendHistory } from './statTrend.ts'
 
 const at = (time: number) => ({ time, value: time })
 
@@ -11,7 +11,7 @@ test('ticks closer than the gap keep the same array', () => {
 })
 
 test('points older than the window are dropped', () => {
-  const now = KPI_TREND_SECONDS + 100
+  const now = STAT_TREND_SECONDS + 100
   assert.deepEqual(appendTrendPoint([at(99), at(100)], at(now)), [at(100), at(now)])
 })
 

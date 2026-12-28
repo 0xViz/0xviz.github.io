@@ -25,7 +25,7 @@ Most market tools force a fixed workflow. 0xViz gives you a surface you can resh
 |------|---------|
 | **Canvas** | Blank draggable workspace; resize, overlap, stack, and persist panels. Double-click a panel's header to fill the current screen, again to put it back |
 | **Backend** | Optional FastAPI service; the BTC chart runs without it |
-| **Widgets** | Notes, Market Times, KPI Card, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
+| **Widgets** | Notes, Market Times, Stat Card, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
 | **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
 | **Custom widgets** | Add your own panels through `WIDGET_REGISTRY` (`src/widgets/registry/`) |
 | **Themes** | 7 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light), plus your own (**New theme** in the theme menu). Each theme remembers its own candle, indicator and drawing colors, line widths and line styles per chart |

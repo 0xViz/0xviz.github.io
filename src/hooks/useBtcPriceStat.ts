@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
   appendTrendPoint,
-  KPI_TREND_SECONDS,
+  STAT_TREND_SECONDS,
   mergeTrendHistory,
   type TrendPoint,
-} from '@/lib/kpiTrend'
+} from '@/lib/statTrend'
 import { createRequestCache } from '@/lib/requestCache'
 import {
   fetchPriceHistory,
@@ -18,7 +18,7 @@ import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 const historyCache = createRequestCache()
 const HISTORY_SHARE_MS = 10_000
 
-export type KpiReading = {
+export type StatReading = {
   value: number | null
   changePercent: number | null
   trend: TrendPoint[]
@@ -26,8 +26,8 @@ export type KpiReading = {
 }
 
 /** Mount one per exchange (`key`): a reading never mixes two of them. */
-export function useBtcPriceKpi(exchange: TickerExchange): KpiReading {
-  const [reading, setReading] = useState<KpiReading>({
+export function useBtcPriceStat(exchange: TickerExchange): StatReading {
+  const [reading, setReading] = useState<StatReading>({
     value: null,
     changePercent: null,
     trend: [],
@@ -38,7 +38,7 @@ export function useBtcPriceKpi(exchange: TickerExchange): KpiReading {
     let active = true
     const loadHistory = () => {
       historyCache
-        .share(exchange, HISTORY_SHARE_MS, () => fetchPriceHistory(exchange, KPI_TREND_SECONDS))
+        .share(exchange, HISTORY_SHARE_MS, () => fetchPriceHistory(exchange, STAT_TREND_SECONDS))
         .then(
           (history) => {
             if (!active) return
