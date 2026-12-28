@@ -117,6 +117,7 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on
 9. **Read `.agents/skills/shadcn/SKILL.md`** when working with shadcn components
 10. **shadcn first** — before building UI, check if shadcn has the component; compose thin wrappers only
 11. **Chart tools & indicators** — follow [docs/CHART-OBJECT-STANDARD.md](docs/CHART-OBJECT-STANDARD.md) for chart tools, indicators and their settings (shared color/opacity, width and interaction modules; no parallel pickers or pointer paths)
+12. **Outlines** — panels, menus, popovers and dialogs share `ring-2 ring-foreground/10 ring-inset`; buttons around the workspace use `shellButtonClass`; controls inside a panel header have a fill and no outline
 
 ## Chart objects (indicators & tools)
 

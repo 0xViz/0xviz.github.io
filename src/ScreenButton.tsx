@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NameInput } from './NameInput'
+import { shellButtonClass } from './shellButtonClass'
 
 type ScreenButtonProps = {
   screenNumber: number
@@ -40,6 +41,7 @@ export function ScreenButton({
               type="button"
               size="icon-sm"
               variant={isActive ? 'secondary' : 'outline'}
+              className={shellButtonClass(isActive)}
               aria-label={name === undefined ? defaultLabel : `${defaultLabel}: ${name}`}
               aria-pressed={isActive}
               aria-current={isActive ? 'page' : undefined}

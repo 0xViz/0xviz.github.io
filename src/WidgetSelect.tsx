@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { shellButtonClass } from './shellButtonClass'
 import { WIDGET_REGISTRY } from '@/widgets/registry'
 
 type WidgetSelectProps = {
@@ -21,7 +22,7 @@ export function WidgetSelect({ panelCount, onAdd }: WidgetSelectProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="Widget ekle">
+            <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Widget ekle">
               <BlocksIcon />
             </Button>
           </DropdownMenuTrigger>
