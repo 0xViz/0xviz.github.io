@@ -18,11 +18,11 @@ Context for AI agents helping users customize this repository.
 | Machine | Role |
 | --- | --- |
 | **Mac** — `/Users/0xanrelins/0xdeck` | **All development and verification.** Agents work here: `npm install`, `npm run dev`, `npm run build`, lint, unit tests, `test:e2e`, Playwright, perf, the backend venv. |
-| **GitHub Actions** | `pr-checks.yml` (build/lint/tests) and `deploy-dist.yml` — the only frontend build that reaches production. |
+| **GitHub Actions** | `pr-checks.yml` (build/lint/tests) and `pages.yml` — builds and publishes https://0xviz.github.io/ on every merge to `main`. |
 | **VPS `hostinger-pargali`** — `/srv/0xdeck` | **Production only**: `0xdeck-backend`, the three `pargali-*` collectors, `caddy`, `deck-gate`, plus the artifact publish job. **Never** build, `npm ci`, test, run e2e/Playwright or start a dev server there. |
 
 - **No hosted PR previews.** A preview is a local run on the Mac (`npm run dev`, `:57341`). The VPS `/previews/*` prefix stays reserved and answers `410`.
-- Production receives a prebuilt artifact: on merge to `main`, `deploy-dist.yml` uploads an immutable checksummed tarball, and the VPS only fetches it and swaps `/srv/0xdeck/dist`, with one-step rollback. Runbook: [docs/DEPLOY.md](docs/DEPLOY.md).
+- The live site is GitHub Pages, published by `pages.yml`. The VPS serves the original 0xDeck project and takes its frontend from that repository, never from this one; [docs/DEPLOY.md](docs/DEPLOY.md) and `scripts/deploy/` describe that setup.
 - VPS worktrees, per-PR preview backends and a build-on-the-host deploy are retired; do not reintroduce them.
 - Read-only git/service inspection on the VPS is fine (for example a deploy status check). Everything that compiles, tests or renders belongs to the Mac or to CI.
 
