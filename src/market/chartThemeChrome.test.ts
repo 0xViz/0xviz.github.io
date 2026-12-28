@@ -110,8 +110,8 @@ describe('chartThemeChromeOptions', () => {
     assert.equal(options.layout?.panes?.separatorColor, DARK.background)
     assert.equal(options.layout?.panes?.separatorHoverColor, 'rgba(250, 250, 250, 0.24)')
     assert.equal(options.layout?.panes?.enableResize, true)
-    assert.equal(options.crosshair?.vertLine?.color, 'rgba(250, 250, 250, 0.5)')
-    assert.equal(options.crosshair?.horzLine?.color, 'rgba(250, 250, 250, 0.5)')
+    assert.equal(options.crosshair?.vertLine?.color, 'rgba(250, 250, 250, 0.25)')
+    assert.equal(options.crosshair?.horzLine?.color, 'rgba(250, 250, 250, 0.25)')
 
     const cream = chartThemeChromeOptions(CREAM)
     assert.deepEqual(cream.layout?.background, {

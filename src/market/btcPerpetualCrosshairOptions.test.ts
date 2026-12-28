@@ -14,11 +14,11 @@ describe('btcPerpetualCrosshairOptions', () => {
     assert.equal(options.mode, 0)
   })
 
-  it('keeps 1px dashed lines that stay visible with labels for both axes', () => {
+  it('keeps hairline dashed lines that stay visible with labels for both axes', () => {
     const options = btcPerpetualCrosshairOptions('rgb(212, 212, 216)')
     for (const line of [options.vertLine, options.horzLine]) {
       assert.ok(line)
-      assert.equal(line.width, 1)
+      assert.equal(line.width, 0.5)
       assert.equal(line.style, LineStyle.LargeDashed)
       assert.equal(line.visible, true)
       assert.equal(line.labelVisible, true)
@@ -26,23 +26,23 @@ describe('btcPerpetualCrosshairOptions', () => {
     assert.deepEqual(options.vertLine, options.horzLine)
   })
 
-  it('derives a ~50% alpha color from the theme-resolved foreground', () => {
-    assert.equal(BTC_PERPETUAL_CROSSHAIR_LINE_OPACITY, 0.5)
+  it('derives a 25% alpha color from the theme-resolved foreground', () => {
+    assert.equal(BTC_PERPETUAL_CROSSHAIR_LINE_OPACITY, 0.25)
 
     const fromRgb = btcPerpetualCrosshairOptions('rgb(212, 212, 216)')
-    assert.equal(fromRgb.vertLine?.color, 'rgba(212, 212, 216, 0.5)')
-    assert.equal(fromRgb.horzLine?.color, 'rgba(212, 212, 216, 0.5)')
+    assert.equal(fromRgb.vertLine?.color, 'rgba(212, 212, 216, 0.25)')
+    assert.equal(fromRgb.horzLine?.color, 'rgba(212, 212, 216, 0.25)')
 
     const fromHex = btcPerpetualCrosshairOptions('#d4d4d8')
-    assert.equal(fromHex.vertLine?.color, 'rgba(212, 212, 216, 0.5)')
-    assert.equal(fromHex.horzLine?.color, 'rgba(212, 212, 216, 0.5)')
+    assert.equal(fromHex.vertLine?.color, 'rgba(212, 212, 216, 0.25)')
+    assert.equal(fromHex.horzLine?.color, 'rgba(212, 212, 216, 0.25)')
   })
 
   it('follows the resolved foreground instead of a hardcoded palette color', () => {
     const light = btcPerpetualCrosshairOptions('rgb(250, 250, 250)')
     const dark = btcPerpetualCrosshairOptions('rgb(24, 24, 27)')
-    assert.equal(light.vertLine?.color, 'rgba(250, 250, 250, 0.5)')
-    assert.equal(dark.vertLine?.color, 'rgba(24, 24, 27, 0.5)')
+    assert.equal(light.vertLine?.color, 'rgba(250, 250, 250, 0.25)')
+    assert.equal(dark.vertLine?.color, 'rgba(24, 24, 27, 0.25)')
     assert.notEqual(light.vertLine?.color, dark.vertLine?.color)
   })
 })
