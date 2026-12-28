@@ -120,7 +120,7 @@ Registry metadata does **not** run queries in this stage — panels fetch via `a
 
 ### Data widget UI states
 
-Data panels use `WidgetDataStateView` (`src/widgets/components/WidgetDataStateView.tsx`) while loading and for errors (`loading`, `error`). Pass an optional `loadingFallback` to keep a widget-specific skeleton; otherwise a simple shared loading placeholder is shown. **Ready** content stays in each panel component. Notes and Market Times do not use this boundary — they load no market data.
+Data panels use `WidgetDataStateView` (`src/widgets/components/WidgetDataStateView.tsx`) while loading and for errors (`loading`, `error`). Pass an optional `loadingFallback` to keep a widget-specific skeleton; otherwise a simple shared loading placeholder is shown. A widget that can recover retries by itself and passes `onRetry`, which adds a **Retry** button (BTC Perpetual: `src/market/chartLoadRetry.ts`). **Ready** content stays in each panel component. Notes and Market Times do not use this boundary — they load no market data.
 
 ### WebSocket stream foundation
 

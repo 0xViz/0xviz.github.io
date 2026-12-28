@@ -21,6 +21,7 @@ import {
   retainPlannedChartIndicatorSeries,
 } from '@/market/applyChartHistorySeries'
 import { applyChartLiveCandle, type ChartSeriesBundle } from '@/market/applyChartLiveCandle'
+import { chartLoadRetryDelayMs, isMarketRefusal } from '@/market/chartLoadRetry'
 import { resolveChartIndicatorSeriesPlan } from '@/market/chartIndicatorSeriesPlan'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { saveSetting, showStoredSettings } from '@/lib/settingsPreview'
@@ -835,6 +836,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     rollingVwapPanelBoot.instances,
   )
   const [dataState, setDataState] = useState<WidgetDataNotReadyState>({ status: 'loading' })
+  /** Bumped to load the candles again after a failure. */
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const failedRetriesRef = useRef(0)
+  const marketRefusedRef = useRef(false)
   const [chartReady, setChartReady] = useState(false)
   const [indicatorHistoryNotices, setIndicatorHistoryNotices] = useState<string[]>([])
   const [streamState, setStreamState] = useState<WidgetStreamConnectionState>('idle')
@@ -5042,6 +5047,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       return { ok: true, pendingViewportRestore }
     }
 
+    marketRefusedRef.current = false
     void (async () => {
       try {
         const response = await fetchBtcPerpKlinesForContextLevel(
@@ -5125,6 +5131,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         if (controller.signal.aborted) return
         if (generation !== loadGenerationRef.current) return
         teardownStream()
+        marketRefusedRef.current = isMarketRefusal(error)
         if (error instanceof TypeError) {
           setDataState({ status: 'error', message: 'Market data could not be reached.' })
           return
@@ -5148,11 +5155,40 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     flushMarketChartViewportPersist,
     interval,
     liveVwapContext,
+    loadAttempt,
     panelId,
     stopKlineStream,
     syncAllVwapVisibility,
     syncFixedRangeVolumeProfileLiveRightEdge,
   ])
+
+  /** Without candles the chart keeps asking, and asks at once when the browser is online again. */
+  useEffect(() => {
+    if (chartReady || dataState.status !== 'error') {
+      failedRetriesRef.current = 0
+      return
+    }
+    const retry = () => setLoadAttempt((attempt) => attempt + 1)
+    window.addEventListener('online', retry)
+    const timer = dataState.retrying
+      ? undefined
+      : setTimeout(
+          () => {
+            failedRetriesRef.current += 1
+            retry()
+          },
+          chartLoadRetryDelayMs(failedRetriesRef.current, marketRefusedRef.current),
+        )
+    return () => {
+      window.removeEventListener('online', retry)
+      clearTimeout(timer)
+    }
+  }, [chartReady, dataState])
+
+  const handleLoadRetry = useCallback(() => {
+    setDataState((state) => (state.status === 'error' ? { ...state, retrying: true } : state))
+    setLoadAttempt((attempt) => attempt + 1)
+  }, [])
 
   useEffect(() => {
     if (!chartReady || !historyReadyRef.current) return
@@ -5420,7 +5456,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       {!chartReady && (
         <div className="absolute inset-0 z-10 flex min-h-0 flex-col bg-card/90">
           {dataState.status !== 'loading' && (
-            <WidgetDataStateView state={dataState} className="flex-1" />
+            <WidgetDataStateView
+              state={dataState}
+              onRetry={handleLoadRetry}
+              className="flex-1"
+            />
           )}
         </div>
       )}

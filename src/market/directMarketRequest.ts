@@ -19,14 +19,19 @@ export function readMarketNumber(exchange: string, value: unknown): number {
   return parsed
 }
 
-function httpErrorMessage(exchange: string, status: number): string {
+/** The exchange answered, and will keep refusing for a while. */
+export class MarketRefusedError extends Error {}
+
+function httpError(exchange: string, status: number): Error {
   if (status === 429 || status === 418) {
-    return `${exchange} rate limit reached. Wait a few minutes, then refresh.`
+    return new MarketRefusedError(`${exchange} rate limit reached. This can take a few minutes.`)
   }
   if (status === 451 || status === 403) {
-    return `${exchange} does not serve market data to your current location or network.`
+    return new MarketRefusedError(
+      `${exchange} does not serve market data to your current location or network.`,
+    )
   }
-  return `${exchange} market data request failed (HTTP ${status})`
+  return new Error(`${exchange} market data request failed (HTTP ${status})`)
 }
 
 /** Every candle endpoint used here answers with a JSON array. */
@@ -43,7 +48,7 @@ export async function requestMarketRows(
       ...init,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    if (!response.ok) throw new Error(httpErrorMessage(exchange, response.status))
+    if (!response.ok) throw httpError(exchange, response.status)
     body = await response.json()
   } catch (error) {
     signal?.throwIfAborted()
@@ -53,7 +58,7 @@ export async function requestMarketRows(
     // `fetch` reports every network-level failure as a TypeError, which the
     // panel would otherwise describe as a missing 0xViz backend.
     if (error instanceof TypeError) {
-      throw new Error(`${exchange} could not be reached. Check your connection, then refresh.`, {
+      throw new Error(`${exchange} could not be reached. Check your connection.`, {
         cause: error,
       })
     }
