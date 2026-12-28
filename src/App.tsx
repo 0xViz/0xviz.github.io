@@ -53,6 +53,7 @@ import {
 import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
 import { shellButtonClass } from './shellButtonClass'
+import { AboutMenu } from './AboutMenu'
 import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
@@ -696,7 +697,7 @@ function App() {
         </main>
 
         {/* Forms an L with the header: 16px around every icon, level with the first panel. */}
-        <aside className="flex shrink-0 flex-col items-center overflow-y-auto pt-4 pr-4 pb-2">
+        <aside className="flex shrink-0 flex-col items-center justify-between gap-4 overflow-y-auto pt-4 pr-4 pb-4">
           <ButtonGroup
             orientation="vertical"
             aria-label="Screen navigation"
@@ -731,6 +732,7 @@ function App() {
               <TooltipContent side="left">{SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}</TooltipContent>
             </Tooltip>
           </ButtonGroup>
+          <AboutMenu />
         </aside>
       </div>
     </div>
