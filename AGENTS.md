@@ -91,7 +91,7 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on
 
 **Header at narrow widths:** the header is a wrapping flex row (`flex-wrap`, `md:flex-nowrap`): below `768px` the right control group (Theme, Widgets) moves to a second row and wraps internally if it still cannot fit, so every control stays reachable instead of overflowing. From `768px` up it is one row, the workspace icon strip is the only horizontally scrollable part (`max-w-[50vw]`, hidden scrollbar) and `+` sits outside the strip. `e2e/workspace-switcher.spec.ts` asserts every control is fully inside the viewport and clickable at 375px and 600px, and that the header stays a single row at 900px with 16 workspaces.
 
-**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`btc-perpetual-chart-a1b2c3`). Widgets menu **adds** instances; panel **X** closes. Each instance has its own settings in localStorage. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
+**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`btc-perpetual-chart-a1b2c3`). Widgets menu **adds** instances; panel **X** closes. Each instance has its own settings in localStorage. A BTC Perp chart's gear menu **clones** it: `src/lib/clonePanel.ts` copies the panel's record under every `0xdeck-widget-*` key, so a new per-panel setting must keep the `{ [panelId]: record }` shape. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
 
 ## Common user tasks
 

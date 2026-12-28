@@ -6,6 +6,8 @@ import {
   getPanelTemplate,
   resolvePanelInstance,
 } from './panels'
+import { COLS } from './breakpoints'
+import { placeClone } from './lib/clonePanel'
 import {
   WORKSPACE_STORAGE_KEY,
   adoptExternalWorkspaces,
@@ -174,6 +176,22 @@ export function appendPanel(
     templateId,
   )
   return workspaceStorage.patch([...state.activePanels, instance.id], lg)
+}
+
+/** Adds `cloneId` with the size of `panelId`, below it or in the first free spot further down. */
+export function appendPanelClone(
+  state: WorkspaceState,
+  panelId: string,
+  cloneId: string,
+): WorkspaceState | null {
+  const lg = state.layouts.lg ?? []
+  const source = lg.find((item) => item.i === panelId)
+  if (!source) return null
+
+  return workspaceStorage.patch(
+    [...state.activePanels, cloneId],
+    [...lg, placeClone(lg, source, cloneId, COLS.lg), ...state.preservedLayout],
+  )
 }
 
 export function removePanel(

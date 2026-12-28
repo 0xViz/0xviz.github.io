@@ -15,12 +15,20 @@ import { HEADER_CONTROL_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
 import { PositionWalletDialog } from '@/widgetSettings/PositionWalletDialog'
 
 /** Settings of one BTC Perp panel that are neither an indicator nor a tool. */
-export function HeaderChartSettingsMenu({ panelId }: { panelId: string }) {
+export function HeaderChartSettingsMenu({
+  panelId,
+  onClone,
+}: {
+  panelId: string
+  onClone: (panelId: string) => void
+}) {
   const candleColors = usePanelSetting(candleColorsStore, panelId)
   const wallet = usePanelSetting(positionWalletStore, panelId)
   const [dialog, setDialog] = useState<'candle-colors' | 'wallet' | null>(null)
   /** The dialog takes focus from the closing menu and returns it to the trigger. */
   const openingDialogRef = useRef(false)
+  /** Cloning waits for the menu to close: returning focus would stop the scroll to the clone. */
+  const cloningRef = useRef(false)
   const triggerId = `${panelId}-chart-settings`
 
   const openDialog = (next: 'candle-colors' | 'wallet') => {
@@ -51,6 +59,12 @@ export function HeaderChartSettingsMenu({ panelId }: { panelId: string }) {
           onCloseAutoFocus={(event) => {
             if (openingDialogRef.current) event.preventDefault()
             openingDialogRef.current = false
+            if (cloningRef.current) {
+              cloningRef.current = false
+              event.preventDefault()
+              document.getElementById(triggerId)?.focus({ preventScroll: true })
+              onClone(panelId)
+            }
           }}
         >
           <DropdownMenuItem onSelect={() => openDialog('candle-colors')}>
@@ -61,6 +75,13 @@ export function HeaderChartSettingsMenu({ panelId }: { panelId: string }) {
             <span className="ml-auto whitespace-nowrap pl-4 text-muted-foreground">
               {positionWalletShortLabel(wallet)}
             </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              cloningRef.current = true
+            }}
+          >
+            Clone chart
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
