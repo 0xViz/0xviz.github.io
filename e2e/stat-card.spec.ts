@@ -39,8 +39,8 @@ async function mockExchanges(page: Page) {
   return sockets
 }
 
-async function open(page: Page, ids: string[]) {
-  await page.addInitScript((panels) => {
+async function open(page: Page, ids: string[], h = 8) {
+  await page.addInitScript(({ panels, h }) => {
     if (localStorage.getItem('0xdeck-workspace')) return
     localStorage.setItem(
       '0xdeck-workspace',
@@ -51,13 +51,13 @@ async function open(page: Page, ids: string[]) {
           {
             id: 'ws-1',
             activePanels: panels,
-            layout: panels.map((i, index) => ({ i, x: index * 8, y: 0, w: 7, h: 8 })),
+            layout: panels.map((i, index) => ({ i, x: index * 8, y: 0, w: 5, h })),
             gridVersion: 3,
           },
         ],
       }),
     )
-  }, ids)
+  }, { panels: ids, h })
   await page.goto('/')
 }
 
@@ -118,4 +118,21 @@ test('two cards share one connection, and a lost one is shown until it is back',
   await expect(panel(page, A).getByLabel('Live')).toBeVisible()
   await expect(panel(page, B).getByLabel('Live')).toBeVisible()
   expect(sockets.binance.length).toBe(before + 1)
+})
+
+test('the smallest card shows the whole price and change', async ({
+  page,
+}) => {
+  await mockExchanges(page)
+  await open(page, [A], 4)
+  await expect(panel(page, A).getByLabel('Live')).toBeVisible()
+  const { height } = (await panel(page, A).boundingBox())!
+  expect(height).toBeLessThan(70)
+  const body = (await panel(page, A).locator('.panel-body').boundingBox())!
+  for (const text of ['$100,000.0', '2.50%']) {
+    const box = (await panel(page, A).getByText(text).boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(body.y - 1)
+    expect(box.y + box.height).toBeLessThanOrEqual(body.y + body.height)
+    expect(box.x + box.width).toBeLessThanOrEqual(body.x + body.width)
+  }
 })

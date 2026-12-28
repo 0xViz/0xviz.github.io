@@ -53,15 +53,22 @@ export function StatCardPanel({ panelId }: WidgetInstanceProps) {
           </div>,
           headerSlot,
         )}
-      <BtcPriceStat key={exchange} exchange={exchange} />
+      <BtcPriceStat key={exchange} exchange={exchange} headerSlot={headerSlot} />
     </div>
   )
 }
 
-function BtcPriceStat({ exchange }: { exchange: TickerExchange }) {
+function BtcPriceStat({
+  exchange,
+  headerSlot,
+}: {
+  exchange: TickerExchange
+  headerSlot: HTMLElement | null
+}) {
   return (
     <StatCard
       label="BTC Price"
+      headerSlot={headerSlot}
       format={usd.format}
       reading={useBtcPriceStat(exchange)}
       offlineMessage={`${tickerExchangeName(exchange)} cannot be reached. Trying again…`}
@@ -72,11 +79,13 @@ function BtcPriceStat({ exchange }: { exchange: TickerExchange }) {
 /** Any single number with a 24h change: it does not know what the number is. */
 function StatCard({
   label,
+  headerSlot,
   format,
   reading,
   offlineMessage,
 }: {
   label: string
+  headerSlot: HTMLElement | null
   format: (value: number) => string
   reading: StatReading
   offlineMessage: string
@@ -84,34 +93,52 @@ function StatCard({
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
   const { value, changePercent, trend, connection } = reading
 
+  const live = connection === 'open'
+  // In the header, next to the exchange: the smallest card has one row left for the number.
+  const header =
+    headerSlot &&
+    createPortal(
+      <>
+        <span className="ml-1.5 truncate text-xs text-muted-foreground">{label}</span>
+        {value !== null && (
+          <span
+            role="img"
+            aria-label={live ? 'Live' : 'Reconnecting'}
+            // Sits where the close button appears while the pointer is over the card.
+            className={cn(
+              'ml-auto -mr-5 size-1.5 shrink-0 rounded-full transition-opacity group-hover/panel:opacity-0',
+              live ? 'bg-up' : 'bg-down',
+            )}
+          />
+        )}
+      </>,
+      headerSlot,
+    )
+
   if (value === null || changePercent === null) {
     return (
-      <WidgetDataStateView
-        state={
-          connection === 'reconnecting'
-            ? { status: 'error', message: offlineMessage }
-            : { status: 'loading' }
-        }
-      />
+      <>
+        {header}
+        <WidgetDataStateView
+          className="min-h-0 justify-start py-0"
+          state={
+            connection === 'reconnecting'
+              ? { status: 'error', message: offlineMessage }
+              : { status: 'loading' }
+          }
+        />
+      </>
     )
   }
 
-  const live = connection === 'open'
   const falling = changePercent < 0
   const ChangeIcon = falling ? ArrowDownIcon : ArrowUpIcon
   return (
-    <div className="flex h-full min-h-0 flex-col px-1">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate">{label}</span>
-        <span
-          role="img"
-          aria-label={live ? 'Live' : 'Reconnecting'}
-          title={live ? 'Live' : 'Reconnecting'}
-          className={cn('size-1.5 shrink-0 rounded-full', live ? 'bg-up' : 'bg-down')}
-        />
-      </div>
-      <div className="flex flex-wrap items-baseline gap-x-2 overflow-hidden tabular-nums">
-        <span className={cn('text-lg font-semibold @min-[220px]:text-2xl text-foreground', !live && 'opacity-50')}>
+    <div className="flex h-full min-h-0 flex-col">
+      {header}
+      {/* One row high: a change that does not fit beside the number wraps out of sight. */}
+      <div className="flex h-6.5 shrink-0 flex-wrap items-baseline gap-x-1.5 overflow-hidden tabular-nums">
+        <span className={cn('text-base/6.5 font-semibold @min-[155px]:text-lg/6.5 @min-[220px]:text-2xl/6.5 text-foreground', !live && 'opacity-50')}>
           {format(hovered?.value ?? value)}
         </span>
         {hovered ? (
