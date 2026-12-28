@@ -25,16 +25,11 @@ function plotHeight(chart: IChartApi): number {
 }
 
 /**
- * Factor of a new RSI or Rolling VWAP distance pane: about a tenth of the plot
- * with all indicator panes open. A small chart gives it more, so it stays readable.
+ * Factor of a new indicator pane, the same for all of them: about a tenth of the plot
+ * with every pane open. A small chart gives it more, so it stays readable.
  */
-export function oscillatorPaneStretchFactor(chart: IChartApi): number {
+export function indicatorPaneStretchFactor(chart: IChartApi): number {
   return CANDLE_PANE_BASELINE_STRETCH_FACTOR * Math.max(0.13, 35 / plotHeight(chart))
-}
-
-/** Factor of a new Aggregated Liquidations pane: about 58px, less on a small chart. */
-export function liquidationsPaneStretchFactor(chart: IChartApi): number {
-  return CANDLE_PANE_BASELINE_STRETCH_FACTOR * Math.min(0.25, 77 / plotHeight(chart))
 }
 
 /** Price-scale margins shared by the panes with two level lines. */

@@ -380,8 +380,8 @@ pipeline and every interaction stay exactly as they are.
 ## Indicator pane heights (MUST)
 
 RSI, Rolling VWAP distance and Aggregated Liquidations size their pane once, on
-creation, with a stretch factor from `src/market/chartPaneSizing.ts`. RSI and the
-distance pane open equally tall. Never call `pane.setHeight()`: it squeezes panes
+creation, with the one stretch factor from `src/market/chartPaneSizing.ts`, so all
+three open equally tall. Never call `pane.setHeight()`: it squeezes panes
 created in the same frame to the library's 30 px minimum when a chart is rebuilt
 (workspace switch). `e2e/indicator-pane-heights.spec.ts` covers this.
 
