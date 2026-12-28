@@ -21,7 +21,7 @@ Most market tools force a fixed workflow. 0xViz gives you a surface you can resh
 
 | Area | Details |
 |------|---------|
-| **Canvas** | Blank draggable workspace; resize, overlap, stack, and persist panels |
+| **Canvas** | Blank draggable workspace; resize, overlap, stack, and persist panels. Double-click a panel's header to fill the current screen, again to put it back |
 | **Backend** | Optional FastAPI service; the BTC chart runs without it |
 | **Widgets** | Notes, Market Times, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
 | **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
