@@ -26,7 +26,7 @@ import {
   type AggregatedLiquidationsThreshold,
 } from './aggregatedLiquidationsSettings.ts'
 import { paintPaneStatusDot, type PaneStatusLabel } from './paneStatusLabel.ts'
-import { liquidationsPaneStretchFactor } from './chartPaneSizing.ts'
+import { indicatorPaneStretchFactor } from './chartPaneSizing.ts'
 import {
   resolveAggregatedLiquidationsPaneLayout,
 } from './aggregatedLiquidationsPaneLayout.ts'
@@ -347,7 +347,7 @@ export function createAggregatedLiquidationsChartOverlay(
   // candle pane is skipped for the same reason `applyPosition` skips it.
   if (!paneHoldsCandleSeries(chart, series.getPane())) {
     series.priceScale().applyOptions({ autoScale: true })
-    series.getPane().setStretchFactor(liquidationsPaneStretchFactor(chart))
+    series.getPane().setStretchFactor(indicatorPaneStretchFactor(chart))
   }
 
   return {

@@ -627,7 +627,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     const overlay = createAggregatedLiquidationsChartOverlay(harness.chart as never, 'bottom', paneLabel)
 
     assert.equal(harness.panes[1], harness.liquidationPane)
-    assert.equal(harness.stretchFactors.get(harness.liquidationPane), (2 * 77) / 1_037)
+    assert.equal(harness.stretchFactors.get(harness.liquidationPane), 2 * 0.13)
     // `at(-2)`: creation re-asserts autoscale after the layout options.
     assert.deepEqual(harness.scaleOptions.at(-2), {
       invertScale: false,
@@ -641,7 +641,7 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
     overlay.setPosition('top')
     assert.equal(harness.panes[0], harness.liquidationPane)
     assert.equal(harness.panes[1], harness.candlePane)
-    assert.equal(harness.stretchFactors.get(harness.liquidationPane), (2 * 77) / 1_037)
+    assert.equal(harness.stretchFactors.get(harness.liquidationPane), 2 * 0.13)
     // The position change applied the layout options last (the creation-time
     // autoscale re-assertion belongs to the entries before it).
     assert.deepEqual(harness.scaleOptions.at(-1), {

@@ -102,10 +102,10 @@ for (const position of ['top', 'bottom'] as const) {
 
     const ordered = position === 'top' ? first : [first[3], ...first.slice(0, 3)]
     const [liquidations, candlePane, rsi, distance] = ordered
-    // At least 30 % below the former 86, 154 and 179 px of this chart.
-    expect(liquidations).toBeLessThanOrEqual(86 * 0.7)
-    expect(rsi).toBeLessThanOrEqual(154 * 0.7)
-    expect(Math.abs(rsi - distance)).toBeLessThanOrEqual(1)
+    expect(rsi).toBeLessThanOrEqual(110)
+    for (const height of [distance, liquidations]) {
+      expect(Math.abs(rsi - height)).toBeLessThanOrEqual(1)
+    }
     expect(rsi).toBeGreaterThan(80)
     expect(candlePane).toBeGreaterThan(700)
   })
@@ -116,6 +116,9 @@ test('a small chart keeps every pane visible', async ({ page }) => {
   await openChart(page, 'top', 12)
   const [liquidations, candlePane, rsi, distance] = await paneHeights(page)
   for (const height of [liquidations, rsi, distance]) expect(height).toBeGreaterThan(15)
+  for (const height of [liquidations, distance]) {
+    expect(Math.abs(rsi - height)).toBeLessThanOrEqual(1)
+  }
   expect(candlePane).toBeGreaterThan(rsi * 2)
 })
 

@@ -15,7 +15,7 @@ import {
   computePaneStretchFactor,
   createLevelAutoscaleInfoProvider,
   LEVEL_PANE_SCALE_MARGINS,
-  oscillatorPaneStretchFactor,
+  indicatorPaneStretchFactor,
   paneHeightShare,
   sumPaneStretchFactors,
 } from './chartPaneSizing.ts'
@@ -201,7 +201,7 @@ export function createRollingVwapDistanceChartPane(
   const pane = chart.addPane()
   pane.setStretchFactor(
     rememberedShare === null
-      ? oscillatorPaneStretchFactor(chart)
+      ? indicatorPaneStretchFactor(chart)
       : computePaneStretchFactor(otherPanesStretch, rememberedShare),
   )
 
