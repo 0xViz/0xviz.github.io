@@ -55,7 +55,7 @@ describe('liquidation level profile settings', () => {
       longOpacityPercent: 60,
       shortColor: '#EF4444',
       shortOpacityPercent: 60,
-      maxWidthPercent: 25,
+      maxWidthPercent: 10,
       showCumulativeLine: true,
       showSymmetricReadout: true,
     })
@@ -267,7 +267,7 @@ describe('per-kind price-level settings storage', () => {
     ) as Record<string, { longColor: string; maxWidthPercent: number }>
     assert.equal(liquidationRecord['chart-a1'].longColor, '#00FF00')
     // A sibling write never leaks into the liquidation record.
-    assert.equal(liquidationRecord['chart-a1'].maxWidthPercent, 25)
+    assert.equal(liquidationRecord['chart-a1'].maxWidthPercent, 10)
   })
 
   it('defaults every kind independently and sanitizes hand-edited records', () => {

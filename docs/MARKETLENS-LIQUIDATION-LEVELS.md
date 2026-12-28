@@ -100,7 +100,7 @@ Trigger orders are not guaranteed executable liquidity and the tooltip never cla
   two trigger-order profiles use the same pair for "closes a long" (green) and "closes a short" (red)
   and can be restyled independently.
 - Both sides share **one magnitude scale**: the largest single-side row in view is full bar extent
-  (default 25 % of the plot width), every other row is proportional. Equal bar length means equal
+  (default 10 % of the plot width), every other row is proportional. Equal bar length means equal
   open size on either side.
 - A row can hold both sides when one pixel row spans both clusters. The longer side paints first and
   the second side is drawn at half alpha on top, so the overlap reads as **both** sides instead of
@@ -174,7 +174,7 @@ design. The render/hit contract is deterministic:
 |-------|---------|---------|
 | Long color / opacity (LIQ) / "closes long" color / opacity (SL, TP) | `#22C55E` / 60 % | shared `ColorOpacityField` |
 | Short color / opacity (LIQ) / "closes short" color / opacity (SL, TP) | `#EF4444` / 60 % | shared `ColorOpacityField` |
-| Max bar width | 25 % of the pane plot width (5–100) | numeric field, bar extent — not a stroke width |
+| Max bar width | 10 % of the pane plot width (5–100) | numeric field, bar extent — not a stroke width |
 
 - Stored per panel instance and per profile, sanitized by `sanitizeLiquidationLevelsSettings`
   (`src/market/liquidationLevelsSettings.ts`); an invalid field falls back per field. The
