@@ -147,7 +147,7 @@ describe('chartThemeChromeOptions', () => {
     // are untouched by the label alpha and keep their library auto-contrast glyph.
     assert.equal(
       btcPerpetualCurrentPriceLineOptions('rgb(250, 250, 250)').priceLineColor,
-      'rgba(250, 250, 250, 0.5)',
+      'rgba(250, 250, 250, 0.25)',
     )
   })
 

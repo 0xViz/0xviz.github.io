@@ -6,18 +6,22 @@ import {
 import { rgbaFromResolvedCssColor } from '../lib/resolveCssColor.ts'
 
 /**
- * Lightweight Charts clamps price-line width to a 1px minimum, so the visual
- * weight is lowered through alpha instead: ~50% of the previous opaque default.
  * The library strips alpha when it derives the price-axis label background and
  * auto-contrast text from the line color, so the current-price label stays
- * opaque and readable.
+ * opaque and readable however faint the line is.
  */
-export const BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY = 0.5
-export const BTC_PERPETUAL_CURRENT_PRICE_LINE_WIDTH: LineWidth = 1
+export const BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY = 0.25
+/**
+ * Half a CSS pixel: a hairline of one device pixel on a 2x screen. The library
+ * floors `width * pixelRatio`, and at 1x the resulting 0 is ignored by the canvas,
+ * which keeps its default of one pixel, so the line never disappears. The public
+ * `LineWidth` type only lists whole numbers, hence the cast.
+ */
+export const BTC_PERPETUAL_CURRENT_PRICE_LINE_WIDTH = 0.5 as LineWidth
 /**
  * The Lightweight Charts default for `priceLineStyle` is `LineStyle.Dashed`.
- * Setting it explicitly preserves the line's pre-existing pattern so only the
- * opacity is lowered.
+ * Setting it explicitly preserves the line's pre-existing pattern; the dashes
+ * shrink with the line width.
  */
 export const BTC_PERPETUAL_CURRENT_PRICE_LINE_STYLE = LineStyle.Dashed
 
@@ -25,8 +29,8 @@ export const BTC_PERPETUAL_CURRENT_PRICE_LINE_STYLE = LineStyle.Dashed
  * Current-price line options for the BTC Perpetual candlestick series.
  *
  * The color is derived from the theme-resolved foreground so the widget does
- * not hardcode palette colors; the pre-existing dashed pattern and 1px width
- * are kept unchanged while the alpha halves the line's visual weight.
+ * not hardcode palette colors; hairline width and low alpha keep the line behind
+ * the candles.
  */
 export function btcPerpetualCurrentPriceLineOptions(
   resolvedThemeForeground: string,

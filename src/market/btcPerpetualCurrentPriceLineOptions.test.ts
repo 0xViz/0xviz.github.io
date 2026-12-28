@@ -7,21 +7,21 @@ import {
 } from './btcPerpetualCurrentPriceLineOptions.ts'
 
 describe('btcPerpetualCurrentPriceLineOptions', () => {
-  it('keeps a visible 1px dashed price line', () => {
+  it('keeps a visible hairline dashed price line', () => {
     const options = btcPerpetualCurrentPriceLineOptions('rgb(212, 212, 216)')
     assert.equal(options.priceLineVisible, true)
     assert.equal(options.priceLineStyle, LineStyle.Dashed)
-    assert.equal(options.priceLineWidth, 1)
+    assert.equal(options.priceLineWidth, 0.5)
   })
 
-  it('derives a ~50% alpha color from the theme-resolved foreground', () => {
-    assert.equal(BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY, 0.5)
+  it('derives a 25% alpha color from the theme-resolved foreground', () => {
+    assert.equal(BTC_PERPETUAL_CURRENT_PRICE_LINE_OPACITY, 0.25)
 
     const fromRgb = btcPerpetualCurrentPriceLineOptions('rgb(212, 212, 216)')
-    assert.equal(fromRgb.priceLineColor, 'rgba(212, 212, 216, 0.5)')
+    assert.equal(fromRgb.priceLineColor, 'rgba(212, 212, 216, 0.25)')
 
     const fromHex = btcPerpetualCurrentPriceLineOptions('#d4d4d8')
-    assert.equal(fromHex.priceLineColor, 'rgba(212, 212, 216, 0.5)')
+    assert.equal(fromHex.priceLineColor, 'rgba(212, 212, 216, 0.25)')
   })
 
   it('carries alpha so the line is lighter than the opaque label background', () => {
@@ -36,8 +36,8 @@ describe('btcPerpetualCurrentPriceLineOptions', () => {
   it('follows the resolved foreground instead of a hardcoded palette color', () => {
     const light = btcPerpetualCurrentPriceLineOptions('rgb(250, 250, 250)')
     const dark = btcPerpetualCurrentPriceLineOptions('rgb(24, 24, 27)')
-    assert.equal(light.priceLineColor, 'rgba(250, 250, 250, 0.5)')
-    assert.equal(dark.priceLineColor, 'rgba(24, 24, 27, 0.5)')
+    assert.equal(light.priceLineColor, 'rgba(250, 250, 250, 0.25)')
+    assert.equal(dark.priceLineColor, 'rgba(24, 24, 27, 0.25)')
     assert.notEqual(light.priceLineColor, dark.priceLineColor)
   })
 
