@@ -53,7 +53,7 @@ export function HeaderChartSettingsMenu({
         </HeaderIconTooltip>
         <DropdownMenuContent
           align="start"
-          className="w-auto min-w-40"
+          className="w-auto min-w-0"
           onCloseAutoFocus={(event) => {
             if (openingDialogRef.current) event.preventDefault()
             openingDialogRef.current = false

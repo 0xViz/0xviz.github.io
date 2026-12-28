@@ -111,7 +111,7 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
           </TooltipTrigger>
           <TooltipContent>Choose theme</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="min-w-36">
+        <DropdownMenuContent align="end" className="w-auto min-w-0">
           <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Theme)}>
             {THEMES.map((id) => (
               <DropdownMenuRadioItem key={id} value={id}>

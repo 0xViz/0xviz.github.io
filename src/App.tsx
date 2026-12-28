@@ -58,6 +58,13 @@ import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
 import {
+  fillScreenRect,
+  GRID_MARGIN,
+  loadFilledPanel,
+  saveFilledPanel,
+  toggleFilled,
+} from './lib/fillScreen'
+import {
   createScreenNavigationSequenceHandler,
   createWorkspaceScreenNavigationIntent,
   readStoredWorkspaceScreenIndex,
@@ -584,6 +591,36 @@ function App() {
     }
   }, [navigateToScreen])
 
+  /** Double-click on the drag handle: the panel fills the current screen, or goes back. */
+  const handleToggleFilled = (panelId: string) => {
+    const container = containerRef.current
+    if (!container || container.clientHeight <= 0) return
+    const bp = breakpointFromWidth(width)
+    const item = workspace.layouts[bp]?.find((entry) => entry.i === panelId)
+    if (!item) return
+
+    const screenIndex = resolveNearestWorkspaceScreenIndex(container, container.scrollTop)
+    const { rect, remember } = toggleFilled(
+      item,
+      fillScreenRect(container.clientHeight, screenIndex, COLS[bp], item.minH),
+      loadFilledPanel(panelId),
+    )
+    try {
+      saveFilledPanel(panelId, remember)
+    } catch {
+      // Without its old place the panel could not go back.
+      return
+    }
+    bringToFront(panelId)
+    persistLayoutInteraction(
+      (workspace.layouts[bp] ?? []).map((entry) =>
+        entry.i === panelId ? { ...entry, ...rect } : entry,
+      ),
+      activeWorkspaceId,
+    )
+    if (remember) navigateToScreen(screenIndex)
+  }
+
   return (
     <WidgetSettingsProvider>
     <WorkspaceScopeProvider workspaceId={activeWorkspaceId}>
@@ -620,7 +657,7 @@ function App() {
                 breakpoints={BREAKPOINTS}
                 cols={COLS}
                 rowHeight={ROW_HEIGHT}
-                margin={[8, 8]}
+                margin={[GRID_MARGIN, GRID_MARGIN]}
                 compactor={OVERLAP_COMPACTOR}
                 dragConfig={{
                   enabled: true,
@@ -643,8 +680,18 @@ function App() {
                     key={panel.id}
                     data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset"
+                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset dark:text-card-foreground/80"
                     style={{ zIndex: panelZIndex(panel.id) }}
+                    onDoubleClick={(event) => {
+                      // Only the strip that drags the panel, with the resize edge that covers its
+                      // top. Menus and dialogs of the controls bubble up here through the React
+                      // tree without being inside the panel.
+                      const target = event.target as Element
+                      if (!event.currentTarget.contains(target)) return
+                      if (!target.closest('.panel-drag-handle, .react-resizable-handle-n')) return
+                      if (target.closest('.panel-controls, .panel-close')) return
+                      handleToggleFilled(panel.id)
+                    }}
                   >
                     <CardHeader
                       // Reserves the row of the controls, which mount one commit after the body: a

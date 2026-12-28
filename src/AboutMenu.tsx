@@ -53,7 +53,7 @@ export function AboutMenu() {
           </Button>
         </DropdownMenuTrigger>
       </HeaderIconTooltip>
-      <DropdownMenuContent side="left" align="end" className="min-w-28">
+      <DropdownMenuContent side="left" align="end" className="w-auto min-w-0">
         {LINKS.map(({ label, href, icon }) => (
           <DropdownMenuItem key={href} asChild>
             <a href={href} target="_blank" rel="noopener noreferrer">

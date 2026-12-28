@@ -28,7 +28,7 @@ import {
 } from './notesStorage'
 
 const markdownClassName =
-  'flex flex-col gap-2 text-xs leading-relaxed [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:text-xs [&_h2]:font-semibold [&_h3]:font-medium [&_li]:ml-4 [&_ol]:list-decimal [&_p]:text-muted-foreground [&_strong]:text-foreground [&_table]:w-full [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_thead]:border-b [&_tr]:border-b [&_ul]:list-disc'
+  'flex flex-col gap-2 text-xs leading-relaxed [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:text-xs [&_h2]:font-semibold [&_h3]:font-medium [&_li]:ml-4 [&_ol]:list-decimal [&_p]:text-muted-foreground [&_strong]:text-foreground dark:[&_strong]:text-foreground/80 [&_table]:w-full [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_thead]:border-b [&_tr]:border-b [&_ul]:list-disc'
 
 export function NotesPanel() {
   // The workspace this panel renders — not whatever `0xdeck-workspace` currently says (another tab
@@ -140,7 +140,7 @@ export function NotesPanel() {
               <TabsTrigger
                 key={file.id}
                 value={file.id}
-                className="group shrink-0 gap-1 pr-1 text-xs"
+                className="group shrink-0 gap-1 pr-1 text-xs dark:after:bg-foreground/60 dark:data-active:text-foreground/80"
               >
                 <span className="max-w-28 truncate">{title}</span>
                 {canCloseTabs && (
@@ -178,7 +178,7 @@ export function NotesPanel() {
               <FolderOpenIcon />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuContent align="end" className="w-auto max-w-64 min-w-0">
             <DropdownMenuGroup>
               {workspace.files.map((file) => (
                 <DropdownMenuItem key={file.id} onSelect={() => handleOpenNote(file.id)}>
@@ -195,6 +195,7 @@ export function NotesPanel() {
           type="button"
           variant={view === 'edit' ? 'secondary' : 'ghost'}
           size="xs"
+          className="dark:text-foreground/80"
           onClick={() => setView('edit')}
         >
           Edit
@@ -203,6 +204,7 @@ export function NotesPanel() {
           type="button"
           variant={view === 'preview' ? 'secondary' : 'ghost'}
           size="xs"
+          className="dark:text-foreground/80"
           onClick={() => setView('preview')}
         >
           Preview

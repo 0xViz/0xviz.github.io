@@ -29,7 +29,7 @@ export function WidgetSelect({ panelCount, onAdd }: WidgetSelectProps) {
         </TooltipTrigger>
         <TooltipContent>Add widget ({panelCount} open)</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="min-w-40">
+      <DropdownMenuContent align="end" className="w-auto min-w-0">
         <DropdownMenuGroup>
           {WIDGET_REGISTRY.map((widget) => (
             <DropdownMenuItem key={widget.id} onSelect={() => onAdd(widget.id)}>
