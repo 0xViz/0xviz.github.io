@@ -76,7 +76,6 @@ describe('marketStylePalette role defaults', () => {
     assert.deepEqual(MARKET_STYLE_OPACITY_PERCENT, {
       full: 100,
       secondary: 70,
-      levelLine: 35,
       fill: 25,
     })
     assert.deepEqual(MARKET_STYLE_DEFAULTS.primaryLine, {

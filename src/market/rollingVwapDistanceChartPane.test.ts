@@ -46,10 +46,12 @@ type FakePriceLine = {
   applyOptionsCalls: Partial<PriceLineOptions>[]
 }
 
+type FakeOptions = Record<string, unknown> & (() => Record<string, unknown>)
+
 type FakeSeries = {
   priceScale: () => { applyOptions: (options: unknown) => void }
   kind: 'baseline' | 'line'
-  options: Record<string, unknown>
+  options: FakeOptions
   stored: FakePoint[]
   setDataCalls: FakePoint[][]
   updateCalls: FakePoint[]
@@ -76,11 +78,16 @@ type FakePane = {
   getHTMLElement: () => null
 }
 
+/** The library's `options()` that also exposes the current values as fields for the assertions. */
+function callableOptions(options: Record<string, unknown>): FakeOptions {
+  return Object.assign(() => options, options)
+}
+
 function makeSeries(kind: 'baseline' | 'line'): FakeSeries {
   let pane: FakePane | null = null
   const series: FakeSeries = {
     kind,
-    options: {},
+    options: callableOptions({}),
     stored: [],
     setDataCalls: [],
     updateCalls: [],
@@ -109,7 +116,7 @@ function makeSeries(kind: 'baseline' | 'line'): FakeSeries {
     },
     applyOptions: (options) => {
       series.applyOptionsCalls.push(options)
-      series.options = { ...series.options, ...options }
+      series.options = callableOptions({ ...series.options(), ...options })
     },
     createPriceLine: (options) => {
       const line: FakePriceLine = { options, applyOptionsCalls: [] }
@@ -151,7 +158,7 @@ function makeChart(initialStretchFactors: readonly number[] = [2]) {
       },
       addSeries: (definition, options) => {
         const series = makeSeries(definition === BaselineSeries ? 'baseline' : 'line')
-        series.options = { ...options }
+        series.options = callableOptions({ ...options })
         series.setPane(pane)
         pane.series.push(series)
         created.push(series)
@@ -324,6 +331,19 @@ function belowFillColor(): string {
   return fillColor(ROLLING_VWAP_DISTANCE_BELOW_COLOR)
 }
 
+/** Only the excursion lines are left of both fills. */
+function assertNoGlow(above: FakeSeries, below: FakeSeries): void {
+  assert.equal(
+    above.options.topFillColor2,
+    transparentFillColor(ROLLING_VWAP_DISTANCE_ABOVE_COLOR),
+  )
+  assert.equal(
+    below.options.bottomFillColor1,
+    transparentFillColor(ROLLING_VWAP_DISTANCE_BELOW_COLOR),
+  )
+  for (const fill of [above, below]) assert.equal(fill.options.lineVisible, true)
+}
+
 describe('rollingVwapDistanceChartPane creation', () => {
   it('creates both threshold fills then the line, line last so it paints above', () => {
     const harness = makeChart()
@@ -376,7 +396,8 @@ describe('rollingVwapDistanceChartPane creation', () => {
     )
     for (const fill of [bundle.fills.above, bundle.fills.below]) {
       assert.equal(fill.options.relativeGradient, false)
-      assert.equal(fill.options.lineVisible, false)
+      assert.equal(fill.options.lineVisible, true)
+      assert.equal(fill.options.lineWidth, 1)
       assert.equal(fill.options.lastValueVisible, false)
       assert.equal(fill.options.priceLineVisible, false)
       assert.equal(fill.options.crosshairMarkerVisible, false)
@@ -395,13 +416,32 @@ describe('rollingVwapDistanceChartPane creation', () => {
     )
     // The series color is the neutral in-band color; out-of-band points carry
     // their own per-point semantic color.
-    assert.equal(bundle.line.options.color, settings.lineColor)
-    assert.equal(bundle.line.options.lineWidth, settings.lineWidth)
+    assert.equal(bundle.line.options.color, marketStyleColorWithOpacity(settings.lineColor, 45))
+    assert.equal(bundle.line.options.lineWidth, 0.5)
     assert.equal(bundle.line.options.lineStyle, LineStyle.Solid)
     assert.equal(harness.pane.series[0], bundle.fills.above)
     assert.equal(harness.pane.series[1], bundle.fills.below)
     assert.equal(harness.pane.series[2], bundle.line)
     assert.equal(resolveChartPaneRolePane(harness.chart, 'rolling-vwap-distance'), harness.pane)
+  })
+
+  it('draws a line with its own color or width as chosen', () => {
+    for (const own of [{ lineColor: '#112233' }, { lineWidth: 2 as const }]) {
+      const settings = { ...distanceSettings(), ...own }
+      const bundle = createRollingVwapDistanceChartPane(makeChart().chart, settings)
+      const { line, fills } = bundle as unknown as {
+        line: FakeSeries
+        fills: { above: FakeSeries; below: FakeSeries }
+      }
+      assert.equal(line.options.lineWidth, settings.lineWidth)
+      if ('lineColor' in own) {
+        assert.equal(line.options.color, marketStyleColorWithOpacity('#112233', 100))
+      }
+      for (const fill of [fills.above, fills.below]) {
+        assert.equal(fill.options.lineVisible, false)
+        assert.equal(fill.options.visible, true)
+      }
+    }
   })
 
   it('hides both washes when Threshold Glow is off, like RSI', () => {
@@ -410,8 +450,7 @@ describe('rollingVwapDistanceChartPane creation', () => {
       ...distanceSettings(),
       thresholdGlow: false,
     })
-    assert.equal(bundle.fills.above.options.visible, false)
-    assert.equal(bundle.fills.below.options.visible, false)
+    assertNoGlow(bundle.fills.above, bundle.fills.below)
   })
 
   it('creates two subtle dashed level lines without axis badges', () => {
@@ -429,7 +468,7 @@ describe('rollingVwapDistanceChartPane creation', () => {
       assert.equal(line.options().lineStyle, LineStyle.Dashed)
       // Only the distance line's last-value badge remains on the right axis.
       assert.equal(line.options().axisLabelVisible, false)
-      assert.equal(line.options().lineWidth, 1)
+      assert.equal(line.options().lineWidth, 0.5)
     }
   })
 
@@ -640,7 +679,7 @@ describe('rollingVwapDistanceChartPane data', () => {
     assert.equal(pane.hasData, true)
   })
 
-  it('moves both baseValues and level lines and recolors the loaded points without re-sending fills', () => {
+  it('moves both baseValues and level lines and recolors the loaded points', () => {
     const harness = makeChart()
     const candles = makeCandles([110, 120, 130, 140])
     const bundle = bundleWithCentres({
@@ -651,8 +690,6 @@ describe('rollingVwapDistanceChartPane data', () => {
 
     applyRollingVwapDistanceHistory(bundle, candles, { deriveCenters: scriptedDerivation })
     const pane = bundle.rollingVwapDistance!
-    const aboveSetDataCalls = pane.fills.above.setDataCalls.length
-    const belowSetDataCalls = pane.fills.below.setDataCalls.length
     const pointsBefore = pane.fills.above.data()
     // +10, +20, +30 are inside the +35/-15 band; only +40 is above it.
     assert.deepEqual(
@@ -670,11 +707,19 @@ describe('rollingVwapDistanceChartPane data', () => {
     assert.deepEqual(pane.fills.below.options.baseValue, { type: 'price', price: -25 })
     assert.equal(pane.referenceLines.upper.options().price, 25)
     assert.equal(pane.referenceLines.lower.options().price, -25)
-    assert.equal(pane.line.options.color, distanceSettings().lineColor)
-    // The fills keep their loaded data: only the baseValue moved.
-    assert.deepEqual(pane.fills.above.data(), pointsBefore)
-    assert.equal(pane.fills.above.setDataCalls.length, aboveSetDataCalls)
-    assert.equal(pane.fills.below.setDataCalls.length, belowSetDataCalls)
+    assert.equal(
+      pane.line.options.color,
+      marketStyleColorWithOpacity(distanceSettings().lineColor, 45),
+    )
+    // The fills keep their values; the crossing into +30 now starts at +20.
+    assert.deepEqual(
+      pane.fills.above.data().map(({ time, value }) => ({ time, value })),
+      pointsBefore.map(({ time, value }) => ({ time, value })),
+    )
+    assert.deepEqual(
+      pane.fills.above.data().map((point) => 'topFillColor2' in point),
+      [true, false, false, false],
+    )
     // The line is recolored from its own data, without a new derivation.
     assert.deepEqual(
       pane.line.data().map((point) => point.color ?? null),
@@ -695,12 +740,11 @@ describe('rollingVwapDistanceChartPane data', () => {
     const setDataCalls = pane.fills.above.setDataCalls.length
 
     applyRollingVwapDistanceSettings(pane, { ...pane.settings, thresholdGlow: false })
-    assert.equal(pane.fills.above.options.visible, false)
-    assert.equal(pane.fills.below.options.visible, false)
+    assertNoGlow(pane.fills.above, pane.fills.below)
 
     applyRollingVwapDistanceSettings(pane, { ...pane.settings, thresholdGlow: true })
-    assert.equal(pane.fills.above.options.visible, true)
-    assert.equal(pane.fills.below.options.visible, true)
+    assert.equal(pane.fills.above.options.topFillColor2, aboveFillColor())
+    assert.equal(pane.fills.below.options.bottomFillColor1, belowFillColor())
     assert.equal(pane.fills.above.setDataCalls.length, setDataCalls)
   })
 
@@ -949,7 +993,8 @@ describe('rollingVwapDistanceChartPane data', () => {
     assert.equal(pane.fills.above.setDataCalls.length, historySetDataCalls)
     assert.equal(pane.fills.below.setDataCalls.length, historySetDataCalls)
     assert.equal(pane.line.updateCalls.length, 1)
-    assert.equal(pane.fills.above.updateCalls.length, 1)
+    // The value jumps over the upper level, so that fill also opens the crossing segment.
+    assert.equal(pane.fills.above.updateCalls.length, 2)
     assert.equal(pane.fills.below.updateCalls.length, 1)
     // The live tick replaces the last point instead of appending a new one.
     assert.equal(pane.line.data().length, pointsBefore)

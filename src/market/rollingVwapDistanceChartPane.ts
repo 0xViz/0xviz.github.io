@@ -7,8 +7,21 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type Time,
-  type UTCTimestamp,
 } from 'lightweight-charts'
+import {
+  isDefaultOscillatorColor,
+  needsExcursionLines,
+  OSCILLATOR_EXCURSION_LINE_WIDTH,
+  OSCILLATOR_HAIRLINE_WIDTH,
+  oscillatorLineWidth,
+  setThresholdFillData,
+  updateThresholdFillPoint,
+} from './oscillatorLineLook.ts'
+import {
+  oscillatorLevelLineColor,
+  rsiNeutralBandLineColor,
+  type RsiNeutralBandRenderContext,
+} from './rsiLineColors.ts'
 import type { ChartSeriesBundle } from './applyChartLiveCandle.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
@@ -26,7 +39,6 @@ import {
   ROLLING_VWAP_DISTANCE_ABOVE_COLOR,
   ROLLING_VWAP_DISTANCE_BELOW_COLOR,
   ROLLING_VWAP_DISTANCE_THRESHOLD_FILL_OPACITY_PERCENT,
-  rollingVwapDistanceReferenceLineColor,
   rollingVwapDistanceValue,
   rollingVwapDistanceWindowCompatibility,
   rollingVwapDistanceWindowLabel,
@@ -95,6 +107,8 @@ export type RollingVwapDistanceChartPaneBundle = {
   line: ISeriesApi<'Line'>
   referenceLines: RollingVwapDistanceLevelPriceLines
   settings: RollingVwapDistanceSettings
+  /** Resolved theme tokens for the contrast floor of the default line; never persisted. */
+  renderContext?: RsiNeutralBandRenderContext
   /**
    * Active chart interval the window badge resolves an automatic window
    * against. `null` until an apply reports one.
@@ -113,7 +127,13 @@ export type RollingVwapDistanceChartPaneBundle = {
   hasData: boolean
 }
 
-function distanceLineColor(settings: RollingVwapDistanceSettings): string {
+function distanceLineColor(
+  settings: RollingVwapDistanceSettings,
+  renderContext?: RsiNeutralBandRenderContext,
+): string {
+  if (isDefaultOscillatorColor(settings.lineColor)) {
+    return rsiNeutralBandLineColor(settings.lineColor, settings.lineOpacity, renderContext)
+  }
   return marketStyleColorWithOpacity(settings.lineColor, settings.lineOpacity)
 }
 
@@ -142,27 +162,45 @@ function createThresholdFillSeries(
   baseValue: number,
   color: string,
   side: 'above' | 'below',
-  visible: boolean,
 ): ISeriesApi<'Baseline'> {
-  const fill = thresholdFillColor(color)
   const transparent = thresholdFillColor(color, 0)
   const aboveSide = side === 'above'
   return pane.addSeries(BaselineSeries, {
     baseValue: { type: 'price', price: baseValue },
     relativeGradient: false,
     topFillColor1: transparent,
-    topFillColor2: aboveSide ? fill : transparent,
-    bottomFillColor1: aboveSide ? transparent : fill,
+    topFillColor2: transparent,
+    bottomFillColor1: transparent,
     bottomFillColor2: transparent,
-    topLineColor: transparent,
-    bottomLineColor: transparent,
-    lineVisible: false,
-    visible,
+    topLineColor: aboveSide ? color : transparent,
+    bottomLineColor: aboveSide ? transparent : color,
+    lineWidth: OSCILLATOR_EXCURSION_LINE_WIDTH,
     lastValueVisible: false,
     priceLineVisible: false,
     crosshairMarkerVisible: false,
     pointMarkersVisible: false,
     priceFormat: DISTANCE_PRICE_FORMAT,
+  })
+}
+
+/** Show the glow and the excursion lines that the settings and the line's own look call for. */
+function applyThresholdLook(
+  fills: RollingVwapDistanceFillSeries,
+  line: ISeriesApi<'Line'>,
+  settings: RollingVwapDistanceSettings,
+): void {
+  const lineVisible = needsExcursionLines(line.options())
+  const visible = lineVisible || settings.thresholdGlow
+  const glow = (color: string) => thresholdFillColor(color, settings.thresholdGlow ? undefined : 0)
+  fills.above.applyOptions({
+    lineVisible,
+    visible,
+    topFillColor2: glow(ROLLING_VWAP_DISTANCE_ABOVE_COLOR),
+  })
+  fills.below.applyOptions({
+    lineVisible,
+    visible,
+    bottomFillColor1: glow(ROLLING_VWAP_DISTANCE_BELOW_COLOR),
   })
 }
 
@@ -175,11 +213,12 @@ function createLevelPriceLine(
   line: ISeriesApi<'Line'>,
   price: number,
   title: 'Upper' | 'Lower',
+  renderContext?: RsiNeutralBandRenderContext,
 ): IPriceLine {
   return line.createPriceLine({
     price,
-    color: rollingVwapDistanceReferenceLineColor(),
-    lineWidth: 1,
+    color: oscillatorLevelLineColor(renderContext),
+    lineWidth: OSCILLATOR_HAIRLINE_WIDTH,
     lineStyle: LineStyle.Dashed,
     axisLabelVisible: false,
     title,
@@ -190,6 +229,7 @@ export function createRollingVwapDistanceChartPane(
   chart: IChartApi,
   settings: RollingVwapDistanceSettings,
   rememberedShare: number | null = null,
+  renderContext?: RsiNeutralBandRenderContext,
 ): RollingVwapDistanceChartPaneBundle {
   const sanitized = sanitizeRollingVwapDistanceSettings(settings)
   // Fixed period: labelled immediately. Automatic: `Auto` until the first
@@ -211,22 +251,20 @@ export function createRollingVwapDistanceChartPane(
       sanitized.upperLevelPercent,
       ROLLING_VWAP_DISTANCE_ABOVE_COLOR,
       'above',
-      sanitized.thresholdGlow,
     ),
     below: createThresholdFillSeries(
       pane,
       sanitized.lowerLevelPercent,
       ROLLING_VWAP_DISTANCE_BELOW_COLOR,
       'below',
-      sanitized.thresholdGlow,
     ),
   }
   // Created after the fills: later series paint on top, so the distance line
   // stays readable above the threshold areas. Its own color is the neutral
   // in-band color; outside the band each point overrides it per point.
   const line = pane.addSeries(LineSeries, {
-    color: distanceLineColor(sanitized),
-    lineWidth: sanitized.lineWidth,
+    color: distanceLineColor(sanitized, renderContext),
+    lineWidth: oscillatorLineWidth(sanitized.lineColor, sanitized.lineWidth),
     lineStyle: lineChartStrokeStyleToChartLineStyle(sanitized.lineStyle),
     priceLineVisible: false,
     lastValueVisible: true,
@@ -244,6 +282,7 @@ export function createRollingVwapDistanceChartPane(
       sanitized.upperLevelPercent,
     ),
   })
+  applyThresholdLook(fills, line, sanitized)
   // Same scale setup as the RSI pane, so both draw their level lines alike.
   line.priceScale().applyOptions({
     autoScale: true,
@@ -258,10 +297,11 @@ export function createRollingVwapDistanceChartPane(
     fills,
     line,
     referenceLines: {
-      upper: createLevelPriceLine(line, sanitized.upperLevelPercent, 'Upper'),
-      lower: createLevelPriceLine(line, sanitized.lowerLevelPercent, 'Lower'),
+      upper: createLevelPriceLine(line, sanitized.upperLevelPercent, 'Upper', renderContext),
+      lower: createLevelPriceLine(line, sanitized.lowerLevelPercent, 'Lower', renderContext),
     },
     settings: sanitized,
+    renderContext,
     interval: null,
     windowLabel,
     hasData: false,
@@ -269,7 +309,7 @@ export function createRollingVwapDistanceChartPane(
 }
 
 /**
- * Recolor the already-loaded line points from the current signed levels.
+ * Recolor the already-loaded points from the current signed levels.
  *
  * RSI re-sends its whole history on a settings change because it also has to
  * recompute the indicator; the distance trace only needs new per-point colors,
@@ -286,6 +326,7 @@ export function recolorRollingVwapDistanceLine(
     if (typeof point.time !== 'number' || typeof point.value !== 'number') continue
     points.push({ time: point.time, value: point.value })
   }
+  setFillData(bundle, points)
   bundle.line.setData(toRollingVwapDistanceLineData(points, bundle.settings))
 }
 
@@ -314,10 +355,22 @@ function syncRollingVwapDistanceWindowLabel(
   return windowLabel
 }
 
+/** Keep the default line readable after a theme change; no history is re-sent. */
+export function applyRollingVwapDistanceRenderContext(
+  bundle: RollingVwapDistanceChartPaneBundle,
+  renderContext: RsiNeutralBandRenderContext,
+): void {
+  bundle.renderContext = renderContext
+  bundle.line.applyOptions({ color: distanceLineColor(bundle.settings, renderContext) })
+  const levelColor = oscillatorLevelLineColor(renderContext)
+  bundle.referenceLines.upper.applyOptions({ color: levelColor })
+  bundle.referenceLines.lower.applyOptions({ color: levelColor })
+}
+
 /**
  * Apply line + threshold presentation in place. A threshold change only moves
  * each native baseline's `baseValue`, moves its level line and recolors the
- * line's in-memory points; the fill data itself stays exactly as it is, so no
+ * in-memory points of the line and both fills, so no
  * centre derivation, candle refetch or viewport reset is needed.
  *
  * The window badge rides along in the same `applyOptions` call, so a Time period
@@ -338,15 +391,13 @@ export function applyRollingVwapDistanceSettings(
   const windowLabel = syncRollingVwapDistanceWindowLabel(bundle, null)
   bundle.fills.above.applyOptions({
     baseValue: { type: 'price', price: sanitized.upperLevelPercent },
-    visible: sanitized.thresholdGlow,
   })
   bundle.fills.below.applyOptions({
     baseValue: { type: 'price', price: sanitized.lowerLevelPercent },
-    visible: sanitized.thresholdGlow,
   })
   bundle.line.applyOptions({
-    color: distanceLineColor(sanitized),
-    lineWidth: sanitized.lineWidth,
+    color: distanceLineColor(sanitized, bundle.renderContext),
+    lineWidth: oscillatorLineWidth(sanitized.lineColor, sanitized.lineWidth),
     lineStyle: lineChartStrokeStyleToChartLineStyle(sanitized.lineStyle),
     // The pane's own Rolling VWAP window, for the in-pane window badge.
     title: windowLabel,
@@ -357,6 +408,7 @@ export function applyRollingVwapDistanceSettings(
       sanitized.upperLevelPercent,
     ),
   })
+  applyThresholdLook(bundle.fills, bundle.line, sanitized)
   bundle.referenceLines.upper.applyOptions({
     price: sanitized.upperLevelPercent,
     title: 'Upper',
@@ -368,17 +420,20 @@ export function applyRollingVwapDistanceSettings(
   if (bundle.hasData && levelsChanged) recolorRollingVwapDistanceLine(bundle)
 }
 
-function toDistancePoint(point: RollingVwapDistancePoint) {
-  return { time: point.time as UTCTimestamp, value: point.value }
+function setFillData(
+  bundle: RollingVwapDistanceChartPaneBundle,
+  points: readonly RollingVwapDistancePoint[],
+): void {
+  const { upperLevelPercent, lowerLevelPercent } = bundle.settings
+  setThresholdFillData(bundle.fills.above, points, (value) => value >= upperLevelPercent)
+  setThresholdFillData(bundle.fills.below, points, (value) => value <= lowerLevelPercent)
 }
 
 export function setRollingVwapDistanceData(
   bundle: RollingVwapDistanceChartPaneBundle,
   points: readonly RollingVwapDistancePoint[],
 ): void {
-  const fillData = points.map(toDistancePoint)
-  bundle.fills.above.setData(fillData)
-  bundle.fills.below.setData(fillData)
+  setFillData(bundle, points)
   bundle.line.setData(toRollingVwapDistanceLineData(points, bundle.settings))
   bundle.hasData = points.length > 0
 }
@@ -401,9 +456,9 @@ export function updateRollingVwapDistanceLiveData(
   point: RollingVwapDistancePoint | null,
 ): void {
   if (point === null) return
-  const fillPoint = toDistancePoint(point)
-  bundle.fills.above.update(fillPoint)
-  bundle.fills.below.update(fillPoint)
+  const { upperLevelPercent, lowerLevelPercent } = bundle.settings
+  updateThresholdFillPoint(bundle.fills.above, point, (value) => value >= upperLevelPercent)
+  updateThresholdFillPoint(bundle.fills.below, point, (value) => value <= lowerLevelPercent)
   bundle.line.update(toRollingVwapDistanceLineDataPoint(point, bundle.settings))
   bundle.hasData = true
 }

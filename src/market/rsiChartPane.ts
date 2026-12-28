@@ -2,7 +2,6 @@ import {
   BaselineSeries,
   LineSeries,
   LineStyle,
-  type BaselineData,
   type IChartApi,
   type IPaneApi,
   type IPriceLine,
@@ -11,7 +10,6 @@ import {
 } from 'lightweight-charts'
 import {
   MARKET_STYLE_DEFAULTS,
-  MARKET_STYLE_OPACITY_PERCENT,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
@@ -26,17 +24,24 @@ import {
 import {
   computeWilderRsi,
   sanitizeRsiSettings,
-  type RsiPoint,
   type RsiSettings,
 } from './rsi.ts'
 import {
   RSI_OVERBOUGHT_LINE_COLOR,
   RSI_OVERSOLD_LINE_COLOR,
+  oscillatorLevelLineColor,
   rsiNeutralBandLineColor,
   toRsiLineData,
   toRsiLineDataPoint,
   type RsiNeutralBandRenderContext,
 } from './rsiLineColors.ts'
+import {
+  needsExcursionLines,
+  OSCILLATOR_EXCURSION_LINE_WIDTH,
+  OSCILLATOR_HAIRLINE_WIDTH,
+  setThresholdFillData,
+  updateThresholdFillPoint,
+} from './oscillatorLineLook.ts'
 import type { MarketCandle } from './types.ts'
 
 /**
@@ -96,13 +101,6 @@ export type RsiChartPaneBundle = {
   renderContext?: RsiNeutralBandRenderContext
 }
 
-function rsiLevelColor(): string {
-  return marketStyleColorWithOpacity(
-    MARKET_STYLE_DEFAULTS.secondaryLine.color,
-    MARKET_STYLE_OPACITY_PERCENT.levelLine,
-  )
-}
-
 /** Semantic threshold color folded with the fixed fill opacity. */
 function rsiThresholdFillColor(
   color: string,
@@ -111,9 +109,33 @@ function rsiThresholdFillColor(
   return marketStyleColorWithOpacity(color, opacityPercent)
 }
 
-function toRsiFillDataPoint(point: RsiPoint): BaselineData<Time> {
-  return { time: point.time as Time, value: point.value }
+function rsiGlowColor(color: string, settings: RsiSettings): string {
+  return rsiThresholdFillColor(
+    color,
+    settings.thresholdGlow ? RSI_THRESHOLD_FILL_OPACITY_PERCENT : 0,
+  )
 }
+
+/** Show the glow and the excursion lines that the settings and the line's own look call for. */
+export function applyRsiThresholdLook(bundle: RsiChartPaneBundle): void {
+  const lineVisible = needsExcursionLines(bundle.series.options())
+  const visible = lineVisible || bundle.settings.thresholdGlow
+  bundle.overboughtFillSeries.applyOptions({
+    lineVisible,
+    visible,
+    topFillColor2: rsiGlowColor(RSI_OVERBOUGHT_LINE_COLOR, bundle.settings),
+  })
+  bundle.oversoldFillSeries.applyOptions({
+    lineVisible,
+    visible,
+    bottomFillColor1: rsiGlowColor(RSI_OVERSOLD_LINE_COLOR, bundle.settings),
+  })
+}
+
+const isBeyondOverbought = (bundle: RsiChartPaneBundle) => (value: number) =>
+  value >= bundle.settings.overbought
+const isBeyondOversold = (bundle: RsiChartPaneBundle) => (value: number) =>
+  value <= bundle.settings.oversold
 
 type RsiThresholdFillSeriesOptions = {
   levels: RsiSettings
@@ -122,7 +144,8 @@ type RsiThresholdFillSeriesOptions = {
   topFillColor2: string
   bottomFillColor1: string
   bottomFillColor2: string
-  lineColor: string
+  topLineColor: string
+  bottomLineColor: string
   visible: boolean
 }
 
@@ -149,9 +172,10 @@ function createRsiThresholdFillSeries(
     topFillColor2: options.topFillColor2,
     bottomFillColor1: options.bottomFillColor1,
     bottomFillColor2: options.bottomFillColor2,
-    topLineColor: options.lineColor,
-    bottomLineColor: options.lineColor,
-    lineVisible: false,
+    topLineColor: options.topLineColor,
+    bottomLineColor: options.bottomLineColor,
+    lineWidth: OSCILLATOR_EXCURSION_LINE_WIDTH,
+    lineVisible: true,
     visible: options.visible,
     lastValueVisible: false,
     priceLineVisible: false,
@@ -172,7 +196,7 @@ function createLevelPriceLine(
   return series.createPriceLine({
     price,
     color,
-    lineWidth: 1,
+    lineWidth: OSCILLATOR_HAIRLINE_WIDTH,
     lineStyle: LineStyle.Dashed,
     axisLabelVisible: false,
     title: String(price),
@@ -182,11 +206,12 @@ function createLevelPriceLine(
 function createLevelPriceLines(
   series: ISeriesApi<'Line'>,
   settings: RsiSettings,
+  renderContext?: RsiNeutralBandRenderContext,
 ): RsiLevelPriceLines {
   // Level lines are neutral palette-secondary chrome: one shared gray for both
   // sides. Only the washes and the out-of-band line points carry the semantic
   // threshold pair (green overbought, red oversold).
-  const color = rsiLevelColor()
+  const color = oscillatorLevelLineColor(renderContext)
   return {
     overbought: createLevelPriceLine(series, settings.overbought, color),
     oversold: createLevelPriceLine(series, settings.oversold, color),
@@ -228,7 +253,8 @@ export function createRsiChartPane(
       lineDefault.opacityPercent,
       renderContext,
     ),
-    lineWidth: 1,
+    lineWidth: OSCILLATOR_HAIRLINE_WIDTH,
+    lineStyle: LineStyle.Solid,
     priceLineVisible: false,
     lastValueVisible: true,
     crosshairMarkerVisible: false,
@@ -250,28 +276,30 @@ export function createRsiChartPane(
     levels: sanitized,
     baseValue: sanitized.overbought,
     topFillColor1: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    topFillColor2: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR),
+    topFillColor2: rsiGlowColor(RSI_OVERBOUGHT_LINE_COLOR, sanitized),
     bottomFillColor1: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
     bottomFillColor2: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    lineColor: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
-    visible: sanitized.thresholdGlow,
+    topLineColor: RSI_OVERBOUGHT_LINE_COLOR,
+    bottomLineColor: rsiThresholdFillColor(RSI_OVERBOUGHT_LINE_COLOR, 0),
+    visible: true,
   })
   const oversoldFillSeries = createRsiThresholdFillSeries(pane, {
     levels: sanitized,
     baseValue: sanitized.oversold,
     topFillColor1: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
     topFillColor2: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    bottomFillColor1: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR),
+    bottomFillColor1: rsiGlowColor(RSI_OVERSOLD_LINE_COLOR, sanitized),
     bottomFillColor2: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    lineColor: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
-    visible: sanitized.thresholdGlow,
+    topLineColor: rsiThresholdFillColor(RSI_OVERSOLD_LINE_COLOR, 0),
+    bottomLineColor: RSI_OVERSOLD_LINE_COLOR,
+    visible: true,
   })
   return {
     pane,
     series,
     overboughtFillSeries,
     oversoldFillSeries,
-    priceLines: createLevelPriceLines(series, sanitized),
+    priceLines: createLevelPriceLines(series, sanitized, renderContext),
     settings: sanitized,
     lineColor: lineDefault.color,
     lineOpacityPercent: lineDefault.opacityPercent,
@@ -296,6 +324,9 @@ export function applyRsiPaneRenderContext(
       renderContext,
     ),
   })
+  const levelColor = oscillatorLevelLineColor(renderContext)
+  bundle.priceLines.overbought.applyOptions({ color: levelColor })
+  bundle.priceLines.oversold.applyOptions({ color: levelColor })
 }
 
 /** Update the overbought/oversold reference lines. */
@@ -322,14 +353,13 @@ export function applyRsiPaneSettings(
   // re-send are needed for the new thresholds or the glow toggle to take effect.
   bundle.overboughtFillSeries.applyOptions({
     baseValue: { type: 'price', price: sanitized.overbought },
-    visible: sanitized.thresholdGlow,
     autoscaleInfoProvider,
   })
   bundle.oversoldFillSeries.applyOptions({
     baseValue: { type: 'price', price: sanitized.oversold },
-    visible: sanitized.thresholdGlow,
     autoscaleInfoProvider,
   })
+  applyRsiThresholdLook(bundle)
 }
 
 /**
@@ -343,9 +373,8 @@ export function setRsiPaneHistoryData(
 ): void {
   const points = computeWilderRsi(candles, bundle.settings.period)
   bundle.series.setData(toRsiLineData(points, bundle.settings))
-  const fillData = points.map(toRsiFillDataPoint)
-  bundle.overboughtFillSeries.setData(fillData)
-  bundle.oversoldFillSeries.setData(fillData)
+  setThresholdFillData(bundle.overboughtFillSeries, points, isBeyondOverbought(bundle))
+  setThresholdFillData(bundle.oversoldFillSeries, points, isBeyondOversold(bundle))
 }
 
 /** Live candles only move the last RSI value; the rest of the line is unchanged. */
@@ -357,9 +386,8 @@ export function updateRsiPaneLiveData(
   const last = points[points.length - 1]
   if (!last) return
   bundle.series.update(toRsiLineDataPoint(last, bundle.settings))
-  const fillPoint = toRsiFillDataPoint(last)
-  bundle.overboughtFillSeries.update(fillPoint)
-  bundle.oversoldFillSeries.update(fillPoint)
+  updateThresholdFillPoint(bundle.overboughtFillSeries, last, isBeyondOverbought(bundle))
+  updateThresholdFillPoint(bundle.oversoldFillSeries, last, isBeyondOversold(bundle))
 }
 
 export function clearRsiPaneData(bundle: RsiChartPaneBundle): void {
