@@ -67,7 +67,8 @@ function BtcPriceStat({
 }) {
   return (
     <StatCard
-      label="BTC Price"
+      subject="BTC"
+      metric="Price"
       headerSlot={headerSlot}
       format={usd.format}
       reading={useBtcPriceStat(exchange)}
@@ -78,13 +79,15 @@ function BtcPriceStat({
 
 /** Any single number with a 24h change: it does not know what the number is. */
 function StatCard({
-  label,
+  subject,
+  metric,
   headerSlot,
   format,
   reading,
   offlineMessage,
 }: {
-  label: string
+  subject: string
+  metric: string
   headerSlot: HTMLElement | null
   format: (value: number) => string
   reading: StatReading
@@ -99,14 +102,17 @@ function StatCard({
     headerSlot &&
     createPortal(
       <>
-        <span className="ml-1.5 truncate text-xs text-muted-foreground">{label}</span>
+        <div className="@container ml-1.5 min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          {subject}
+          <span className="hidden @min-[56px]:inline"> {metric}</span>
+        </div>
         {value !== null && (
           <span
             role="img"
             aria-label={live ? 'Live' : 'Reconnecting'}
             // Sits where the close button appears while the pointer is over the card.
             className={cn(
-              'ml-auto -mr-5 size-1.5 shrink-0 rounded-full transition-opacity group-hover/panel:opacity-0',
+              '-mr-5 size-1.5 shrink-0 rounded-full transition-opacity group-hover/panel:opacity-0',
               live ? 'bg-up' : 'bg-down',
             )}
           />
@@ -132,26 +138,30 @@ function StatCard({
   }
 
   const falling = changePercent < 0
+  const [whole, fraction] = format(hovered?.value ?? value).split(/(?=\.\d+$)/)
   const ChangeIcon = falling ? ArrowDownIcon : ArrowUpIcon
   return (
     <div className="flex h-full min-h-0 flex-col">
       {header}
       {/* One row high: a change that does not fit beside the number wraps out of sight. */}
-      <div className="flex h-6.5 shrink-0 flex-wrap items-baseline gap-x-1.5 overflow-hidden tabular-nums">
-        <span className={cn('text-base/6.5 font-semibold @min-[155px]:text-lg/6.5 @min-[220px]:text-2xl/6.5 text-foreground', !live && 'opacity-50')}>
-          {format(hovered?.value ?? value)}
+      <div className="flex h-6.5 shrink-0 flex-wrap items-baseline gap-x-1 overflow-hidden tabular-nums @min-[140px]:gap-x-1.5">
+        <span className={cn('text-sm/6.5 font-semibold @min-[140px]:text-base/6.5 @min-[155px]:text-lg/6.5 @min-[220px]:text-2xl/6.5 text-foreground', !live && 'opacity-50')}>
+          {whole}
+          {/* The narrowest cards need this room for the change. */}
+          <span className="hidden @min-[155px]:inline">{fraction}</span>
         </span>
         {hovered ? (
           <span className="text-xs text-muted-foreground">{clock.format(hovered.time * 1000)}</span>
         ) : (
           <span
             className={cn(
-              'inline-flex items-center gap-0.5 text-xs',
+              'inline-flex items-center gap-0.5 text-[11px] @min-[140px]:text-xs',
               falling ? 'text-down' : 'text-up',
             )}
           >
             <ChangeIcon className="size-3" aria-label={falling ? 'Down' : 'Up'} />
-            {Math.abs(changePercent).toFixed(2)}%
+            <span className="@min-[140px]:hidden">{Math.abs(changePercent).toFixed(1)}%</span>
+            <span className="hidden @min-[140px]:inline">{Math.abs(changePercent).toFixed(2)}%</span>
             <span className="ml-0.5 hidden text-muted-foreground @min-[220px]:inline">24h</span>
           </span>
         )}

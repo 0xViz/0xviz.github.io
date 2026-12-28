@@ -39,8 +39,8 @@ async function mockExchanges(page: Page) {
   return sockets
 }
 
-async function open(page: Page, ids: string[], h = 8) {
-  await page.addInitScript(({ panels, h }) => {
+async function open(page: Page, ids: string[], w = 7, h = 8) {
+  await page.addInitScript(({ panels, w, h }) => {
     if (localStorage.getItem('0xdeck-workspace')) return
     localStorage.setItem(
       '0xdeck-workspace',
@@ -51,13 +51,13 @@ async function open(page: Page, ids: string[], h = 8) {
           {
             id: 'ws-1',
             activePanels: panels,
-            layout: panels.map((i, index) => ({ i, x: index * 8, y: 0, w: 5, h })),
+            layout: panels.map((i, index) => ({ i, x: index * 8, y: 0, w, h })),
             gridVersion: 3,
           },
         ],
       }),
     )
-  }, { panels: ids, h })
+  }, { panels: ids, w, h })
   await page.goto('/')
 }
 
@@ -124,12 +124,12 @@ test('the smallest card shows the whole price and change', async ({
   page,
 }) => {
   await mockExchanges(page)
-  await open(page, [A], 4)
+  await open(page, [A], 4, 4)
   await expect(panel(page, A).getByLabel('Live')).toBeVisible()
   const { height } = (await panel(page, A).boundingBox())!
   expect(height).toBeLessThan(70)
   const body = (await panel(page, A).locator('.panel-body').boundingBox())!
-  for (const text of ['$100,000.0', '2.50%']) {
+  for (const text of ['$100,000', '2.5%']) {
     const box = (await panel(page, A).getByText(text).boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(body.y - 1)
     expect(box.y + box.height).toBeLessThanOrEqual(body.y + body.height)
