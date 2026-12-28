@@ -16,7 +16,10 @@ export type BtcPerpetualCandleSeriesOptions = CandlestickSeriesPartialOptions & 
   priceFormat: typeof PRICE_LABEL_INTEGER_FORMAT
 }
 
-/** Creation options: candle colours, current-price line chrome, integer price labels. */
+/**
+ * Creation options: candle colours, current-price line chrome, integer price labels.
+ * The highlighted price is drawn by `LivePriceLabelPrimitive`, not by the library.
+ */
 export function btcPerpetualCandleSeriesCreateOptions(
   colors: CandleColors,
   resolvedThemeForeground: string,
@@ -24,6 +27,7 @@ export function btcPerpetualCandleSeriesCreateOptions(
   return {
     ...candleCandlestickSeriesOptions(colors),
     ...btcPerpetualCurrentPriceLineOptions(resolvedThemeForeground),
+    lastValueVisible: false,
     priceFormat: PRICE_LABEL_INTEGER_FORMAT,
   }
 }
