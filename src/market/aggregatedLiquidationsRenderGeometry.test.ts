@@ -4,6 +4,7 @@ import {
   bucketsWithinTimeRange,
   buildAggregatedLiquidationBarModels,
   liquidationSideWidths,
+  minHighlightedLiquidationUsd,
 } from './aggregatedLiquidationsRenderGeometry.ts'
 
 function bottomScale(value: number): number {
@@ -78,6 +79,30 @@ describe('bucketsWithinTimeRange', () => {
   })
 })
 
+describe('minHighlightedLiquidationUsd', () => {
+  const buckets = Array.from({ length: 10 }, (_, index) => ({
+    time: index,
+    long: (index + 1) * 100,
+    short: (index + 1) * 10,
+  }))
+  const auto = { thresholdMode: 'auto', thresholdUsd: 5 } as const
+
+  it('colors everything when off and uses the given value when manual', () => {
+    assert.equal(minHighlightedLiquidationUsd(buckets, { ...auto, thresholdMode: 'off' }), 0)
+    assert.equal(minHighlightedLiquidationUsd(buckets, { ...auto, thresholdMode: 'manual' }), 5)
+  })
+
+  it('auto keeps the largest tenth of the bars, both sides ranked together', () => {
+    // 20 bars: the two largest are 1000 and 900.
+    assert.equal(minHighlightedLiquidationUsd(buckets, auto), 900)
+  })
+
+  it('auto always keeps the largest bar and ignores empty sides', () => {
+    assert.equal(minHighlightedLiquidationUsd([{ time: 1, long: 0, short: 7 }], auto), 7)
+    assert.equal(minHighlightedLiquidationUsd([], auto), 0)
+  })
+})
+
 describe('buildAggregatedLiquidationBarModels', () => {
   const buckets = [
     { time: 100, long: 40, short: 25 },
@@ -104,6 +129,20 @@ describe('buildAggregatedLiquidationBarModels', () => {
     assert.equal(short.bottom, 100)
     assert.ok(long.top < long.bottom)
     assert.ok(short.top < short.bottom)
+  })
+
+  it('marks each side below the threshold on its own value, inclusive', () => {
+    const build = (minHighlightedUsd?: number) =>
+      buildAggregatedLiquidationBarModels({
+        buckets: [buckets[0]],
+        barSpacing: 12,
+        timeToCoordinate: () => 50,
+        valueToCoordinate: bottomScale,
+        minHighlightedUsd,
+      }).map(({ long, short }) => [long?.belowThreshold, short?.belowThreshold])
+    assert.deepEqual(build(), [[false, false]])
+    assert.deepEqual(build(40), [[false, true]])
+    assert.deepEqual(build(41), [[true, true]])
   })
 
   it('grows downward when the value scale is inverted for Top position', () => {

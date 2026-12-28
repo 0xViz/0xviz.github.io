@@ -3955,6 +3955,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           nowMs: Date.now(),
         }),
     )
+    overlay.setThreshold(liquidationSettingsRef.current)
     liquidationOverlayRef.current = overlay
 
     return () => {
@@ -3998,6 +3999,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   useEffect(() => {
     liquidationSettingsRef.current = liquidationSettings
     liquidationOverlayRef.current?.setPosition(liquidationSettings.position)
+    liquidationOverlayRef.current?.setThreshold(liquidationSettings)
   }, [liquidationSettings])
 
   useEffect(() => {

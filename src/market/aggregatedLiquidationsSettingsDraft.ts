@@ -9,25 +9,21 @@
 import {
   DEFAULT_AGGREGATED_LIQUIDATIONS_SETTINGS,
   isAggregatedLiquidationsPosition,
-  type AggregatedLiquidationsPosition,
+  isAggregatedLiquidationsThresholdMode,
+  isAggregatedLiquidationsThresholdUsd,
   type AggregatedLiquidationsSettings,
-  type AggregatedLiquidationsSource,
 } from './aggregatedLiquidationsSettings.ts'
 
-export type AggregatedLiquidationsSettingsDraft = {
-  source: AggregatedLiquidationsSource
-  position: AggregatedLiquidationsPosition
-}
+/** `thresholdUsd` is `NaN` while its input is empty. */
+export type AggregatedLiquidationsSettingsDraft = AggregatedLiquidationsSettings
 
-export type AggregatedLiquidationsSettingsDraftPatch = {
-  source?: AggregatedLiquidationsSource
-  position?: AggregatedLiquidationsPosition
-}
+export type AggregatedLiquidationsSettingsDraftPatch =
+  Partial<AggregatedLiquidationsSettings>
 
 export function aggregatedLiquidationsSettingsDraftFrom(
   settings: AggregatedLiquidationsSettings,
 ): AggregatedLiquidationsSettingsDraft {
-  return { source: settings.source, position: settings.position }
+  return { ...settings }
 }
 
 /** V1 only ships the Binance source; anything else falls back to the default. */
@@ -40,6 +36,12 @@ export function sanitizeAggregatedLiquidationsSettingsDraft(
     position: isAggregatedLiquidationsPosition(draft.position)
       ? draft.position
       : DEFAULT_AGGREGATED_LIQUIDATIONS_SETTINGS.position,
+    thresholdMode: isAggregatedLiquidationsThresholdMode(draft.thresholdMode)
+      ? draft.thresholdMode
+      : initial.thresholdMode,
+    thresholdUsd: isAggregatedLiquidationsThresholdUsd(draft.thresholdUsd)
+      ? draft.thresholdUsd
+      : initial.thresholdUsd,
   }
 }
 
@@ -50,6 +52,10 @@ export function aggregatedLiquidationsSettingsDraftPatch(
   const patch: AggregatedLiquidationsSettingsDraftPatch = {}
   if (draft.source !== initial.source) patch.source = draft.source
   if (draft.position !== initial.position) patch.position = draft.position
+  if (draft.thresholdMode !== initial.thresholdMode) {
+    patch.thresholdMode = draft.thresholdMode
+  }
+  if (draft.thresholdUsd !== initial.thresholdUsd) patch.thresholdUsd = draft.thresholdUsd
   return patch
 }
 

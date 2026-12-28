@@ -2,12 +2,15 @@ import {
   LIQUIDATION_BAR_WIDTH_FRACTION,
 } from './aggregatedLiquidationsColors.ts'
 import type { AggregatedLiquidationBucket } from './aggregatedLiquidations.ts'
+import type { AggregatedLiquidationsThreshold } from './aggregatedLiquidationsSettings.ts'
 
 export type LiquidationBarRect = {
   x: number
   width: number
   top: number
   bottom: number
+  /** Below the highlight threshold: drawn faded instead of in its side color. */
+  belowThreshold: boolean
 }
 
 export type AggregatedLiquidationBarModel = {
@@ -21,7 +24,12 @@ type BuildParams = {
   barSpacing: number
   timeToCoordinate: (time: number) => number | null
   valueToCoordinate: (value: number) => number | null
+  /** Smallest USD value that keeps its side color; `0` colors every bar. */
+  minHighlightedUsd?: number
 }
+
+/** `auto` keeps this share of the bars in view colored. */
+export const LIQUIDATION_AUTO_HIGHLIGHT_FRACTION = 0.1
 
 /** Inclusive time range in the bucket's unit (bucket open, seconds). */
 export type LiquidationBucketTimeRange = {
@@ -90,6 +98,27 @@ export function bucketsWithinTimeRange(
 }
 
 /**
+ * Smallest USD value that keeps its side color. Long and short bars are ranked
+ * together, each on its own value; `auto` always keeps at least the largest bar
+ * of the given (visible) buckets.
+ */
+export function minHighlightedLiquidationUsd(
+  buckets: readonly AggregatedLiquidationBucket[],
+  { thresholdMode, thresholdUsd }: AggregatedLiquidationsThreshold,
+): number {
+  if (thresholdMode === 'manual') return thresholdUsd
+  if (thresholdMode === 'off') return 0
+  const values: number[] = []
+  for (const { long, short } of buckets) {
+    if (long > 0) values.push(long)
+    if (short > 0) values.push(short)
+  }
+  if (values.length === 0) return 0
+  values.sort((a, b) => b - a)
+  return values[Math.ceil(values.length * LIQUIDATION_AUTO_HIGHLIGHT_FRACTION) - 1]
+}
+
+/**
  * Split one candle's bar slot into two side-by-side halves so a bucket that
  * contains both long and short liquidations renders both, never one on top of
  * the other.
@@ -111,13 +140,14 @@ function verticalRect(
   width: number,
   baselineY: number,
   valueY: number,
+  belowThreshold: boolean,
 ): LiquidationBarRect | null {
   const top = Math.min(baselineY, valueY)
   const bottom = Math.max(baselineY, valueY)
   if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom - top <= 0) {
     return null
   }
-  return { x, width, top, bottom }
+  return { x, width, top, bottom, belowThreshold }
 }
 
 export function buildAggregatedLiquidationBarModels({
@@ -125,6 +155,7 @@ export function buildAggregatedLiquidationBarModels({
   barSpacing,
   timeToCoordinate,
   valueToCoordinate,
+  minHighlightedUsd = 0,
 }: BuildParams): AggregatedLiquidationBarModel[] {
   const baselineY = valueToCoordinate(0)
   if (baselineY === null) return []
@@ -141,9 +172,14 @@ export function buildAggregatedLiquidationBarModels({
     const longY = bucket.long > 0 ? valueToCoordinate(bucket.long) : null
     const shortY = bucket.short > 0 ? valueToCoordinate(bucket.short) : null
 
-    const long = longY === null ? null : verticalRect(longX, sideWidth, baselineY, longY)
+    const long =
+      longY === null
+        ? null
+        : verticalRect(longX, sideWidth, baselineY, longY, bucket.long < minHighlightedUsd)
     const short =
-      shortY === null ? null : verticalRect(shortX, sideWidth, baselineY, shortY)
+      shortY === null
+        ? null
+        : verticalRect(shortX, sideWidth, baselineY, shortY, bucket.short < minHighlightedUsd)
     if (long === null && short === null) continue
 
     models.push({ time: bucket.time, long, short })

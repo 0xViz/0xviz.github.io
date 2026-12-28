@@ -22,7 +22,7 @@ describe('aggregatedLiquidationsSettingsDraftFrom', () => {
   it('copies the saved settings into a fresh draft object', () => {
     const saved = settings({ position: 'top' })
     const draft = aggregatedLiquidationsSettingsDraftFrom(saved)
-    assert.deepEqual(draft, { source: 'binance', position: 'top' })
+    assert.deepEqual(draft, saved)
     assert.notEqual(draft, saved)
   })
 })
@@ -48,7 +48,7 @@ describe('aggregatedLiquidationsSettingsDraftPatch', () => {
     const initial = aggregatedLiquidationsSettingsDraftFrom(saved)
     const edited = { ...initial, position: 'top' as const }
 
-    assert.deepEqual(saved, { source: 'binance', position: 'bottom' })
+    assert.deepEqual(saved, settings({ position: 'bottom' }))
     assert.deepEqual(aggregatedLiquidationsSettingsDraftPatch(initial, initial), {})
     assert.deepEqual(aggregatedLiquidationsSettingsDraftFrom(saved), initial)
     assert.notDeepEqual(edited, initial)
@@ -56,14 +56,27 @@ describe('aggregatedLiquidationsSettingsDraftPatch', () => {
 })
 
 describe('sanitizeAggregatedLiquidationsSettingsDraft', () => {
+  it('commits a changed threshold and keeps the saved value for an empty input', () => {
+    const initial = aggregatedLiquidationsSettingsDraftFrom(settings({ thresholdUsd: 250_000 }))
+    const patchFor = (thresholdUsd: number) =>
+      aggregatedLiquidationsSettingsDraftPatch(
+        initial,
+        sanitizeAggregatedLiquidationsSettingsDraft(initial, {
+          ...initial,
+          thresholdMode: 'manual',
+          thresholdUsd,
+        }),
+      )
+    assert.deepEqual(patchFor(500_000), { thresholdMode: 'manual', thresholdUsd: 500_000 })
+    assert.deepEqual(patchFor(Number.NaN), { thresholdMode: 'manual' })
+    assert.deepEqual(patchFor(0), { thresholdMode: 'manual' })
+  })
+
   it('keeps the Binance source and valid positions', () => {
     const initial = aggregatedLiquidationsSettingsDraftFrom(settings())
     assert.deepEqual(
-      sanitizeAggregatedLiquidationsSettingsDraft(initial, {
-        source: 'binance',
-        position: 'top',
-      }),
-      { source: 'binance', position: 'top' },
+      sanitizeAggregatedLiquidationsSettingsDraft(initial, settings({ position: 'top' })),
+      settings({ position: 'top' }),
     )
   })
 
@@ -71,6 +84,7 @@ describe('sanitizeAggregatedLiquidationsSettingsDraft', () => {
     const initial = aggregatedLiquidationsSettingsDraftFrom(settings())
     assert.deepEqual(
       sanitizeAggregatedLiquidationsSettingsDraft(initial, {
+        ...initial,
         source: 'hyperliquid',
         position: 'middle' as never,
       }),
@@ -82,7 +96,7 @@ describe('sanitizeAggregatedLiquidationsSettingsDraft', () => {
     for (const position of ['bottom', 'top'] as const) {
       const draft = sanitizeAggregatedLiquidationsSettingsDraft(
         aggregatedLiquidationsSettingsDraftFrom(settings()),
-        { source: 'binance', position },
+        settings({ position }),
       )
       assert.deepEqual(
         draft,
