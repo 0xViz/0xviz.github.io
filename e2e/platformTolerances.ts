@@ -4,8 +4,9 @@
  * The e2e pixel expectations were measured on a Linux host — not in CI (no
  * workflow runs e2e) and never on the VPS — where
  * Chromium's text rasteriser makes the label core the modal exact RGBA of an
- * axis cell: the neutral 50 % label is `rgba(161,161,161,128)` (324 px on the
- * time axis) and the cream 50 % label is `rgb(178,167,151)` (324 px).
+ * axis cell. The values below were measured while the labels were still painted at
+ * 50 % alpha: the neutral label was `rgba(161,161,161,128)` (324 px on the time axis)
+ * and the cream label `rgb(178,167,151)` (324 px).
  *
  * macOS Chromium rasterises the same glyphs with a different coverage
  * distribution. On the same cells the modal exact pixel is a faint antialias
@@ -13,12 +14,12 @@
  * with 100 px (core `rgba(161,161,161,128)`); the cream price axis measured
  * `rgb(235,227,209)` with 16 px (core `rgb(178,167,151)`). That is a
  * rasterisation difference, not a different label colour: the core pixel is
- * still the muted token at 50 % alpha.
+ * still the muted token.
  *
  * Linux therefore keeps the original modal sampling and every original
  * expected value and tolerance. Only darwin selects the highest-coverage
- * pixel, which expresses the same intent ("the label core is the muted token
- * at 50 % alpha") without depending on Linux-only antialias frequencies.
+ * pixel, which expresses the same intent ("the label core is the muted token")
+ * without depending on Linux-only antialias frequencies.
  *
  * Keep this the single platform-aware place for e2e pixel expectations. A new
  * platform difference belongs here with its measured Linux and darwin values;
