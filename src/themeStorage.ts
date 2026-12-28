@@ -33,7 +33,25 @@ export const THEME_APPEARANCES: Record<Theme, ThemeAppearance> = {
 
 export const THEME_STORAGE_KEY = '0xdeck-theme'
 
+let current: Theme | null = null
+const themeListeners = new Set<() => void>()
+
+/** The theme this tab shows; another tab can show a different one. */
+export function activeTheme(): Theme {
+  return (current ??= loadTheme())
+}
+
+/** Runs after the palette of a newly chosen theme is on the page. */
+export function onThemeChange(listener: () => void): () => void {
+  themeListeners.add(listener)
+  return () => {
+    themeListeners.delete(listener)
+  }
+}
+
 export function applyTheme(theme: Theme) {
+  const changed = theme !== activeTheme()
+  current = theme
   const root = document.documentElement
   const appearance = THEME_APPEARANCES[theme]
 
@@ -43,6 +61,7 @@ export function applyTheme(theme: Theme) {
   root.classList.toggle('dark', appearance === 'dark')
   // Native widgets (scrollbars, form controls) follow the active palette too.
   root.style.colorScheme = appearance
+  if (changed) for (const listener of [...themeListeners]) listener()
 }
 
 export function loadTheme(): Theme {

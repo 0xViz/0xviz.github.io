@@ -486,12 +486,16 @@ function App() {
   // A tall chart's clone opens below the fold; show it unless Screen Lock pins the workspace.
   useEffect(() => {
     if (clonedPanelId === null || screenLock) return
-    // The grid mounts a new item only after it has adopted the new layout, one commit later.
-    const frame = requestAnimationFrame(() => {
-      document
-        .querySelector(`[data-grid-panel="${clonedPanelId}"]`)
-        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    })
+    // The grid mounts a new item only after it has adopted the new layout, which takes a few frames
+    // on a busy machine.
+    const deadline = performance.now() + 5_000
+    let frame = 0
+    const showClone = () => {
+      const panel = document.querySelector(`[data-grid-panel="${clonedPanelId}"]`)
+      if (panel) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      else if (performance.now() < deadline) frame = requestAnimationFrame(showClone)
+    }
+    frame = requestAnimationFrame(showClone)
     return () => cancelAnimationFrame(frame)
     // Only a new clone scrolls; unlocking the screen later must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps

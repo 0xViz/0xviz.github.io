@@ -97,6 +97,10 @@ function readSeriesColor(series: PresentationLineSeries): string | undefined {
   return typeof color === 'string' ? color : undefined
 }
 
+/** Colors from before the first presentation, for a theme that has none of its own. */
+const defaultLineColors = new WeakMap<object, string>()
+const defaultRsiLines = new WeakMap<object, { color: string; opacityPercent: number }>()
+
 /**
  * Presentation options for one series. Without an explicit presentation color,
  * an opacity-only change keeps each series' own color and folds the opacity in.
@@ -105,6 +109,8 @@ function presentationOptionsForSeries(
   series: PresentationLineSeries,
   presentation: MarketIndicatorPresentation,
 ): LineSeriesPartialOptions {
+  const currentColor = readSeriesColor(series)
+  if (currentColor && !defaultLineColors.has(series)) defaultLineColors.set(series, currentColor)
   const options = marketIndicatorPresentationLineOptions(presentation)
   if (presentation.opacity !== undefined && presentation.color === undefined) {
     const baseColor = readSeriesColor(series)
@@ -214,6 +220,12 @@ export function applyMarketIndicatorPresentationToBundle(
         // folded with the fixed band fade, so in-band points (which omit a
         // per-point color) follow a presentation change without re-sending
         // their history.
+        if (!defaultRsiLines.has(bundle.rsi)) {
+          defaultRsiLines.set(bundle.rsi, {
+            color: bundle.rsi.lineColor,
+            opacityPercent: bundle.rsi.lineOpacityPercent,
+          })
+        }
         if (presentation.color !== undefined) bundle.rsi.lineColor = presentation.color
         if (presentation.opacity !== undefined) {
           bundle.rsi.lineOpacityPercent = presentation.opacity
@@ -305,6 +317,32 @@ export function captureMarketIndicatorStyles(
     }
     applySessionVwapBandFillPresentation(bundle, indicatorId, savedPresentation)
   }
+}
+
+/**
+ * Repaint every indicator in the colors of a newly chosen theme. A presentation without a color
+ * leaves the series alone, so the colors of the previous theme are taken off first.
+ */
+export function applyThemeIndicatorColors(panelId: string, bundle: ChartSeriesBundle): void {
+  for (const indicatorId of MARKET_INDICATOR_IDS) {
+    for (const series of styledLineSeries(bundle, indicatorId)) {
+      const color = defaultLineColors.get(series)
+      if (color) series.applyOptions({ color })
+    }
+  }
+  const rsiLine = bundle.rsi && defaultRsiLines.get(bundle.rsi)
+  if (bundle.rsi && rsiLine) {
+    bundle.rsi.lineColor = rsiLine.color
+    bundle.rsi.lineOpacityPercent = rsiLine.opacityPercent
+    bundle.rsi.series.applyOptions({
+      color: rsiNeutralBandLineColor(
+        rsiLine.color,
+        rsiLine.opacityPercent,
+        bundle.rsi.renderContext,
+      ),
+    })
+  }
+  syncWidgetMarketIndicatorPresentations(panelId, bundle)
 }
 
 export function syncWidgetMarketIndicatorPresentations(

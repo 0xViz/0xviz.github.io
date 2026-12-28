@@ -39,3 +39,8 @@ export function previewSettings(apply: () => void): () => void {
     })
   }
 }
+
+/** Show values that are already stored: nothing is written and there is nothing to undo. */
+export function showStoredSettings(apply: () => void): void {
+  runIn('undo', apply)
+}

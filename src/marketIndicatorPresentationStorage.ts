@@ -6,6 +6,7 @@ import {
   type LineChartStrokeWidth,
 } from './market/lineChartStroke.ts'
 import { isMarketStyleOpacityPercent } from './market/marketStylePalette.ts'
+import { readThemedRecord, writeThemedRecord } from './lib/themeColors.ts'
 import { isMarketIndicatorId, type MarketIndicatorId } from './market/indicators.ts'
 import { VWAP_CHART_SERIES_KEYS, type VwapChartSeriesKey } from './market/vwapChartLineStyles.ts'
 
@@ -124,16 +125,9 @@ export function mergeMarketIndicatorSeriesStyles(
   return Object.keys(merged).length > 0 ? merged : undefined
 }
 
-function loadPresentationMap(): Record<string, Record<string, unknown>> {
-  try {
-    const raw = localStorage.getItem(WIDGET_MARKET_INDICATOR_PRESENTATION_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object') return {}
-    return parsed as Record<string, Record<string, unknown>>
-  } catch {
-    return {}
-  }
+function readPanel(panelId: string): Record<string, unknown> {
+  const panel = readThemedRecord(WIDGET_MARKET_INDICATOR_PRESENTATION_STORAGE_KEY, panelId)
+  return panel && typeof panel === 'object' ? { ...panel } : {}
 }
 
 export function loadWidgetMarketIndicatorPresentation(
@@ -141,11 +135,7 @@ export function loadWidgetMarketIndicatorPresentation(
   indicatorId: MarketIndicatorId,
 ): MarketIndicatorPresentation {
   if (!isMarketIndicatorId(indicatorId)) return {}
-  const map = loadPresentationMap()
-  const panel = map[panelId]
-  if (!panel || typeof panel !== 'object') return {}
-  const entry = panel[indicatorId]
-  return sanitizeMarketIndicatorPresentation(entry) ?? {}
+  return sanitizeMarketIndicatorPresentation(readPanel(panelId)[indicatorId]) ?? {}
 }
 
 export function saveWidgetMarketIndicatorPresentation(
@@ -153,18 +143,16 @@ export function saveWidgetMarketIndicatorPresentation(
   indicatorId: MarketIndicatorId,
   presentation: MarketIndicatorPresentation,
 ): void {
-  const map = loadPresentationMap()
-  const panel = map[panelId] ?? {}
+  const panel = readPanel(panelId)
   const sanitized = sanitizeMarketIndicatorPresentation(presentation) ?? {}
   if (Object.keys(sanitized).length === 0) {
     delete panel[indicatorId]
   } else {
     panel[indicatorId] = sanitized
   }
-  if (Object.keys(panel).length === 0) {
-    delete map[panelId]
-  } else {
-    map[panelId] = panel
-  }
-  localStorage.setItem(WIDGET_MARKET_INDICATOR_PRESENTATION_STORAGE_KEY, JSON.stringify(map))
+  writeThemedRecord(
+    WIDGET_MARKET_INDICATOR_PRESENTATION_STORAGE_KEY,
+    panelId,
+    Object.keys(panel).length === 0 ? undefined : panel,
+  )
 }

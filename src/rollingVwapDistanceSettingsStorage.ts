@@ -3,6 +3,7 @@ import {
   sanitizeRollingVwapDistanceSettings,
   type RollingVwapDistanceSettings,
 } from './market/rollingVwapDistance.ts'
+import { readThemedRecord, writeThemedRecord } from './lib/themeColors.ts'
 
 /**
  * Per-panel Rolling VWAP distance settings (BTC Perp): the pane's own Rolling
@@ -16,34 +17,21 @@ import {
 export const WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY =
   '0xdeck-widget-rolling-vwap-distance-settings'
 
-function loadSettingsMap(): Record<string, unknown> {
-  try {
-    const raw = localStorage.getItem(WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    return parsed as Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
-
 export function loadWidgetRollingVwapDistanceSettings(
   panelId: string,
 ): RollingVwapDistanceSettings {
-  const map = loadSettingsMap()
-  if (!(panelId in map)) return createDefaultRollingVwapDistanceSettings()
-  return sanitizeRollingVwapDistanceSettings(map[panelId])
+  const record = readThemedRecord(WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY, panelId)
+  if (record === undefined) return createDefaultRollingVwapDistanceSettings()
+  return sanitizeRollingVwapDistanceSettings(record)
 }
 
 export function saveWidgetRollingVwapDistanceSettings(
   panelId: string,
   settings: RollingVwapDistanceSettings,
 ): void {
-  const map = loadSettingsMap()
-  map[panelId] = sanitizeRollingVwapDistanceSettings(settings)
-  localStorage.setItem(
+  writeThemedRecord(
     WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY,
-    JSON.stringify(map),
+    panelId,
+    sanitizeRollingVwapDistanceSettings(settings),
   )
 }

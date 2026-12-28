@@ -23,7 +23,8 @@ import {
 import { applyChartLiveCandle, type ChartSeriesBundle } from '@/market/applyChartLiveCandle'
 import { resolveChartIndicatorSeriesPlan } from '@/market/chartIndicatorSeriesPlan'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { saveSetting } from '@/lib/settingsPreview'
+import { saveSetting, showStoredSettings } from '@/lib/settingsPreview'
+import { withThemeColors } from '@/lib/themeColors'
 import { candleColorsStore, type CandleColors } from '@/market/candleColors'
 import {
   btcPerpetualCandleSeriesColorOptions,
@@ -152,10 +153,14 @@ import {
 } from '@/market/lighterFillsStore'
 import { MarketPositionMarkerSettingsDialog } from '@/widgetSettings/MarketPositionMarkerSettingsDialog'
 import { createDefaultRollingVwapSettings } from '@/market/rollingVwapSettings'
-import { saveWidgetRollingVwapInstances } from '@/rollingVwapInstancesStorage'
+import {
+  saveWidgetRollingVwapInstances,
+  WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY,
+} from '@/rollingVwapInstancesStorage'
 import {
   loadWidgetAnchoredVwapInstances,
   saveWidgetAnchoredVwapInstances,
+  WIDGET_ANCHORED_VWAP_INSTANCES_STORAGE_KEY,
 } from '@/anchoredVwapInstancesStorage'
 import {
   applyAnchoredVwapDrawingInstancesHistory,
@@ -187,6 +192,7 @@ import { createEmptyAnchoredVwapDrawingChartInstanceMap } from '@/market/anchore
 import {
   loadWidgetFixedRangeVolumeProfileInstances,
   saveWidgetFixedRangeVolumeProfileInstances,
+  WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY,
 } from '@/fixedRangeVolumeProfileInstancesStorage'
 import {
   attachFixedRangeVolumeProfileChartTool,
@@ -214,6 +220,7 @@ import type { FixedRangeVolumeProfileRuntimeSnapshot } from '@/market/fixedRange
 import {
   loadWidgetRectangleInstances,
   saveWidgetRectangleInstances,
+  WIDGET_RECTANGLE_INSTANCES_STORAGE_KEY,
 } from '@/rectangleInstancesStorage'
 import {
   attachRectangleChartTool,
@@ -256,6 +263,7 @@ import { attachRectangleSeriesPrimitive } from '@/market/rectangleSeriesPrimitiv
 import {
   loadWidgetLineInstances,
   saveWidgetLineInstances,
+  WIDGET_LINE_INSTANCES_STORAGE_KEY,
 } from '@/lineInstancesStorage'
 import {
   attachLineChartTool,
@@ -317,6 +325,7 @@ import { isEditableKeyboardTarget } from '@/screenNavigationShortcuts'
 import { EMA_PERIODS } from '@/market/ema'
 import {
   applyMarketIndicatorPresentationToBundle,
+  applyThemeIndicatorColors,
   captureMarketIndicatorStyles,
   syncWidgetMarketIndicatorPresentations,
 } from '@/market/marketIndicatorPresentationApply'
@@ -338,6 +347,7 @@ import {
 import {
   loadWidgetRollingVwapDistanceSettings,
   saveWidgetRollingVwapDistanceSettings,
+  WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY,
 } from '@/rollingVwapDistanceSettingsStorage'
 import {
   isIndicatorSupportedOnExchange,
@@ -437,6 +447,8 @@ import {
   PRICE_LEVEL_KIND_LABEL,
   PRICE_LEVEL_KIND_SOURCE,
   PRICE_LEVEL_PAINT_ORDER,
+  PRICE_LEVEL_KINDS,
+  PRICE_LEVEL_SETTINGS_STORAGE_KEY,
   TPSL_KIND_CHANNEL,
   isTpslKind,
   priceLevelKindForIndicator,
@@ -519,6 +531,7 @@ import type { WidgetInstanceProps } from '@/widgets/registry/types'
 import type { WidgetStreamConnectionState } from '@/widgets/stream/client'
 import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 import type { ServerEventMessage } from '@/widgets/stream/messages'
+import { onThemeChange } from '@/themeStorage'
 import { resolveThemeCssColor } from '@/lib/resolveCssColor.ts'
 import {
   MARKET_STYLE_DUAL_LINE_SHADES,
@@ -2454,6 +2467,17 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     [openChartObjectSettings],
   )
 
+  const showRollingVwapOnChart = useCallback(
+    (instance: RollingVwapInstance | null | undefined) => {
+      const bundle = seriesRef.current
+      const chartBundle = instance && bundle?.rollingVwaps.get(instance.id)
+      if (!bundle || !chartBundle) return
+      applyRollingVwapInstanceSettingsToChart(chartBundle, instance, activeIntervalRef.current)
+      applyRollingVwapInstanceHistory(bundle, candlesRef.current, instance)
+    },
+    [],
+  )
+
   const handleRollingVwapSettingsSave = useCallback(
     (nextSettings: ReturnType<typeof createDefaultRollingVwapSettings>) => {
       const instanceId = editingRollingVwapInstanceId
@@ -2466,22 +2490,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           nextSettings,
         ),
       )
-      const showOnChart = (instance: RollingVwapInstance | null | undefined) => {
-        const bundle = seriesRef.current
-        const chartBundle = bundle?.rollingVwaps.get(instanceId)
-        if (!bundle || !instance || !chartBundle) return
-        applyRollingVwapInstanceSettingsToChart(
-          chartBundle,
-          instance,
-          activeIntervalRef.current,
-        )
-        applyRollingVwapInstanceHistory(bundle, candlesRef.current, instance)
-      }
-      showOnChart(findRollingVwapInstance(next, instanceId))
+      showRollingVwapOnChart(findRollingVwapInstance(next, instanceId))
       // The record itself is written (or put back) by the persist call above.
-      saveSetting(() => {}, () => showOnChart(previous))
+      saveSetting(() => {}, () => showRollingVwapOnChart(previous))
     },
-    [editingRollingVwapInstanceId, persistRollingVwapInstances],
+    [editingRollingVwapInstanceId, persistRollingVwapInstances, showRollingVwapOnChart],
   )
 
   const liveVwapContext = useCallback(() => {
@@ -2674,6 +2687,65 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     },
     [panelId],
   )
+
+  /**
+   * Every theme remembers its own colors. A newly chosen theme recolors the objects on the chart
+   * through the same paths as a settings save, without writing; the candle colors follow through
+   * their store.
+   */
+  const applyThemeColors = useCallback(() => {
+    const recolor = <T,>(key: string, current: T, show: (next: T) => void) => {
+      const next = withThemeColors(key, panelId, current)
+      if (JSON.stringify(next) !== JSON.stringify(current)) show(next)
+    }
+    showStoredSettings(() => {
+      recolor(
+        WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY,
+        fixedRangeVolumeProfileInstancesRef.current,
+        persistFixedRangeVolumeProfileInstances,
+      )
+      recolor(
+        WIDGET_RECTANGLE_INSTANCES_STORAGE_KEY,
+        rectangleInstancesRef.current,
+        persistRectangleInstances,
+      )
+      recolor(WIDGET_LINE_INSTANCES_STORAGE_KEY, lineInstancesRef.current, persistLineInstances)
+      recolor(
+        WIDGET_ANCHORED_VWAP_INSTANCES_STORAGE_KEY,
+        anchoredVwapInstancesRef.current,
+        persistAnchoredVwapInstances,
+      )
+      recolor(
+        WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY,
+        rollingVwapInstancesRef.current,
+        (next) => persistRollingVwapInstances(next).forEach(showRollingVwapOnChart),
+      )
+      recolor(
+        WIDGET_ROLLING_VWAP_DISTANCE_SETTINGS_STORAGE_KEY,
+        rollingVwapDistanceSettingsRef.current,
+        handleRollingVwapDistanceSettingsSave,
+      )
+      for (const kind of PRICE_LEVEL_KINDS) {
+        recolor(PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind], priceLevelSettingsRef.current[kind], () =>
+          handlePriceLevelSettingsSave(kind, loadWidgetPriceLevelsSettings(panelId, kind)),
+        )
+      }
+    })
+    const bundle = seriesRef.current
+    if (bundle) applyThemeIndicatorColors(panelId, bundle)
+  }, [
+    handlePriceLevelSettingsSave,
+    handleRollingVwapDistanceSettingsSave,
+    panelId,
+    persistAnchoredVwapInstances,
+    persistFixedRangeVolumeProfileInstances,
+    persistLineInstances,
+    persistRectangleInstances,
+    persistRollingVwapInstances,
+    showRollingVwapOnChart,
+  ])
+
+  useEffect(() => onThemeChange(applyThemeColors), [applyThemeColors])
 
   const handleIntervalChange = useCallback(
     (next: CandleInterval) => {
