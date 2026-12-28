@@ -40,6 +40,7 @@ import {
   type WorkspaceStore,
 } from './layoutStorage'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { cn } from '@/lib/utils'
 import { copyPanelSettings } from './lib/clonePanel'
 import { createPanelInstance, panelDisplayTitle, resolvePanelInstance } from './panels'
 import {
@@ -627,7 +628,12 @@ function App() {
                     style={{ zIndex: panelZIndex(panel.id) }}
                   >
                     <CardHeader
-                      className="panel-drag-handle !flex cursor-grab items-center gap-1.5 px-2 pb-1 pt-1.5 active:cursor-grabbing"
+                      // Reserves the row of the controls, which mount one commit after the body: a
+                      // header that grows then would resize the chart below it.
+                      className={cn(
+                        'panel-drag-handle !flex cursor-grab items-center gap-1.5 px-2 pb-1 pt-1.5 active:cursor-grabbing',
+                        widgetHasHeaderControls(definition) && 'min-h-[34px]',
+                      )}
                     >
                       {!definition.hideHeaderTitle && (
                         <CardTitle className="min-w-0 max-w-[30%] shrink truncate text-xs font-semibold">

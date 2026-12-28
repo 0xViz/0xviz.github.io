@@ -4570,7 +4570,13 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           horzLines: { visible: false },
         },
         // Merge, so the chrome label color is not replaced by this border override.
-        rightPriceScale: { ...chromeOptions.rightPriceScale, borderVisible: false },
+        rightPriceScale: {
+          ...chromeOptions.rightPriceScale,
+          borderVisible: false,
+          // Fits every indicator pane's labels, so a feed that arrives late does not widen the
+          // scale and shift the candles.
+          minimumWidth: 70,
+        },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
         handleScroll: {
           mouseWheel: true,
@@ -5357,21 +5363,22 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         </div>
       )}
 
-      {streamLabel && (
-        <div className="flex shrink-0 text-[10px] text-muted-foreground">
-          <span>{streamLabel}</span>
-        </div>
-      )}
-
-      {historyNotices.length > 0 && (
+      {/*
+        Over the chart, never beside it: a row in the layout resizes the chart, so the candles
+        jumped whenever a connection label came and went. The delay keeps the short connect after
+        a workspace switch silent.
+      */}
+      {(streamLabel !== null || historyNotices.length > 0) && (
         <div
-          role="status"
-          aria-live="polite"
-          className="flex shrink-0 flex-wrap gap-x-2 text-[10px] text-muted-foreground"
+          data-testid="chart-notices"
+          className="pointer-events-none absolute top-0 left-0 z-10 flex max-w-[calc(100%-5rem)] animate-in flex-wrap gap-x-2 rounded-md bg-card/80 text-[10px] text-muted-foreground delay-1500 duration-200 fade-in fill-mode-backwards"
         >
-          {historyNotices.map((notice) => (
-            <span key={notice}>{notice}</span>
-          ))}
+          {streamLabel !== null && <span>{streamLabel}</span>}
+          <div role="status" aria-live="polite" className="contents">
+            {historyNotices.map((notice) => (
+              <span key={notice}>{notice}</span>
+            ))}
+          </div>
         </div>
       )}
 
