@@ -370,8 +370,8 @@ export function clearRsiPaneData(bundle: RsiChartPaneBundle): void {
 }
 
 /**
- * Move a newly created RSI pane above a pane that must stay the last one (the
- * Aggregated Liquidations pane with `Position: Bottom`).
+ * Move a newly created RSI pane above a pane that belongs below it (Rolling VWAP
+ * distance, or Aggregated Liquidations with `Position: Bottom`).
  *
  * Only ever moves to a lower index: `chart.addPane()` updates the pane model
  * immediately but creates the pane widgets on the next invalidation frame, and

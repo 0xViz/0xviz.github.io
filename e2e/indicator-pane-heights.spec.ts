@@ -164,10 +164,8 @@ for (const position of ['top', 'bottom'] as const) {
       }
     }
     // Not `paneHeights`: the menu takes the chart's `aria-hidden` away.
-    // An indicator turned on again opens below the others, so only the heights are compared.
-    const reopened = (await measurePanes(page)).sort((a, b) => a - b)
-    dragged.sort((a, b) => a - b)
-    expectKept(reopened)
+    // The heights differ, so this also checks that every pane is back in its place.
+    expectKept(await measurePanes(page))
   })
 }
 
