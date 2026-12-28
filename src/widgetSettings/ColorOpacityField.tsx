@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { ColorArea } from '@/widgetSettings/ColorArea'
 import {
   LINE_CHART_STROKE_STYLE_LABELS,
   LINE_CHART_STROKE_STYLES,
@@ -362,20 +363,29 @@ export function ColorOpacityField({
                   onClick={() => setCustomOpen((current) => !current)}
                 >
                   <PlusIcon data-icon="inline-start" />
-                  Custom HEX
+                  Custom color
                 </Button>
               </div>
 
               {customOpen ? (
                 <form
-                  className="flex flex-col gap-1.5"
+                  className="flex flex-col gap-2.5"
                   onSubmit={(event) => {
                     event.preventDefault()
                     commitCustomInput(customInput)
                   }}
                 >
+                  <ColorArea
+                    label={label}
+                    color={currentHex}
+                    onColorChange={(hex) => {
+                      setCustomInvalid(false)
+                      setCustomInput(hex)
+                      onColorChange(hex)
+                    }}
+                  />
                   <Field data-invalid={customInvalid || undefined} className="gap-1.5">
-                    <FieldLabel htmlFor={customInputId}>Custom HEX</FieldLabel>
+                    <FieldLabel htmlFor={customInputId}>HEX</FieldLabel>
                     <div className="flex items-center gap-1.5">
                       {/* No `maxLength`: `normalizeColorPickerHexInput` trims surrounding
                           whitespace, so a pasted `  d15F5b  ` must reach validation intact. */}

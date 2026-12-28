@@ -310,7 +310,7 @@ async function choosePaletteColor(page: Page, id: string, swatch: string) {
 async function chooseCustomColor(page: Page, id: string, hex: string) {
   await page.locator(`#${id}`).click()
   await expect(colorPopover(page)).toBeVisible()
-  await colorPopover(page).getByRole('button', { name: 'Custom HEX' }).click()
+  await colorPopover(page).getByRole('button', { name: 'Custom color' }).click()
   await page.locator(`#${id}-custom`).fill(hex)
   await page.locator(`#${id}-custom`).press('Enter')
   await page.keyboard.press('Escape')

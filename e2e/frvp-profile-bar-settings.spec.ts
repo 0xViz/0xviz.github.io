@@ -890,7 +890,7 @@ test('FRVP size/color edits Save together, reload, and discard correctly', async
     await dialog.locator('#frvp-histogram-up-color').click()
     const popover = page.locator('[data-slot="popover-content"]')
     await expect(popover).toBeVisible()
-    await popover.getByRole('button', { name: 'Custom HEX' }).click()
+    await popover.getByRole('button', { name: 'Custom color' }).click()
     const custom = popover.locator('#frvp-histogram-up-color-custom')
     await custom.fill('#00FF00')
     await custom.press('Enter')
@@ -941,7 +941,7 @@ test('FRVP size/color edits Save together, reload, and discard correctly', async
     await reloaded.locator('#frvp-histogram-up-color').click()
     const reloadedPopover = page.locator('[data-slot="popover-content"]')
     await expect(reloadedPopover).toBeVisible()
-    await reloadedPopover.getByRole('button', { name: 'Custom HEX' }).click()
+    await reloadedPopover.getByRole('button', { name: 'Custom color' }).click()
     await expect(reloadedPopover.locator('#frvp-histogram-up-color-custom')).toHaveValue(
       '#00FF00',
     )
