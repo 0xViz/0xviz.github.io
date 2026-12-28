@@ -42,9 +42,9 @@ export const WIDGET_REGISTRY = [
   },
   {
     id: 'btc-perpetual-chart',
-    title: 'BTC Perp',
+    title: 'Perp Chart',
     description: 'BTCUSDT perpetual · candles · EMA',
-    /** Keep the header to the four dropdowns — no static `BTC Perp` label. */
+    /** Keep the header to the four dropdowns — no static title. */
     hideHeaderTitle: true,
     component: BtcPerpetualChartPanel,
     grid: { x: 0, y: 0, w: 24, h: 32, minW: 9, minH: 10 },

@@ -960,7 +960,7 @@ test.describe('candle part appearance (#274)', () => {
     await waitForChart(page, PANEL_WORKSPACE_2)
     await expectAppliedOptions(page, PANEL_WORKSPACE_2, defaultOptions())
     await page.getByRole('button', { name: 'Widget ekle' }).click()
-    await page.getByRole('menuitem', { name: 'BTC Perp' }).click()
+    await page.getByRole('menuitem', { name: 'Perp Chart', exact: true }).click()
     await expect(page.getByTestId('btc-perp-chart')).toHaveCount(2)
     const newChart = page.getByTestId('btc-perp-chart').nth(1)
     await expect(newChart).toHaveAttribute('aria-hidden', 'false', { timeout: 60_000 })
