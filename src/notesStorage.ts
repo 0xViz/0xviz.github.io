@@ -148,13 +148,9 @@ export function openNoteTab(workspace: NotesWorkspace, fileId: string): NotesWor
   return { ...workspace, openIds, activeId: fileId }
 }
 
-export function canDeleteNote(file: NoteFile): boolean {
-  return file.source === 'local'
-}
-
 export function deleteNoteFile(workspace: NotesWorkspace, fileId: string): NotesWorkspace | null {
   const file = workspace.files.find((item) => item.id === fileId)
-  if (!file || !canDeleteNote(file) || workspace.files.length <= 1) return null
+  if (!file || workspace.files.length <= 1) return null
 
   const files = workspace.files.filter((item) => item.id !== fileId)
   const contents = { ...workspace.contents }
