@@ -2558,11 +2558,13 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         savedChartPaneHeight(panelId, 'rsi'),
         themeRsiRenderContext(readThemeColors()),
       )
-      // A new pane is appended after every existing pane, which would leave the
-      // `Position: Bottom` liquidations pane above it. Move the RSI pane above
-      // that pane so `Bottom` keeps meaning the last pane.
+      // A new pane is appended after every existing pane. RSI belongs above the
+      // distance pane, as in a freshly opened chart, and above the
+      // `Position: Bottom` liquidations pane, which is always the last one.
       const liquidationOverlay = liquidationOverlayRef.current
-      if (liquidationOverlay?.getPosition() === 'bottom') {
+      if (bundle.rollingVwapDistance) {
+        moveRsiPaneAbove(bundle.rsi, bundle.rollingVwapDistance.pane.paneIndex())
+      } else if (liquidationOverlay?.getPosition() === 'bottom') {
         moveRsiPaneAbove(bundle.rsi, liquidationOverlay.getPaneIndex())
       }
       applyMarketIndicatorPresentationToBundle(
