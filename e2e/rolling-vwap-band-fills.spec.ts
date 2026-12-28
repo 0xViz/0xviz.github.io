@@ -118,7 +118,7 @@ function legacyInstance(id: string, displaySequence: number): StoredInstance {
       bandOpacities: { band1: 100, band2: 100, band3: 100 },
       bandLineWidths: { band1: 2, band2: 2, band3: 2 },
       bandLineStyles: { band1: 'solid', band2: 'solid', band3: 'solid' },
-      fillColor: '#A3A3A3',
+      fillColor: '#7A6653',
       fillOpacity: 15,
       lineWidth: 2,
       lineColor: CENTER_INK,
@@ -467,12 +467,12 @@ test.describe('Rolling VWAP per-band Background (#282 extension)', () => {
     const afterNoop = await probeBandFills(page)
     expect(afterNoop.colors).toEqual(before.colors)
     const stored = (await storedInstances(page))[PANEL_A][0]
-    expect(stored.settings.fillColor).toBe('#A3A3A3')
+    expect(stored.settings.fillColor).toBe('#7A6653')
     expect(stored.settings.fillOpacity).toBe(15)
     expect(stored.settings.bandFillColors).toEqual({
-      band1: '#A3A3A3',
-      band2: '#A3A3A3',
-      band3: '#A3A3A3',
+      band1: '#7A6653',
+      band2: '#7A6653',
+      band3: '#7A6653',
     })
     expect(stored.settings.bandFillOpacities).toEqual({ band1: 15, band2: 15, band3: 15 })
 
@@ -525,8 +525,8 @@ test.describe('Rolling VWAP per-band Background (#282 extension)', () => {
     let stored = (await storedInstances(page))[PANEL_A][0]
     expect(stored.settings.bandFillColors).toEqual({
       band1: PALETTE_RED,
-      band2: '#A3A3A3',
-      band3: '#A3A3A3',
+      band2: '#7A6653',
+      band3: '#7A6653',
     })
     expect(stored.settings.bandFillOpacities).toEqual({ band1: 40, band2: 15, band3: 15 })
 

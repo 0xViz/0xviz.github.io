@@ -11,7 +11,8 @@ import { expect, test, type Page } from '@playwright/test'
  * - the price/time axis text pixels switch between the theme's muted label gray and the dark
  *   Cream label gray (#317), and the axis plates keep their full-text source;
  * - the same canvas elements survive the switch (no chart re-creation);
- * - candle palette pixels, persisted viewport and kline request count are unchanged;
+ * - the candles take Cream's own default colors at the same size, and the persisted viewport and
+ *   kline request count are unchanged;
  * - Black/Neutral restore the transparent dark-theme canvas and body colours;
  * - Cream survives reload and applies to Binance, Hyperliquid and newly added charts.
  *
@@ -187,6 +188,7 @@ async function readChartStats(page: Page, panelIndex = 0): Promise<ChartStats> {
     const container = document.querySelectorAll('[data-testid="btc-perp-chart"]')[index]
     if (!(container instanceof HTMLElement)) throw new Error(`chart ${index} missing`)
     const canvases = Array.from(container.querySelectorAll('canvas')) as HTMLCanvasElement[]
+    const lightTheme = !document.documentElement.classList.contains('dark')
 
     const statsFor = (canvas: HTMLCanvasElement) => {
       const context = canvas.getContext('2d')
@@ -214,8 +216,9 @@ async function readChartStats(page: Page, panelIndex = 0): Promise<ChartStats> {
         if (luminance > 160) light += 1
         if (luminance < minLuminance) minLuminance = luminance
         if (luminance > maxLuminance) maxLuminance = luminance
-        if (red === 219 && green === 219 && blue === 219) upCandlePixels += 1
-        if (red === 128 && green === 128 && blue === 128) downCandlePixels += 1
+        const isColor = (r: number, g: number, b: number) => red === r && green === g && blue === b
+        if (lightTheme ? isColor(149, 123, 96) : isColor(219, 219, 219)) upCandlePixels += 1
+        if (lightTheme ? isColor(74, 58, 46) : isColor(128, 128, 128)) downCandlePixels += 1
       }
       return {
         stats: {
@@ -372,7 +375,7 @@ test('switching themes repaints the mounted BTC chart canvas and chrome in place
   expect(cream.timeAxis.minLuminance).toBeGreaterThan(75)
   expect(cream.timeAxis.minLuminance).toBeLessThan(110)
   expect(cream.timeAxis.translucent).toBe(0)
-  // Candle palette pixels and rendered data are identical: no chart rebuild, no candle recolour.
+  // The same candles in Cream's own default colors: no chart rebuild.
   expect(cream.upCandlePixels).toBe(baseline.upCandlePixels)
   expect(cream.downCandlePixels).toBe(baseline.downCandlePixels)
   expect(viewportShape(await captureViewport(page))).toEqual(baselineViewport)

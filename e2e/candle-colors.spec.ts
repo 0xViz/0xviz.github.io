@@ -247,6 +247,11 @@ function defaultOptions() {
   }
 }
 
+/** Cream has default colors of its own. */
+function creamDefaultOptions() {
+  return { ...legacyOptions('#957B60', '#4A3A2E'), borderVisible: 'false', wickVisible: 'true' }
+}
+
 function legacyOptions(rising: string, falling: string) {
   return {
     bodyRising: rising,
@@ -955,7 +960,11 @@ test.describe('candle part appearance (#274)', () => {
       await expectAppliedOptions(
         page,
         PANEL_BINANCE,
-        theme === 'Neutral' ? savedOptions : defaultOptions(),
+        theme === 'Neutral'
+          ? savedOptions
+          : theme === 'Cream'
+            ? creamDefaultOptions()
+            : defaultOptions(),
       )
       expect(await readStoredCandleColors(page)).toEqual(saved)
     }

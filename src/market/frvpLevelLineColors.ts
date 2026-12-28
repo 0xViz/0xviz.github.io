@@ -1,4 +1,5 @@
 import { MARKET_STYLE_PALETTE, marketStyleColorWithOpacity } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * FRVP level defaults.
@@ -21,7 +22,7 @@ export function readFrvpPocLineStrokeStyle(): string {
 
 export function readFrvpVahValLineStrokeStyle(): string {
   return marketStyleColorWithOpacity(
-    FRVP_VAH_VAL_DEFAULT_HEX,
+    withThemeDefaults(FRVP_VAH_VAL_DEFAULT_HEX),
     FRVP_LEVEL_DEFAULT_OPACITY_PERCENT,
   )
 }

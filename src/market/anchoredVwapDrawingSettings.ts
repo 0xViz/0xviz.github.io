@@ -18,6 +18,7 @@ import {
   isMarketStyleOpacityPercent,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * TradingView Anchored VWAP drawing defaults (verified against TV help/style docs):
@@ -204,13 +205,13 @@ function sanitizeBandPair(
 }
 
 export function createDefaultAnchoredVwapDrawingSettings(): AnchoredVwapDrawingSettings {
-  return {
+  return withThemeDefaults({
     source: 'hlc3',
     vwapLine: { ...DEFAULT_VWAP_LINE },
     band1: { ...DEFAULT_BAND1 },
     band2: { ...DEFAULT_BAND2 },
     band3: { ...DEFAULT_BAND3 },
-  }
+  })
 }
 
 export function sanitizeAnchoredVwapDrawingSettings(value: unknown): AnchoredVwapDrawingSettings {

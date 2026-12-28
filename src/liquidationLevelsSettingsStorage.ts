@@ -1,5 +1,4 @@
 import {
-  DEFAULT_LIQUIDATION_LEVELS_SETTINGS,
   sanitizeLiquidationLevelsSettings,
   type LiquidationLevelsSettings,
 } from './market/liquidationLevelsSettings.ts'
@@ -29,9 +28,6 @@ export function loadWidgetPriceLevelsSettings(
   kind: PriceLevelKind,
 ): LiquidationLevelsSettings {
   const record = readThemedRecord(PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind], panelId)
-  if (record === undefined) {
-    return { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
-  }
   return sanitizeLiquidationLevelsSettings(record)
 }
 

@@ -10,6 +10,7 @@ import {
 } from './sessionVwapBandRenderGeometry.ts'
 import type { VwapChartLineStyle } from './vwapChartLineStyles.ts'
 import { readRectangleFillStyle } from './rectangleColors.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export type SessionVwapLinePoint =
   | { time: UTCTimestamp; value: number }
@@ -73,7 +74,7 @@ export function createSessionVwapLineSeries<
   for (const spec of specs) {
     const series = chart.addSeries(LineSeries, {
       ...SHARED_LINE_OPTIONS,
-      color: spec.color,
+      color: withThemeDefaults(spec.color),
       lineWidth: spec.lineWidth,
       visible,
     }, paneIndex)

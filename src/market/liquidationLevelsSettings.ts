@@ -20,6 +20,7 @@ import {
   isMarketStyleHexColor,
   MARKET_STYLE_PALETTE,
 } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Default bar opacity: readable over candles without hiding them. */
 export const LIQUIDATION_LEVELS_DEFAULT_OPACITY_PERCENT = 60
@@ -63,6 +64,7 @@ export interface LiquidationLevelsSettings {
   showSymmetricReadout: boolean
 }
 
+/** On a dark theme; `sanitizeLiquidationLevelsSettings` gives the ones of the active theme. */
 export const DEFAULT_LIQUIDATION_LEVELS_SETTINGS: LiquidationLevelsSettings = {
   longColor: MARKET_SEMANTIC_POSITIVE_COLOR,
   longOpacityPercent: LIQUIDATION_LEVELS_DEFAULT_OPACITY_PERCENT,
@@ -92,13 +94,12 @@ export function sanitizeLiquidationLevelsMaxWidthPercent(value: unknown): number
 export function sanitizeLiquidationLevelsSettings(
   value: unknown,
 ): LiquidationLevelsSettings {
-  if (!value || typeof value !== 'object') {
-    return { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
-  }
+  const defaults = withThemeDefaults(DEFAULT_LIQUIDATION_LEVELS_SETTINGS)
+  if (!value || typeof value !== 'object') return { ...defaults }
   const record = value as Record<string, unknown>
   const color = (key: 'longColor' | 'shortColor' | 'neutralColor' | 'cumulativeColor') => {
     const field = record[key]
-    return isMarketStyleHexColor(field) ? field : DEFAULT_LIQUIDATION_LEVELS_SETTINGS[key]
+    return isMarketStyleHexColor(field) ? field : defaults[key]
   }
   const opacity = (
     key:

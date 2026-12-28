@@ -106,6 +106,8 @@ Do not change spacing, font sizes, radius, or layout per theme. Themes change co
 
 The colors, opacities, line widths and line styles a user gives to candles, indicators and drawings, and the candle parts that are hidden, are remembered per theme (`src/lib/themeColors.ts`). A theme that was never edited shows the look from before the first edit.
 
+Light themes have default chart colors of their own (`src/market/themeDefaultColors.ts`). A chart made in Black shows the Cream defaults in Cream, and one made in Cream shows the dark defaults in Black; colors the user picked are never translated unless they equal a default.
+
 ---
 
 ## Shell & grid (theme-independent)

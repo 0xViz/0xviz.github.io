@@ -11,6 +11,7 @@ import {
   isRectangleHexColor,
   type RectangleInstance,
 } from './rectangleInstances.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Rectangle fill / handle alpha defaults (fractions, canvas `fillStyle`). */
 export const RECTANGLE_FILL_OPACITY = MARKET_STYLE_OPACITY_PERCENT.fill / 100
@@ -21,7 +22,7 @@ export function rectangleInstancePickerFillHex(instance: RectangleInstance): str
   if (isRectangleHexColor(instance.fillColor)) {
     return instance.fillColor.toLowerCase()
   }
-  return DEFAULT_RECTANGLE_FILL_HEX
+  return withThemeDefaults(DEFAULT_RECTANGLE_FILL_HEX)
 }
 
 /** Persisted hex + opacity percent → CSS color (shared palette conversion). */
@@ -36,7 +37,9 @@ export function resolveRectangleInstanceFillStyle(instance: RectangleInstance): 
     return readRectangleFillStyle()
   }
 
-  const color = hasCustomColor ? instance.fillColor! : DEFAULT_RECTANGLE_FILL_HEX
+  const color = hasCustomColor
+    ? instance.fillColor!
+    : withThemeDefaults(DEFAULT_RECTANGLE_FILL_HEX)
   const opacityPercent = hasCustomOpacity
     ? instance.fillOpacity!
     : DEFAULT_RECTANGLE_FILL_OPACITY_PERCENT
@@ -46,7 +49,7 @@ export function resolveRectangleInstanceFillStyle(instance: RectangleInstance): 
 /** Palette fill default (medium @ 25%). */
 export function readRectangleFillStyle(): string {
   return marketStyleColorWithOpacity(
-    MARKET_STYLE_DEFAULTS.fill.color,
+    withThemeDefaults(MARKET_STYLE_DEFAULTS.fill.color),
     MARKET_STYLE_DEFAULTS.fill.opacityPercent,
   )
 }
@@ -54,7 +57,7 @@ export function readRectangleFillStyle(): string {
 /** Selection-handle chrome stays crisp regardless of the fill opacity. */
 export function readRectangleHandleFillStyle(): string {
   return marketStyleColorWithOpacity(
-    MARKET_STYLE_PALETTE.dark,
+    withThemeDefaults(MARKET_STYLE_PALETTE.dark),
     RECTANGLE_HANDLE_FILL_OPACITY * 100,
   )
 }

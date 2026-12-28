@@ -16,8 +16,9 @@ import {
   type VwapChartSeriesKey,
 } from './vwapChartLineStyles.ts'
 import type { SessionVwapLineSeriesBundle } from './sessionVwapChartSeries.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
-const COLOR_INPUT_FALLBACK_HEX = MARKET_STYLE_DEFAULTS.primaryLine.color
+const colorInputFallbackHex = () => withThemeDefaults(MARKET_STYLE_DEFAULTS.primaryLine.color)
 
 function rgbStringToHex(color: string): string | null {
   const match = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color.trim())
@@ -41,17 +42,17 @@ export function cssColorToHexForColorInput(color: string): string {
   }
   const fromRgb = rgbStringToHex(trimmed)
   if (fromRgb) return fromRgb
-  const resolved = resolveCssColor(trimmed, COLOR_INPUT_FALLBACK_HEX)
+  const resolved = resolveCssColor(trimmed, colorInputFallbackHex())
   const fromResolvedRgb = rgbStringToHex(resolved)
   if (fromResolvedRgb) return fromResolvedRgb
   if (/^#[0-9A-Fa-f]{6}$/.test(resolved)) return resolved
-  return COLOR_INPUT_FALLBACK_HEX
+  return colorInputFallbackHex()
 }
 
 export function readLineSeriesColorHex(series: ISeriesApi<'Line'>): string {
   const color = series.options().color
   if (!color || typeof color !== 'string') {
-    return COLOR_INPUT_FALLBACK_HEX
+    return colorInputFallbackHex()
   }
   return cssColorToHexForColorInput(color)
 }
@@ -321,7 +322,7 @@ export function marketIndicatorColorInputValue(
     return cssColorToHexForColorInput(presentationColor)
   }
   if (seriesColors.length === 0) {
-    return COLOR_INPUT_FALLBACK_HEX
+    return colorInputFallbackHex()
   }
   return seriesColors[0]
 }

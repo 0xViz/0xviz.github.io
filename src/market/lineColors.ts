@@ -1,6 +1,7 @@
 import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
 import { isLineChartHexColor } from './lineChartStroke.ts'
 import { lineInstanceStrokeOpacityPercent } from './lineInstances.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Line tool defaults: palette primary line (`light`) at 100%. */
 export const LINE_DEFAULT_STROKE_COLOR = MARKET_STYLE_DEFAULTS.primaryLine.color
@@ -15,7 +16,7 @@ export const LINE_HANDLE_FILL_OPACITY = 0.85
 /** Palette primary line color at its default opacity. */
 export function readLineStrokeStyle(): string {
   return marketStyleColorWithOpacity(
-    LINE_DEFAULT_STROKE_COLOR,
+    withThemeDefaults(LINE_DEFAULT_STROKE_COLOR),
     LINE_DEFAULT_STROKE_OPACITY_PERCENT,
   )
 }
@@ -26,7 +27,9 @@ export function readLineHandleFillStyle(): string {
 
 /** Hex value for the shared color picker. */
 export function readLineStrokeColorHexForInstance(instance: { strokeColor?: string }): string {
-  return isLineChartHexColor(instance.strokeColor) ? instance.strokeColor : LINE_DEFAULT_STROKE_COLOR
+  return isLineChartHexColor(instance.strokeColor)
+    ? instance.strokeColor
+    : withThemeDefaults(LINE_DEFAULT_STROKE_COLOR)
 }
 
 /** Instance stroke with its own opacity folded in (canvas + LWC safe). */

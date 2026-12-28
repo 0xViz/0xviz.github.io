@@ -7,6 +7,7 @@ import {
 } from 'lightweight-charts'
 import type { LineChartStrokeWidth } from './lineChartStroke.ts'
 import { MARKET_STYLE_DEFAULTS } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Shared look of the RSI and Rolling VWAP distance panes. In the default color the line is a
@@ -30,7 +31,7 @@ export const OSCILLATOR_DEFAULT_LINE_OPACITY_PERCENT = 45
 export const OSCILLATOR_LEVEL_LINE_OPACITY_PERCENT = 50
 
 export function isDefaultOscillatorColor(color: string): boolean {
-  return color.toUpperCase() === MARKET_STYLE_DEFAULTS.primaryLine.color
+  return color.toUpperCase() === withThemeDefaults(MARKET_STYLE_DEFAULTS.primaryLine.color)
 }
 
 export function oscillatorLineWidth(color: string, width: LineChartStrokeWidth): LineWidth {

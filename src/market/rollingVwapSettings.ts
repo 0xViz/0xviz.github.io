@@ -34,6 +34,7 @@ import {
   marketStyleShade,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export type RollingVwapBandColors = {
   band1: string
@@ -275,7 +276,7 @@ function sanitizeBandLineWidths(
 
 /** Fresh defaults (Pine Rolling VWAP inputs). Not a shared mutable singleton. */
 export function createDefaultRollingVwapSettings(): RollingVwapSettings {
-  return {
+  return withThemeDefaults({
     fixedTimePeriod: { ...DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD },
     minBars: DEFAULT_ROLLING_VWAP_MIN_BARS,
     bandType: DEFAULT_ROLLING_VWAP_BAND_TYPE,
@@ -293,7 +294,7 @@ export function createDefaultRollingVwapSettings(): RollingVwapSettings {
     lineColor: DEFAULT_ROLLING_VWAP_LINE_COLOR,
     lineOpacity: DEFAULT_ROLLING_VWAP_LINE_OPACITY,
     lineStyle: DEFAULT_ROLLING_VWAP_LINE_STYLE,
-  }
+  })
 }
 
 export const DEFAULT_ROLLING_VWAP_BAND_COLORS: RollingVwapBandColors = { ...DEFAULT_BAND_COLORS }
@@ -339,7 +340,7 @@ export function resolveRollingVwapBandFillStyles(
 ): RollingVwapBandFills {
   const legacyColor = isMarketStyleHexColor(settings.fillColor)
     ? settings.fillColor
-    : DEFAULT_ROLLING_VWAP_FILL_COLOR
+    : withThemeDefaults(DEFAULT_ROLLING_VWAP_FILL_COLOR)
   const legacyOpacityPercent = isMarketStyleOpacityPercent(settings.fillOpacity)
     ? settings.fillOpacity
     : DEFAULT_ROLLING_VWAP_FILL_OPACITY

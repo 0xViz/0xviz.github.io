@@ -42,6 +42,7 @@ import { lineChartStrokeStyleToChartLineStyle } from './lineChartStroke.ts'
 import { marketStyleColorWithOpacity } from './marketStylePalette.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
 import { resolveCandlePaneIndex } from './candlePane.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /** Same gray as anchored Daily/Weekly VWAP center lines. */
 export const ROLLING_VWAP_LINE_COLOR = DEFAULT_ROLLING_VWAP_LINE_COLOR
@@ -57,7 +58,7 @@ export function rollingVwapCenterLineOptions(
   presentation: RollingVwapCenterLinePresentation = {},
 ) {
   const lineWidth = presentation.lineWidth ?? DEFAULT_ROLLING_VWAP_LINE_WIDTH
-  const lineColor = presentation.lineColor ?? DEFAULT_ROLLING_VWAP_LINE_COLOR
+  const lineColor = presentation.lineColor ?? withThemeDefaults(DEFAULT_ROLLING_VWAP_LINE_COLOR)
   const lineOpacity = presentation.lineOpacity ?? DEFAULT_ROLLING_VWAP_LINE_OPACITY
   const lineStyle = presentation.lineStyle ?? DEFAULT_ROLLING_VWAP_LINE_STYLE
   return {

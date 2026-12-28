@@ -8,7 +8,7 @@ import {
 } from './marketStylePalette.ts'
 
 /**
- * Fixed Aggregated Liquidations colors (same in every theme).
+ * Fixed Aggregated Liquidations colors.
  *
  * Long liquidations are red and short liquidations are green; both are
  * positive USD notional values.

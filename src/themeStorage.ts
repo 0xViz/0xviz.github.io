@@ -44,12 +44,27 @@ export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
 export const THEME_STORAGE_KEY = '0xdeck-theme'
 
 let current: Theme | null = null
+let appearance: ThemeAppearance | null = null
 let painted: string | null = null
 const themeListeners = new Set<() => void>()
 
 /** The theme this tab shows; another tab can show a different one. */
 export function activeTheme(): Theme {
   return (current ??= loadTheme())
+}
+
+/** Whether the palette on the page is light or dark, also while a custom one is being edited. */
+export function activeAppearance(): ThemeAppearance {
+  if (appearance === null) {
+    const theme = activeTheme()
+    const custom = isBuiltInTheme(theme) ? undefined : findCustomTheme(theme)
+    appearance = isBuiltInTheme(theme)
+      ? THEME_APPEARANCES[theme]
+      : custom
+        ? customThemeAppearance(custom.colors)
+        : THEME_APPEARANCES[DEFAULT_THEME]
+  }
+  return appearance
 }
 
 /** Runs after a new palette is on the page: another theme, or an edit of a custom one. */
@@ -63,7 +78,7 @@ export function onThemeChange(listener: () => void): () => void {
 /** Puts a palette on the page. A custom one overrides the tokens of a built-in theme. */
 function paint(theme: BuiltInTheme, palette?: CustomThemePalette) {
   const root = document.documentElement
-  const appearance = palette ? customThemeAppearance(palette) : THEME_APPEARANCES[theme]
+  appearance = palette ? customThemeAppearance(palette) : THEME_APPEARANCES[theme]
 
   // Market colors, radius and the other tokens that are not derived come from the built-in block.
   // They must be readable, so a dark theme that was made light takes them from Cream.
