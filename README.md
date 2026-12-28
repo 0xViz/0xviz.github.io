@@ -1,5 +1,7 @@
 # 0xViz
 
+**[Open 0xViz](https://0xviz.github.io/)** — live BTC charts in your browser. No install, no account.
+
 A market research workspace canvas for building **reusable** custom trading and research widgets.
 
 Start from a blank canvas. Add built-in panels. Create your own widgets — register once, add many instances, port from other projects.
@@ -185,12 +187,6 @@ See `package.json` for the full dependency list. Third-party packages keep their
 ## GitHub
 
 Repository: [github.com/0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io)
-
-Suggested **description**:
-
-> A market research workspace canvas for building reusable market research widgets on a draggable canvas.
-
-Suggested **topics**: `reusable-widgets`, `widget-canvas`, `market-research`, `react-grid-layout`, `parquet`, `shadcn-ui`, `fastapi`, `duckdb`
 
 ## License
 
