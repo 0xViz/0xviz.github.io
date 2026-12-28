@@ -1,5 +1,7 @@
 import type { LayoutItem } from 'react-grid-layout'
+import type { NarrowBreakpoint } from '../breakpoints.ts'
 import { writeStorage } from './browserStorage.ts'
+import type { NarrowLayouts } from './workspaceModel.ts'
 
 /**
  * The last closed panels. Closing one keeps its settings, drawings and note in storage under its
@@ -8,18 +10,29 @@ import { writeStorage } from './browserStorage.ts'
 export const CLOSED_PANELS_STORAGE_KEY = '0xdeck-closed-panels'
 const MAX_CLOSED_PANELS = 20
 
+type PanelPlace = Pick<LayoutItem, 'i' | 'x' | 'y' | 'w' | 'h'>
+
 export type ClosedPanel = {
   workspaceId: string
-  item: Pick<LayoutItem, 'i' | 'x' | 'y' | 'w' | 'h'>
+  item: PanelPlace
+  /** Its places in the narrow layouts the user arranged. */
+  narrow?: Partial<Record<NarrowBreakpoint, PanelPlace>>
+}
+
+function isPlace(value: unknown): value is PanelPlace {
+  const item = value as Partial<PanelPlace> | null | undefined
+  return (
+    typeof item?.i === 'string' &&
+    [item.x, item.y, item.w, item.h].every((n) => Number.isInteger(n) && (n as number) >= 0)
+  )
 }
 
 function isClosedPanel(value: unknown): value is ClosedPanel {
   const panel = value as Partial<ClosedPanel> | null
-  const item = panel?.item
   return (
     typeof panel?.workspaceId === 'string' &&
-    typeof item?.i === 'string' &&
-    [item.x, item.y, item.w, item.h].every((n) => Number.isInteger(n) && n >= 0)
+    isPlace(panel.item) &&
+    Object.values(panel.narrow ?? {}).every(isPlace)
   )
 }
 
@@ -37,11 +50,22 @@ export function loadClosedPanels(workspaceId: string): ClosedPanel[] {
   return loadAll().filter((panel) => panel.workspaceId === workspaceId)
 }
 
-export function rememberClosedPanel(workspaceId: string, { i, x, y, w, h }: LayoutItem): void {
+export function rememberClosedPanel(
+  workspaceId: string,
+  { i, x, y, w, h }: LayoutItem,
+  narrowLayouts?: NarrowLayouts<LayoutItem>,
+): void {
+  const md = narrowLayouts?.md?.find((entry) => entry.i === i)
+  const sm = narrowLayouts?.sm?.find((entry) => entry.i === i)
+  const closed: ClosedPanel = {
+    workspaceId,
+    item: { i, x, y, w, h },
+    ...((md || sm) && { narrow: { ...(md && { md }), ...(sm && { sm }) } }),
+  }
   const others = loadAll().filter((panel) => panel.item.i !== i)
   writeStorage(
     CLOSED_PANELS_STORAGE_KEY,
-    JSON.stringify([{ workspaceId, item: { i, x, y, w, h } }, ...others].slice(0, MAX_CLOSED_PANELS)),
+    JSON.stringify([closed, ...others].slice(0, MAX_CLOSED_PANELS)),
   )
 }
 

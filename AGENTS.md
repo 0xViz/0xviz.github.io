@@ -64,7 +64,7 @@ api/fixedRangeVolumeProfileClient.ts → Volume-profile klines client
 panels.ts                  → instance ids (notes-abc123), layout helpers; catalog derived from registry
 backend/app/               → FastAPI backend; its Parquet dataset routes have no frontend consumer
 backend/app/market/        → exchange-aware BTC perp providers (Binance USD-M + Hyperliquid), shared VWAP context, volume-profile source
-layoutStorage.ts           → localStorage workspaces: per-workspace activePanels + lg layout, legacy payload migration, two-tab envelope merge
+layoutStorage.ts           → localStorage workspaces: per-workspace activePanels + lg layout (plus arranged md/sm ones), legacy payload migration, two-tab envelope merge
 lib/workspaceModel.ts      → pure multi-workspace model (list ops, persisted envelope, legacy migration)
 lib/workspaceStorage.ts    → pure persistence core (gridVersion migration, restore/patch, load/save, envelope merge policy)
 lib/workspaceScope.ts      → fallback active-workspace accessor for workspace-scoped storage keys (unmounted/test callers only)
@@ -74,7 +74,7 @@ WidgetSettingsContext.tsx  → per-widget settings registry
 PanelHeaderControls.tsx    → header dropdowns (market exchange/interval/indicators/tools)
 ```
 
-Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on last interaction. Only **lg** layout is persisted.
+Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on last interaction. The **lg** layout is always persisted; md and sm are stacked from it until the user arranges panels at that width, and then stored separately (`narrowLayouts`).
 
 **Workspaces:** several independent workspaces share the app shell, one rendered at a time and switched with the icon buttons in the header (`WorkspaceSwitcher.tsx`, at the left edge of the header; `+` appends and activates an empty one; the icon strip scrolls horizontally once the header runs out of room). The active workspace is **per tab**: two tabs can render different workspaces at the same time, so a switch in one tab never switches the other. Each workspace owns its panel instances, layout, chart configuration/indicators/drawing tools, widget settings and Notes content; stacking order is per workspace. There is no workspace limit. The existing single-workspace payload migrates to **Workspace 1** on first load. Widget state is workspace-private because every `0xdeck-widget-*` key is keyed by the unique panel instance id; the former singleton `0xdeck-notes` is stored per workspace under `<key>:<workspaceId>`.
 
@@ -209,9 +209,9 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 
 | Key | Content |
 |-----|---------|
-| `0xdeck-workspace` | **Shared by every workspace and tab.** `{ version, activeWorkspaceId, workspaces: [{ id, name?, screenNames?, activePanels, layout, gridVersion }] }` (`name` is the optional user-given name, set by double-clicking the workspace icon; `screenNames` maps a zero-based screen index to its name, set by double-clicking a screen button) — one lg layout per workspace, instance ids. A legacy `{ activePanels, layout, gridVersion }` payload (or its `layouts.lg` variant) is migrated in place to Workspace 1; a pre-version payload (no `gridVersion`, 12 columns) is scaled 12→36 exactly once. Panel ids the catalog cannot resolve and orphan layout items are kept in the payload (filtered only when rendering). Written with the two-tab merge policy above (see *Multi-tab conflict policy*); `activeWorkspaceId` is the active workspace of the tab that wrote the envelope last, which is what a newly loaded tab opens — a write from any other tab replaces it |
+| `0xdeck-workspace` | **Shared by every workspace and tab.** `{ version, activeWorkspaceId, workspaces: [{ id, name?, screenNames?, activePanels, layout, narrowLayouts?, gridVersion }] }` (`name` is the optional user-given name, set by double-clicking the workspace icon; `screenNames` maps a zero-based screen index to its name, set by double-clicking a screen button) — `layout` is the lg layout; `narrowLayouts` (`{ md?, sm? }`) holds only the narrower layouts the user arranged, a missing one is derived from lg and panels added later go below it. Panels are instance ids. A legacy `{ activePanels, layout, gridVersion }` payload (or its `layouts.lg` variant) is migrated in place to Workspace 1; a pre-version payload (no `gridVersion`, 12 columns) is scaled 12→36 exactly once. Panel ids the catalog cannot resolve and orphan layout items are kept in the payload (filtered only when rendering). Written with the two-tab merge policy above (see *Multi-tab conflict policy*); `activeWorkspaceId` is the active workspace of the tab that wrote the envelope last, which is what a newly loaded tab opens — a write from any other tab replaces it |
 | `0xdeck-deleted-workspaces` | Deleted workspaces in their persisted form, the last deleted first (`src/lib/deletedWorkspaces.ts`) |
-| `0xdeck-closed-panels` | The last 20 closed panels `[{ workspaceId, item }]` (`src/lib/closedPanels.ts`); the Widgets menu reopens them with the same id, so settings, drawings and chart note are back |
+| `0xdeck-closed-panels` | The last 20 closed panels `[{ workspaceId, item, narrow? }]` (`src/lib/closedPanels.ts`; `item` is the lg place, `narrow` the places in arranged md/sm layouts); the Widgets menu reopens them with the same id, so settings, drawings and chart note are back |
 | `0xdeck-damaged:<key>` | Copy of a value that could not be read at start (`keepDamagedData`), made before the next save overwrites it |
 | `0xdeck-restored-at` | Written first while a backup is restored: other tabs stop saving and reload; never part of a backup |
 | `0xdeck-theme` | Theme id string — **global**, shared by all workspaces |

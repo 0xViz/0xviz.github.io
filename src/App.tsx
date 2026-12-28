@@ -29,15 +29,16 @@ import {
   WORKSPACE_STORAGE_KEY,
   appendPanel,
   appendPanelClone,
+  arrangeLayout,
   createWorkspace,
   deleteWorkspace,
   restoreDeletedWorkspace,
-  lgLayoutEqual,
   loadWorkspaces,
   reloadWorkspaces,
   renameScreen,
   renameWorkspace,
   removePanel,
+  sameLayout,
   saveWorkspaceChangeOrKeepPrevious,
   reopenPanel,
   trySaveWorkspaces,
@@ -370,7 +371,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         if (prev.activeWorkspaceId !== activeWorkspaceId) return prev
         return updateWorkspaceState(prev, activeWorkspaceId, (state) => {
           const nextLg = layouts.lg ?? []
-          if (lgLayoutEqual(state.layouts.lg, nextLg)) return state
+          if (sameLayout(state.layouts.lg, nextLg)) return state
           return { ...state, layouts }
         })
       })
@@ -383,10 +384,9 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       setWorkspaces((prev) => {
         if (prev.activeWorkspaceId !== workspaceId) return prev
         const bp = breakpointFromWidth(width)
-        const next = updateWorkspaceState(prev, workspaceId, (state) => ({
-          ...state,
-          layouts: { ...state.layouts, [bp]: layout },
-        }))
+        const next = updateWorkspaceState(prev, workspaceId, (state) =>
+          arrangeLayout(state, bp, layout),
+        )
         if (next === prev) return prev
         trySaveWorkspaces(next)
         return next
@@ -465,10 +465,9 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
 
   const handleRemovePanel = useCallback((panelId: string) => {
     const store = workspacesRef.current
-    const item = store.workspaces
-      .find((entry) => entry.id === store.activeWorkspaceId)
-      ?.state.layouts.lg?.find((entry) => entry.i === panelId)
-    if (item) rememberClosedPanel(store.activeWorkspaceId, item)
+    const state = store.workspaces.find((entry) => entry.id === store.activeWorkspaceId)?.state
+    const item = state?.layouts.lg?.find((entry) => entry.i === panelId)
+    if (item) rememberClosedPanel(store.activeWorkspaceId, item, state?.narrowLayouts)
     setWorkspaces((prev) => {
       const next = updateWorkspaceState(
         prev,
@@ -481,12 +480,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     })
   }, [])
 
-  const handleReopenPanel = useCallback(({ workspaceId, item }: ClosedPanel) => {
+  const handleReopenPanel = useCallback((closed: ClosedPanel) => {
+    const { workspaceId, item } = closed
     setWorkspaces((prev) => {
       const next = updateWorkspaceState(
         prev,
         workspaceId,
-        (state) => reopenPanel(state, item) ?? state,
+        (state) => reopenPanel(state, closed) ?? state,
       )
       if (next !== prev) trySaveWorkspaces(next)
       return next
