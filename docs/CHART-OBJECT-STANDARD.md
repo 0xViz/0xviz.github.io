@@ -135,13 +135,14 @@ These per-object differences are intentional (W7): MUST NOT be flattened by copy
 
 ## Color picker (shared control + dismissal contract)
 
-**One control (MUST).** `ColorOpacityField` (`src/widgetSettings/ColorOpacityField.tsx`) over `src/widgetSettings/colorPickerPalette.ts` is the only color input for chart objects; opacity and color are one pair, and the 0–100 integer percentage is the persisted unit. The popover contains the palette grid, the optional `Custom HEX` form (`normalizeColorPickerHexInput`, invalid input shows a `FieldError` and commits nothing) and the opacity slider (`normalizeColorPickerOpacityPercent`). The `Line` / `Dot` row renders only when `onLineStyleChange` is passed, so fills never get a style row.
+**One control (MUST).** `ColorOpacityField` (`src/widgetSettings/ColorOpacityField.tsx`) over `src/widgetSettings/colorPickerPalette.ts` is the only color input for chart objects; opacity and color are one pair, and the 0–100 integer percentage is the persisted unit. The popover contains the palette grid, the optional `Custom color` part (`ColorArea` tone square and hue strip) with its HEX form (`normalizeColorPickerHexInput`, invalid input shows a `FieldError` and commits nothing) and the opacity slider (`normalizeColorPickerOpacityPercent`). The `Line` / `Dot` row renders only when `onLineStyleChange` is passed, so fills never get a style row.
 
 **Dismissal contract (MUST).** Verified against the implementation; a new color surface MUST behave the same way.
 
 | Interaction | Behavior | Implemented by |
 |-------------|----------|----------------|
 | Swatch click | Applies the color immediately to the caller's draft; the popover stays open so color + opacity can be tuned together | `ColorOpacityField` `onColorChange` |
+| **Custom color** → tone square and hue strip (`ColorArea`) | Applies while dragged; arrow keys move the square (`Shift` for bigger steps) | `ColorArea.tsx`, `hsvColor.ts` |
 | Custom HEX (`Set`, `Enter` or blur) | Normalizes and applies; invalid hex highlights the field and applies nothing | `ColorOpacityField` `commitCustomInput` |
 | Opacity slider | Applies immediately, integer 0–100 | `ColorOpacityField` + `normalizeColorPickerOpacityPercent` |
 | Trigger press | Toggles the popover open/closed — this is the in-place close affordance; the popover has no separate close or `Cancel` button | `PopoverTrigger` (`src/components/ui/popover.tsx`) |
