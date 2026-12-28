@@ -885,3 +885,44 @@ describe('save hot path (no envelope parse when this tab owns the stored payload
     assert.deepEqual(names(), [undefined, undefined])
   })
 })
+
+describe('deleted workspaces', () => {
+  const two = () =>
+    envelope([
+      { id: 'ws-1', activePanels: ['notes-e2e'], layout: [], gridVersion: 3 },
+      { id: 'ws-2', activePanels: ['chart-e2e'], layout: [], gridVersion: 3 },
+    ])
+
+  it('a tab that still holds a deleted workspace does not bring it back', () => {
+    const stub = createStorageStub(two())
+    const deleted = new Set<string>()
+    const core = createWorkspaceStorage({
+      storage: stub.storage,
+      lookupPanelGrid,
+      defaultPanelIds: [],
+      deletedWorkspaceIds: () => deleted,
+    })
+    const stale = selectWorkspace(core.load(), 'ws-2')
+    deleted.add('ws-2')
+    core.save(stale, new Set(['ws-2']))
+
+    const loaded = core.load()
+    assert.deepEqual(loaded.workspaces.map((entry) => entry.id), ['ws-1'])
+    assert.equal(loaded.activeWorkspaceId, 'ws-1')
+    assert.equal(stub.read()?.includes('ws-2'), false)
+
+    deleted.clear()
+    core.save(stale, new Set(['ws-2']))
+    assert.deepEqual(core.load().workspaces.map((entry) => entry.id), ['ws-1', 'ws-2'])
+  })
+
+  it('one workspace always stays', () => {
+    const core = createWorkspaceStorage({
+      storage: createStorageStub(two()).storage,
+      lookupPanelGrid,
+      defaultPanelIds: [],
+      deletedWorkspaceIds: () => new Set(['ws-1', 'ws-2']),
+    })
+    assert.equal(core.load().workspaces.length, 1)
+  })
+})

@@ -23,6 +23,7 @@ import {
   addWorkspace as addWorkspaceToCollection,
   createWorkspaceId,
   parseWorkspaceCollection,
+  removeWorkspace,
   sanitizeScreenNames,
   sanitizeWorkspaceName,
   serializeWorkspaceCollection,
@@ -96,6 +97,8 @@ export type WorkspaceStorageOptions = {
   lookupPanelGrid: PanelGridLookup
   defaultPanelIds: readonly string[]
   storageKey?: string
+  /** Deleted workspaces: a tab that still holds one must not bring it back by saving. */
+  deletedWorkspaceIds?: () => ReadonlySet<string>
 }
 
 export type WorkspaceStorage = {
@@ -112,6 +115,8 @@ export type WorkspaceStorage = {
   save(store: WorkspaceStore, changedWorkspaceIds?: ReadonlySet<string>): void
   /** Derives one workspace state from its persisted ids + lg layout. */
   patch(activePanels: string[], layout: Layout): WorkspaceState
+  /** Derives a workspace from its persisted form. */
+  restore(snapshot: WorkspaceSnapshot): WorkspaceEntry
   /** Empty workspace state (new workspace, no panels, nothing preserved). */
   emptyState(): WorkspaceState
   /** Default workspace for a first run or an unreadable payload. */
@@ -323,7 +328,7 @@ function restoreWorkspace(
  * - a workspace this tab has but storage does not is appended (a workspace created here).
  *
  * Order follows the stored envelope first, so another tab's workspace ordering is preserved.
- * Deletion is not a feature, so a stored workspace is never dropped by a merge.
+ * The merge itself never drops a stored workspace; `save` and `load` leave out the deleted ones.
  *
  * `activeWorkspaceId` is resolved by `resolveMergedActiveId`: the writer's own active id wins
  * whenever it exists in the merged set, and only then does the stored id apply (then the first
@@ -438,6 +443,15 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
     }
   }
 
+  /** At least one workspace always stays, also when two tabs deleted the last two. */
+  function withoutDeleted(
+    collection: WorkspaceCollection<WorkspaceSnapshot>,
+  ): WorkspaceCollection<WorkspaceSnapshot> {
+    const deleted = options.deletedWorkspaceIds?.()
+    if (!deleted?.size) return collection
+    return [...deleted].reduce(removeWorkspace, collection)
+  }
+
   function save(store: WorkspaceStore, changedWorkspaceIds?: ReadonlySet<string>) {
     const next = storeToStoredCollection(store)
     let raw: string | null
@@ -453,13 +467,15 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
     // workspaces another tab created that this tab's store never adopted.
     const stored =
       raw === lastRaw ? lastCollection : (parseWorkspaceCollection(raw)?.collection ?? null)
-    const merged = stored
-      ? mergeWorkspaceCollections(
-          stored,
-          next,
-          changedWorkspaceIds ?? new Set(next.workspaces.map((entry) => entry.id)),
-        )
-      : next
+    const merged = withoutDeleted(
+      stored
+        ? mergeWorkspaceCollections(
+            stored,
+            next,
+            changedWorkspaceIds ?? new Set(next.workspaces.map((entry) => entry.id)),
+          )
+        : next,
+    )
     const serialized = serializeWorkspaceCollection(merged)
     // Cache only after a successful write: a throwing `setItem` must leave the cache pointing at
     // what is actually stored, so the next save re-reads and re-merges.
@@ -485,12 +501,13 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
 
     if (!parsed) return createDefaultStore()
 
-    const restored = parsed.collection.workspaces.map((stored) =>
+    const collection = withoutDeleted(parsed.collection)
+    const restored = collection.workspaces.map((stored) =>
       restoreWorkspace(stored, lookupPanelGrid),
     )
     const store: WorkspaceStore = {
       version: WORKSPACE_STORAGE_VERSION,
-      activeWorkspaceId: parsed.collection.activeWorkspaceId,
+      activeWorkspaceId: collection.activeWorkspaceId,
       workspaces: restored.map((item) => item.entry),
     }
 
@@ -508,6 +525,7 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
     load,
     save,
     patch: (activePanels, layout) => patchWorkspaceState(activePanels, layout, lookupPanelGrid),
+    restore: (snapshot) => restoreWorkspace(snapshot, lookupPanelGrid).entry,
     emptyState: emptyWorkspaceState,
     createDefaultStore,
   }
