@@ -149,3 +149,28 @@ test('the last narrow pixel never overwrites the wide layout', async ({ page }) 
   await page.setViewportSize(WIDE)
   expect(await settled(page)).toEqual(wide)
 })
+
+// On a busy computer the width changes again before the grid has drawn the previous layout.
+test('quick changes between narrow and wide end in the wide layout', async ({ page }) => {
+  await page.setViewportSize(WIDE)
+  await page.goto('/')
+  const wide = await settled(page)
+  await page.setViewportSize({ width: 900, height: 900 })
+  await settled(page)
+  await arrange(page)
+  await page.setViewportSize(WIDE)
+  await expect.poll(() => boxes(page)).toEqual(wide)
+
+  const session = await page.context().newCDPSession(page)
+  for (let round = 0; round < 4; round += 1) {
+    await session.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await page.locator('.workspace-scroller').evaluate(async (scroller: HTMLElement) => {
+      for (const maxWidth of ['860px', '', '860px', '', '860px', '', '860px', '']) {
+        scroller.style.maxWidth = maxWidth
+        for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame)
+      }
+    })
+    await session.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await expect.poll(() => boxes(page)).toEqual(wide)
+  }
+})

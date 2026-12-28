@@ -1,11 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ResponsiveGridLayout,
+  GridLayout,
   getCompactor,
   useContainerWidth,
   type Layout,
   type LayoutItem,
-  type ResponsiveLayouts,
 } from 'react-grid-layout'
 import { LockIcon, LockOpenIcon, XIcon } from 'lucide-react'
 import 'react-grid-layout/css/styles.css'
@@ -24,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { PanelHeaderControls } from './PanelHeaderControls'
 import { panelHeaderSlotId } from './lib/panelHeaderSlot'
 import { ScreenButton } from './ScreenButton'
-import { BREAKPOINTS, COLS, ROW_HEIGHT, breakpointFromWidth } from './breakpoints'
+import { COLS, ROW_HEIGHT, breakpointFromWidth, type BreakpointKey } from './breakpoints'
 import {
   WORKSPACE_STORAGE_KEY,
   appendPanel,
@@ -38,7 +37,6 @@ import {
   renameScreen,
   renameWorkspace,
   removePanel,
-  sameLayout,
   saveWorkspaceChangeOrKeepPrevious,
   reopenPanel,
   trySaveWorkspaces,
@@ -101,8 +99,21 @@ const HEADER_SCREEN_NUMERALS = ['I', 'II', 'III', 'IV', 'V'] as const
 
 const RESIZE_HANDLES = ['s', 'w', 'e', 'n', 'sw', 'nw', 'se', 'ne'] as const
 const OVERLAP_COMPACTOR = getCompactor(null, true)
+const GRID_CONFIGS = {
+  lg: gridConfig('lg'),
+  md: gridConfig('md'),
+  sm: gridConfig('sm'),
+}
 /** Stable empty fallback so `focusOrder` keeps its identity for a workspace without stacking state. */
 const EMPTY_PANEL_IDS: string[] = []
+
+function gridConfig(breakpoint: BreakpointKey) {
+  return {
+    cols: COLS[breakpoint],
+    rowHeight: ROW_HEIGHT,
+    margin: [GRID_MARGIN, GRID_MARGIN] as const,
+  }
+}
 
 function reconcileStackOrder(previous: string[], activePanels: string[]): string[] {
   const kept = previous.filter((id) => activePanels.includes(id))
@@ -149,6 +160,7 @@ const MemoPanelHeaderControls = memo(PanelHeaderControls)
 
 function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const { width, containerRef, mounted } = useContainerWidth()
+  const breakpoint = breakpointFromWidth(width)
   const [workspaces, setWorkspaces] = useState<WorkspaceStore>(loadWorkspaces)
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [screenLock, setScreenLock] = useState(false)
@@ -364,35 +376,19 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     [workspace.activePanels],
   )
 
-  const handleLayoutChange = useCallback(
-    (_layout: Layout, layouts: ResponsiveLayouts) => {
-      setWorkspaces((prev) => {
-        // Late event from the workspace the grid rendered for; never write it elsewhere.
-        if (prev.activeWorkspaceId !== activeWorkspaceId) return prev
-        return updateWorkspaceState(prev, activeWorkspaceId, (state) => {
-          const nextLg = layouts.lg ?? []
-          if (sameLayout(state.layouts.lg, nextLg)) return state
-          return { ...state, layouts }
-        })
-      })
-    },
-    [activeWorkspaceId],
-  )
-
   const persistLayoutInteraction = useCallback(
     (layout: Layout, workspaceId: string) => {
       setWorkspaces((prev) => {
         if (prev.activeWorkspaceId !== workspaceId) return prev
-        const bp = breakpointFromWidth(width)
         const next = updateWorkspaceState(prev, workspaceId, (state) =>
-          arrangeLayout(state, bp, layout),
+          arrangeLayout(state, breakpoint, layout),
         )
         if (next === prev) return prev
         trySaveWorkspaces(next)
         return next
       })
     },
-    [width],
+    [breakpoint],
   )
 
   const bringToFront = useCallback(
@@ -628,14 +624,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const handleToggleFilled = (panelId: string) => {
     const container = containerRef.current
     if (!container || container.clientHeight <= 0) return
-    const bp = breakpointFromWidth(width)
-    const item = workspace.layouts[bp]?.find((entry) => entry.i === panelId)
+    const item = workspace.layouts[breakpoint]?.find((entry) => entry.i === panelId)
     if (!item) return
 
     const screenIndex = resolveNearestWorkspaceScreenIndex(container, container.scrollTop)
     const { rect, remember } = toggleFilled(
       item,
-      fillScreenRect(container.clientHeight, screenIndex, COLS[bp], item.minH),
+      fillScreenRect(container.clientHeight, screenIndex, COLS[breakpoint], item.minH),
       loadFilledPanel(panelId),
     )
     try {
@@ -646,7 +641,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     }
     bringToFront(panelId)
     persistLayoutInteraction(
-      (workspace.layouts[bp] ?? []).map((entry) =>
+      (workspace.layouts[breakpoint] ?? []).map((entry) =>
         entry.i === panelId ? { ...entry, ...rect } : entry,
       ),
       activeWorkspaceId,
@@ -690,15 +685,14 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
             style={workspaceExtentHeight > 0 ? { minHeight: workspaceExtentHeight } : undefined}
           >
             {mounted && width > 0 && visiblePanels.length > 0 && (
-              <ResponsiveGridLayout
+              <GridLayout
                 // Remounting per workspace discards in-flight drag/resize state of the previous one.
                 key={activeWorkspaceId}
-                layouts={workspace.layouts}
+                // Not ResponsiveGridLayout: when the width changes quickly it can report the narrow
+                // layout as the wide one, and the next drag would store it.
+                layout={workspace.layouts[breakpoint]}
                 width={width}
-                breakpoints={BREAKPOINTS}
-                cols={COLS}
-                rowHeight={ROW_HEIGHT}
-                margin={[GRID_MARGIN, GRID_MARGIN]}
+                gridConfig={GRID_CONFIGS[breakpoint]}
                 compactor={OVERLAP_COMPACTOR}
                 dragConfig={{
                   enabled: true,
@@ -706,7 +700,6 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                   cancel: '.panel-close, .panel-controls',
                 }}
                 resizeConfig={{ enabled: true, handles: RESIZE_HANDLES }}
-                onLayoutChange={handleLayoutChange}
                 onDragStart={handleDragStart}
                 onDragStop={handleDragStop}
                 onResizeStart={handleResizeStart}
@@ -780,7 +773,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                   </Card>
                   )
                 })}
-              </ResponsiveGridLayout>
+              </GridLayout>
             )}
 
             {mounted && visiblePanels.length === 0 && (
