@@ -10,7 +10,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyThemeColors, deleteThemeColors } from '@/lib/themeColors'
 import { resolveThemeCssColor } from '@/lib/resolveCssColor'
 import {
@@ -24,6 +23,7 @@ import {
 } from './customThemes'
 import { CustomThemeDialog } from './CustomThemeDialog'
 import { shellButtonClass } from './shellButtonClass'
+import { HeaderIconTooltip } from './widgetSettings/HeaderIconTooltip'
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -95,22 +95,19 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
           if (open) setCustomThemes(loadCustomThemes())
         }}
       >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                id={TRIGGER_ID}
-                variant="outline"
-                size="icon-sm"
-                className={shellButtonClass()}
-                aria-label="Choose theme"
-              >
-                <PaletteIcon />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Choose theme</TooltipContent>
-        </Tooltip>
+        <HeaderIconTooltip label="Choose theme">
+          <DropdownMenuTrigger asChild>
+            <Button
+              id={TRIGGER_ID}
+              variant="outline"
+              size="icon-sm"
+              className={shellButtonClass()}
+              aria-label="Choose theme"
+            >
+              <PaletteIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </HeaderIconTooltip>
         <DropdownMenuContent align="end" className="w-auto min-w-0">
           <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Theme)}>
             {THEMES.map((id) => (

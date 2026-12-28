@@ -161,9 +161,7 @@ async function selectTheme(page: Page, label: string) {
   await page.getByRole('button', { name: 'Choose theme' }).click()
   await page.getByRole('menuitemradio', { name: label }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', label.toLowerCase())
-  // The closed menu gives the focus back to its button, whose tooltip covers the chart.
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(page.getByRole('menu')).toHaveCount(0)
 }
 
 async function chartImage(page: Page) {

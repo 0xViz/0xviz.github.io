@@ -30,6 +30,7 @@ import { loadDeletedWorkspaces } from '@/lib/deletedWorkspaces'
 import { cn } from '@/lib/utils'
 import { NameInput } from './NameInput'
 import { shellButtonClass } from './shellButtonClass'
+import { HeaderIconTooltip } from './widgetSettings/HeaderIconTooltip'
 
 /**
  * Fixed monochrome icon cycle: workspace N always renders the same icon, whatever its id,
@@ -101,27 +102,24 @@ export function WorkspaceSwitcher({
                   if (!open) setRenamingId(null)
                 }}
               >
-                <Tooltip>
+                <HeaderIconTooltip label={label}>
                   <PopoverAnchor asChild>
-                    <TooltipTrigger asChild>
-                      <ContextMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isActive ? 'secondary' : 'outline'}
-                          aria-pressed={isActive}
-                          aria-label={label}
-                          className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
-                          onClick={() => onSelect(workspaceId)}
-                          onDoubleClick={() => setRenamingId(workspaceId)}
-                        >
-                          <Icon />
-                        </Button>
-                      </ContextMenuTrigger>
-                    </TooltipTrigger>
+                    <ContextMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isActive ? 'secondary' : 'outline'}
+                        aria-pressed={isActive}
+                        aria-label={label}
+                        className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
+                        onClick={() => onSelect(workspaceId)}
+                        onDoubleClick={() => setRenamingId(workspaceId)}
+                      >
+                        <Icon />
+                      </Button>
+                    </ContextMenuTrigger>
                   </PopoverAnchor>
-                  <TooltipContent collisionPadding={16}>{label}</TooltipContent>
-                </Tooltip>
+                </HeaderIconTooltip>
                 <PopoverContent align="start" className="w-48 p-1.5" aria-label="Rename workspace">
                   <NameInput
                     aria-label="Workspace name"

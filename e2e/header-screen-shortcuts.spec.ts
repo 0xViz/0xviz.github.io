@@ -130,7 +130,9 @@ test('compact header controls expose names, tooltips, active state, and retained
   for (const { button, tooltip } of iconControls) {
     await expect(button.locator('svg')).toHaveCount(1)
     await expect(button).toHaveText('')
-    await button.focus()
+    await button.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
     await expectTooltip(page, tooltip)
     await button.evaluate((element) => element.blur())
     await expectTooltipDismissed(page)
@@ -188,4 +190,32 @@ test('Screen 1–5 clicks reuse smooth and locked screen navigation behavior', a
     scroller.scrollTop += 200
   })
   await expect.poll(() => currentScreenIndex(page)).toBe(1)
+})
+
+test('closing a header menu leaves no tooltip behind', async ({ page }) => {
+  await page.goto('/')
+  const menu = page.getByRole('menu')
+  const closeMenu = [
+    () => page.getByRole('menuitemradio', { name: 'Cream' }).click(),
+    () => page.mouse.click(600, 600),
+    () => page.keyboard.press('Escape'),
+  ]
+  for (const { name, mouse, closes } of [
+    { name: 'Choose theme', mouse: 'left', closes: closeMenu },
+    { name: 'Add widget', mouse: 'left', closes: closeMenu.slice(1) },
+    { name: 'Workspace 1', mouse: 'right', closes: closeMenu.slice(1) },
+  ] as const) {
+    const button = page.getByRole('button', { name })
+    for (const close of closes) {
+      await button.click({ button: mouse })
+      await expect(menu).toBeVisible()
+      await close()
+      await expect(menu).toHaveCount(0)
+      // Longer than a tooltip needs to open.
+      await page.waitForTimeout(300)
+      await expectTooltipDismissed(page)
+      await page.mouse.move(600, 600)
+      await button.evaluate((element) => element.blur())
+    }
+  }
 })
