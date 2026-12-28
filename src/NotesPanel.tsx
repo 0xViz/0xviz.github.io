@@ -14,14 +14,6 @@ import { createPortal } from 'react-dom'
 import Markdown from 'react-markdown'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -38,12 +30,12 @@ import { parseNotesBackup, serializeNotesBackup } from '@/lib/notesBackup'
 import { createNotesSession, type NotesSession } from '@/lib/notesSession'
 import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import {
-  canDeleteNote,
   deleteUnreadableNotes,
   getNoteTitle,
   getOpenFiles,
   loadNotesWorkspace,
   readUnreadableNotes,
+  type NoteFile,
 } from './notesStorage'
 
 const markdownClassName =
@@ -105,7 +97,8 @@ function NotesEditor({
   const [headerSlot] = useState(() => document.getElementById(panelHeaderSlotId(panelId)))
   const { workspace } = useSyncExternalStore(session.subscribe, session.getSnapshot)
   const [view, setView] = useState<'edit' | 'preview'>('edit')
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  /** The last deleted one last; Undo brings them back one by one. */
+  const [deletedNotes, setDeletedNotes] = useState<{ file: NoteFile; content: string }[]>([])
   const [importMessage, setImportMessage] = useState<string | null>(null)
   const [unreadable, setUnreadable] = useState(() => readUnreadableNotes(workspaceId))
   const importInputRef = useRef<HTMLInputElement>(null)
@@ -144,10 +137,19 @@ function NotesEditor({
   }
 
   const activeContent = workspace.contents[workspace.activeId] ?? ''
-  const activeFile = workspace.files.find((file) => file.id === workspace.activeId)
-  const canDeleteActive = activeFile ? canDeleteNote(activeFile) : false
+  const lastDeleted = deletedNotes.at(-1)
 
-  const deletingFile = workspace.files.find((file) => file.id === deletingId)
+  const handleDelete = (file: NoteFile) => {
+    const content = workspace.contents[file.id] ?? ''
+    setDeletedNotes((notes) => [...notes, { file, content }])
+    session.deleteNote(file.id)
+  }
+
+  const handleUndoDelete = () => {
+    if (!lastDeleted) return
+    session.restoreNote(lastDeleted)
+    setDeletedNotes((notes) => notes.slice(0, -1))
+  }
 
   return (
     <Tabs
@@ -239,14 +241,33 @@ function NotesEditor({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto max-w-64 min-w-0">
                   <DropdownMenuGroup>
-                    {workspace.files.map((file) => (
-                      <DropdownMenuItem key={file.id} onSelect={() => session.openTab(file.id)}>
-                        <FileTextIcon data-icon="inline-start" />
-                        <span className="truncate">
-                          {getNoteTitle(workspace.contents[file.id] ?? '', file.name)}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
+                    {workspace.files.map((file) => {
+                      const title = getNoteTitle(workspace.contents[file.id] ?? '', file.name)
+                      return (
+                        <div key={file.id} className="flex items-center gap-0.5">
+                          <DropdownMenuItem
+                            className="min-w-0 flex-1"
+                            onSelect={() => session.openTab(file.id)}
+                          >
+                            <FileTextIcon data-icon="inline-start" />
+                            <span className="truncate">{title}</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            className="shrink-0"
+                            aria-label={`Delete ${title}`}
+                            title="Delete note"
+                            onSelect={(event) => {
+                              // The menu stays open, so several notes can go one after another.
+                              event.preventDefault()
+                              handleDelete(file)
+                            }}
+                          >
+                            <TrashIcon />
+                          </DropdownMenuItem>
+                        </div>
+                      )
+                    })}
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
@@ -259,15 +280,6 @@ function NotesEditor({
                       Add notes from a backup…
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={!canDeleteActive}
-                    onSelect={() => setDeletingId(workspace.activeId)}
-                  >
-                    <TrashIcon data-icon="inline-start" />
-                    Delete note
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -313,6 +325,25 @@ function NotesEditor({
           </Button>
         </div>
       )}
+      {lastDeleted && (
+        <div role="status" className="flex shrink-0 items-center gap-2 text-xs">
+          <span className="min-w-0 flex-1 truncate">
+            “{getNoteTitle(lastDeleted.content, lastDeleted.file.name)}” deleted.
+          </span>
+          <Button type="button" variant="outline" size="xs" onClick={handleUndoDelete}>
+            Undo
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Dismiss message"
+            onClick={() => setDeletedNotes([])}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      )}
       {importMessage && (
         <div role="status" className="flex shrink-0 items-center gap-2 text-xs">
           <span className="min-w-0 flex-1">{importMessage}</span>
@@ -343,34 +374,6 @@ function NotesEditor({
           </div>
         </div>
       )}
-
-      <Dialog open={deletingFile !== undefined} onOpenChange={() => setDeletingId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete note?</DialogTitle>
-            <DialogDescription>
-              {deletingFile &&
-                `“${getNoteTitle(workspace.contents[deletingFile.id] ?? '', deletingFile.name)}” will be deleted. This cannot be undone.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={() => setDeletingId(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                if (deletingFile) session.deleteNote(deletingFile.id)
-                setDeletingId(null)
-              }}
-            >
-              Delete note
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Tabs>
   )
 }

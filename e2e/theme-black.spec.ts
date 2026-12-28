@@ -60,7 +60,7 @@ async function backgroundColor(page: Page, selector: string): Promise<string> {
 }
 
 async function selectTheme(page: Page, label: 'Black' | 'Neutral') {
-  await page.getByRole('button', { name: 'Tema seç' }).click()
+  await page.getByRole('button', { name: 'Choose theme' }).click()
   await page.getByRole('menuitemradio', { name: label }).click()
 }
 
@@ -72,7 +72,7 @@ test('black theme paints the page and panel surfaces pure black', async ({ page 
   await page.goto('/')
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'black')
-  await expect(page.getByRole('button', { name: 'Notes panelini kapat' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close Notes panel' })).toBeVisible()
 
   expect((await themeToken(page, '--background')).toLowerCase()).toBe('#000000')
   expect((await themeToken(page, '--card')).toLowerCase()).toBe('#000000')

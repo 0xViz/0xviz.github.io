@@ -162,13 +162,13 @@ export function WorkspaceSwitcher({
             size="sm"
             variant="outline"
             className={cn('shrink-0 px-1.75', shellButtonClass())}
-            aria-label="Yeni çalışma alanı ekle"
+            aria-label="Add workspace"
             onClick={onCreate}
           >
             <PlusIcon />
           </Button>
         </TooltipTrigger>
-        <TooltipContent collisionPadding={16}>Yeni çalışma alanı ekle</TooltipContent>
+        <TooltipContent collisionPadding={16}>Add workspace</TooltipContent>
       </Tooltip>
       <Dialog open={deleting !== null} onOpenChange={() => setDeleting(null)}>
         <DialogContent>

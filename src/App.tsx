@@ -763,7 +763,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                           variant="ghost"
                           size="icon-xs"
                           className="panel-close cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100"
-                          aria-label={`${panel.title} panelini kapat`}
+                          aria-label={`Close ${panel.title} panel`}
                           onClick={() => handleRemovePanel(panel.id)}
                         >
                           <XIcon />
@@ -785,7 +785,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
 
             {mounted && visiblePanels.length === 0 && (
               <p className="mx-auto my-8 text-center text-sm text-muted-foreground">
-                Widget eklemek için üstteki Widgets menüsünü kullan
+                Use the Widgets menu above to add a widget
               </p>
             )}
           </div>

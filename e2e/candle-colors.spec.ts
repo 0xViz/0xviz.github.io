@@ -950,7 +950,7 @@ test.describe('candle part appearance (#274)', () => {
     // Colors and which parts are drawn belong to the theme they were saved in. A theme switch never
     // rewrites the preference.
     for (const theme of ['Black', 'Cream', 'Neutral']) {
-      await page.getByRole('button', { name: 'Tema seç' }).click()
+      await page.getByRole('button', { name: 'Choose theme' }).click()
       await page.getByRole('menuitemradio', { name: theme }).click()
       await expectAppliedOptions(
         page,
@@ -964,7 +964,7 @@ test.describe('candle part appearance (#274)', () => {
     await page.getByRole('button', { name: 'Workspace 2', exact: true }).click()
     await waitForChart(page, PANEL_WORKSPACE_2)
     await expectAppliedOptions(page, PANEL_WORKSPACE_2, defaultOptions())
-    await page.getByRole('button', { name: 'Widget ekle' }).click()
+    await page.getByRole('button', { name: 'Add widget' }).click()
     await page.getByRole('menuitem', { name: 'Perp Chart', exact: true }).click()
     await expect(page.getByTestId('btc-perp-chart')).toHaveCount(2)
     const newChart = page.getByTestId('btc-perp-chart').nth(1)

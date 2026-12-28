@@ -100,7 +100,7 @@ function workspaceButton(page: Page, index: number) {
 }
 
 function addWorkspaceButton(page: Page) {
-  return page.getByRole('button', { name: 'Yeni çalışma alanı ekle' })
+  return page.getByRole('button', { name: 'Add workspace' })
 }
 
 function notesTextarea(page: Page) {

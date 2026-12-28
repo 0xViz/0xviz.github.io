@@ -116,15 +116,15 @@ function workspaceButton(page: Page, index: number) {
 }
 
 function addWorkspaceButton(page: Page) {
-  return page.getByRole('button', { name: 'Yeni çalışma alanı ekle' })
+  return page.getByRole('button', { name: 'Add workspace' })
 }
 
 function emptyWorkspaceHint(page: Page) {
-  return page.getByText('Widget eklemek için üstteki Widgets menüsünü kullan')
+  return page.getByText('Use the Widgets menu above to add a widget')
 }
 
 function panelCloseButton(page: Page, title: string) {
-  return page.getByRole('button', { name: `${title} panelini kapat` })
+  return page.getByRole('button', { name: `Close ${title} panel` })
 }
 
 function notesTextarea(page: Page) {
@@ -139,7 +139,7 @@ async function rowHeight(page: Page): Promise<number> {
 }
 
 async function addWidget(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Widget ekle' }).click()
+  await page.getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: title }).click()
 }
 
@@ -403,7 +403,7 @@ test('many workspaces keep the right-side header controls reachable', async ({ p
   await expect(addWorkspaceButton(page)).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Go to Screen 1' })).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Go to Screen 5' })).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Widget ekle' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Add widget' })).toBeInViewport()
   await expect(page.getByRole('button', { name: /Screen Lock/ })).toBeInViewport()
 
   // The icon strip scrolls inside its bounded width; the last workspace stays reachable.
@@ -440,8 +440,8 @@ for (const width of [375, 600]) {
     await page.goto('/')
     await expect(workspaceButton(page, 1)).toHaveAttribute('aria-pressed', 'true')
 
-    const themeButton = page.getByRole('button', { name: 'Tema seç' })
-    const widgetsButton = page.getByRole('button', { name: 'Widget ekle' })
+    const themeButton = page.getByRole('button', { name: 'Choose theme' })
+    const widgetsButton = page.getByRole('button', { name: 'Add widget' })
     const screenLockButton = page.getByRole('button', { name: /Screen Lock/ })
     const screenButtons = Array.from({ length: 5 }, (_, index) =>
       page.getByRole('button', { name: `Go to Screen ${index + 1}` }),

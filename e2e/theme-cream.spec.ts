@@ -164,7 +164,7 @@ async function headerLayout(page: Page) {
 }
 
 async function selectTheme(page: Page, label: string) {
-  await page.getByRole('button', { name: 'Tema seç' }).click()
+  await page.getByRole('button', { name: 'Choose theme' }).click()
   await page.getByRole('menuitemradio', { name: label }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', label.toLowerCase())
 }
@@ -177,10 +177,10 @@ test('cream is a warm light palette with dark readable text and visible edges', 
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'neutral')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-  await expect(page.getByRole('button', { name: 'Notes panelini kapat' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close Notes panel' })).toBeVisible()
 
   // Existing themes stay in the menu, and Cream is a radio item of the same menu.
-  await page.getByRole('button', { name: 'Tema seç' }).click()
+  await page.getByRole('button', { name: 'Choose theme' }).click()
   const themeItems = page.getByRole('menuitemradio')
   await expect(themeItems).toHaveCount(7)
   await expect(themeItems).toHaveText([
@@ -281,7 +281,7 @@ test('cream is a warm light palette with dark readable text and visible edges', 
   }
 
   // Menus (popover) are a light surface with dark text, not a dark fragment.
-  await page.getByRole('button', { name: 'Tema seç' }).click()
+  await page.getByRole('button', { name: 'Choose theme' }).click()
   const menuSurface = await paint(page, [
     await page.evaluate(
       () => getComputedStyle(document.querySelector('[data-slot="dropdown-menu-content"]')!).backgroundColor,
@@ -387,7 +387,7 @@ test('switching to Cream keeps the header geometry identical', async ({ page }) 
   // header/child/button boxes and font/gap/padding metrics at a wide and a wrapped viewport.
   for (const width of [1440, 600]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(page.getByRole('button', { name: 'Notes panelini kapat' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Close Notes panel' })).toBeVisible()
     const neutral = await headerLayout(page)
     const neutralPanel = await panelLayout(page)
     await selectTheme(page, 'Cream')
@@ -403,7 +403,7 @@ test('cream is selectable with the keyboard', async ({ page }) => {
   await seedLocalStorage(page, { [WORKSPACE_STORAGE_KEY]: twoWorkspacePayload })
   await page.goto('/')
 
-  const trigger = page.getByRole('button', { name: 'Tema seç' })
+  const trigger = page.getByRole('button', { name: 'Choose theme' })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()

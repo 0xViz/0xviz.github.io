@@ -6,6 +6,7 @@ import {
   readStoredNotes,
   saveNotesWorkspace,
   updateNoteContent,
+  type NoteFile,
   type NotesWorkspace,
 } from '../notesStorage.ts'
 import { prepareNotesImport, type BackupNote } from './notesBackup.ts'
@@ -138,9 +139,18 @@ export function createNotesSession(workspaceId: string, initial: NotesWorkspace)
       const { file, content } = createNoteFile(latest().files)
       changeLibrary(`add:${file.id}`, (workspace) => addNotes(workspace, [{ file, content }]))
     },
+    /** Deleting the only note leaves a new empty one. */
     deleteNote(fileId: string) {
+      const { files } = latest()
+      if (files.length === 1 && files[0]!.id === fileId) this.createNote()
       pending.delete(`content:${fileId}`)
+      pending.delete(`add:${fileId}`)
       changeLibrary(`delete:${fileId}`, (workspace) => deleteNoteFile(workspace, fileId) ?? workspace)
+    },
+    /** Undoes `deleteNote` and shows the note again. */
+    restoreNote(note: { file: NoteFile; content: string }) {
+      pending.delete(`delete:${note.file.id}`)
+      changeLibrary(`add:${note.file.id}`, (workspace) => addNotes(workspace, [note]))
     },
     /** Adds the notes that are not here yet and returns how many. Existing notes never change. */
     importNotes(notes: BackupNote[]): number {

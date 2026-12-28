@@ -49,7 +49,7 @@ async function openNotes(page: Page, notes = twoNotes) {
 const textarea = (page: Page) => page.locator('.panel-body textarea')
 async function chooseInMenu(page: Page, name: string | RegExp) {
   await page.getByRole('button', { name: 'Notes menu' }).click()
-  await page.getByRole('menuitem', { name }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
 }
 const storedNotes = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key) ?? '', NOTES_KEY)
@@ -71,19 +71,40 @@ test('two tabs on one workspace keep both edits', async ({ page, context }) => {
   await expect(textarea(page)).toHaveValue(/from tab two/)
 })
 
-test('deleting a note asks first', async ({ page }) => {
+test('one click deletes a note and Undo brings it back', async ({ page }) => {
   await openNotes(page)
-  const dialog = page.getByRole('dialog', { name: 'Delete note?' })
-  await chooseInMenu(page, 'Delete note')
-  await expect(dialog).toContainText('Alpha')
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
-  expect(await storedNotes(page)).toContain('# Alpha')
-
-  await chooseInMenu(page, 'Delete note')
-  await dialog.getByRole('button', { name: 'Delete note' }).click()
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await chooseInMenu(page, 'Delete Alpha')
   await expect(textarea(page)).toHaveValue('# Beta')
+  await expect(page.getByText('deleted.')).toContainText('“Alpha” deleted.')
   expect(await storedNotes(page)).not.toContain('# Alpha')
+
+  // The menu stays open. The last note goes too and leaves an empty one.
+  await page.getByRole('menuitem', { name: 'Delete Beta' }).click()
+  await expect(textarea(page)).toHaveValue(/^# untitled-1/)
+  expect(await storedNotes(page)).not.toContain('# Beta')
+
+  await page.keyboard.press('Escape')
+  await undo.click()
+  await expect(textarea(page)).toHaveValue('# Beta')
+  await undo.click()
+  await expect(textarea(page)).toHaveValue('# Alpha')
+  await expect(undo).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('tab', { name: 'Alpha' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Beta' })).toBeVisible()
+})
+
+test('a bundled note can be deleted and stays deleted', async ({ page }) => {
+  const bundled = JSON.parse(twoNotes)
+  bundled.files[0].source = 'bundled'
+  await openNotes(page, JSON.stringify(bundled))
+  await chooseInMenu(page, 'Delete Alpha')
+  await page.keyboard.press('Escape')
+  await expect(textarea(page)).toHaveValue('# Beta')
+  await page.reload()
+  await expect(textarea(page)).toHaveValue('# Beta')
+  await expect(page.getByRole('tab', { name: 'Alpha' })).toHaveCount(0)
 })
 
 test('a full storage is reported and the text is saved once there is room', async ({ page }) => {
@@ -129,8 +150,8 @@ test('a backup brings deleted notes back', async ({ page }) => {
   await chooseInMenu(page, /Download/)
   const backup = await (await download).path()
 
-  await chooseInMenu(page, 'Delete note')
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click()
+  await chooseInMenu(page, 'Delete Alpha')
+  await page.keyboard.press('Escape')
   await page.getByLabel('Notes backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',

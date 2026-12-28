@@ -103,7 +103,7 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
                 variant="outline"
                 size="icon-sm"
                 className={shellButtonClass()}
-                aria-label="Tema seç"
+                aria-label="Choose theme"
               >
                 <PaletteIcon />
               </Button>
