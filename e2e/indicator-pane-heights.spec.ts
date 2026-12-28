@@ -118,3 +118,17 @@ test('a small chart keeps every pane visible', async ({ page }) => {
   for (const height of [liquidations, rsi, distance]) expect(height).toBeGreaterThan(15)
   expect(candlePane).toBeGreaterThan(rsi * 2)
 })
+
+test('a connection notice covers no height of the chart', async ({ page }) => {
+  await openChart(page, 'bottom')
+  const chart = page.getByTestId('btc-perp-chart')
+  await expect(chart).toHaveAttribute('aria-hidden', 'false')
+  await expect(page.getByTestId('chart-notices')).toHaveCount(0)
+  const height = (await chart.boundingBox())?.height
+
+  await page.routeWebSocket(/\/api\/ws\//, (socket) => void socket.close())
+  await page.reload()
+  await expect(page.getByTestId('chart-notices')).toContainText('Live reconnecting…')
+  await expect(chart).toHaveAttribute('aria-hidden', 'false')
+  expect((await chart.boundingBox())?.height).toBe(height)
+})
