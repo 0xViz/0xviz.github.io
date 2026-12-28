@@ -49,7 +49,8 @@ export function StatTrendLine({ points, value, falling, hovered, onHover }: Stat
       onPointerLeave={() => onHover(null)}
     >
       {end && path && (
-        <svg width={width} height={height} className="block">
+        // Half as strong as the change above it, so the number is read first.
+        <svg width={width} height={height} className="block opacity-50">
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="currentColor" stopOpacity="0.25" />
@@ -74,7 +75,6 @@ export function StatTrendLine({ points, value, falling, hovered, onHover }: Stat
               x2={marked.x}
               y2={height}
               className="stroke-muted-foreground"
-              strokeOpacity="0.5"
             />
           )}
           <circle
