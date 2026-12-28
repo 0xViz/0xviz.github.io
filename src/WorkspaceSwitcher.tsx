@@ -5,10 +5,28 @@ import {
   PanelsTopLeftIcon,
   PlusIcon,
   SquareDashedIcon,
+  TrashIcon,
+  Undo2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { loadDeletedWorkspaces } from '@/lib/deletedWorkspaces'
 import { cn } from '@/lib/utils'
 import { NameInput } from './NameInput'
 import { shellButtonClass } from './shellButtonClass'
@@ -24,16 +42,20 @@ const WORKSPACE_ICONS = [
   SquareDashedIcon,
 ] as const
 
+const MAX_SHOWN_DELETED = 5
+
 type WorkspaceSwitcherProps = {
   workspaces: readonly { id: string; name?: string }[]
   activeWorkspaceId: string
   onSelect: (workspaceId: string) => void
   onRename: (workspaceId: string, name: string) => void
   onCreate: () => void
+  onDelete: (workspaceId: string) => void
+  onRestore: (workspaceId: string) => void
 }
 
 /**
- * Minimal header workspace switcher: icon-only buttons (the name is in the tooltip, a double click edits it) plus a `+`
+ * Minimal header workspace switcher: icon-only buttons (the name is in the tooltip, a double click edits it, a right click deletes or restores) plus a `+`
  * button that creates and activates a new empty workspace. Sizing matches the other header
  * controls (`Button size="sm"`).
  *
@@ -47,8 +69,12 @@ export function WorkspaceSwitcher({
   onSelect,
   onRename,
   onCreate,
+  onDelete,
+  onRestore,
 }: WorkspaceSwitcherProps) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null)
+  const [deletedWorkspaces, setDeletedWorkspaces] = useState<{ id: string; name?: string }[]>([])
 
   return (
     <div className="flex min-w-0 items-center gap-1" role="group" aria-label="Workspaces">
@@ -63,44 +89,69 @@ export function WorkspaceSwitcher({
           const isActive = workspaceId === activeWorkspaceId
 
           return (
-            <Popover
+            <ContextMenu
               key={workspaceId}
-              open={renamingId === workspaceId}
               onOpenChange={(open) => {
-                if (!open) setRenamingId(null)
+                if (open) setDeletedWorkspaces(loadDeletedWorkspaces().slice(0, MAX_SHOWN_DELETED))
               }}
             >
-              <Tooltip>
-                <PopoverAnchor asChild>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={isActive ? 'secondary' : 'outline'}
-                      aria-pressed={isActive}
-                      aria-label={label}
-                      className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
-                      onClick={() => onSelect(workspaceId)}
-                      onDoubleClick={() => setRenamingId(workspaceId)}
-                    >
-                      <Icon />
-                    </Button>
-                  </TooltipTrigger>
-                </PopoverAnchor>
-                <TooltipContent collisionPadding={16}>{label}</TooltipContent>
-              </Tooltip>
-              <PopoverContent align="start" className="w-48 p-1.5" aria-label="Rename workspace">
-                <NameInput
-                  aria-label="Workspace name"
-                  name={name ?? ''}
-                  defaultName={defaultName}
-                  onSubmit={(next) => {
-                    onRename(workspaceId, next)
-                    setRenamingId(null)
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+              <Popover
+                open={renamingId === workspaceId}
+                onOpenChange={(open) => {
+                  if (!open) setRenamingId(null)
+                }}
+              >
+                <Tooltip>
+                  <PopoverAnchor asChild>
+                    <TooltipTrigger asChild>
+                      <ContextMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={isActive ? 'secondary' : 'outline'}
+                          aria-pressed={isActive}
+                          aria-label={label}
+                          className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
+                          onClick={() => onSelect(workspaceId)}
+                          onDoubleClick={() => setRenamingId(workspaceId)}
+                        >
+                          <Icon />
+                        </Button>
+                      </ContextMenuTrigger>
+                    </TooltipTrigger>
+                  </PopoverAnchor>
+                  <TooltipContent collisionPadding={16}>{label}</TooltipContent>
+                </Tooltip>
+                <PopoverContent align="start" className="w-48 p-1.5" aria-label="Rename workspace">
+                  <NameInput
+                    aria-label="Workspace name"
+                    name={name ?? ''}
+                    defaultName={defaultName}
+                    onSubmit={(next) => {
+                      onRename(workspaceId, next)
+                      setRenamingId(null)
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+              <ContextMenuContent className="w-auto min-w-0">
+                <ContextMenuItem
+                  variant="destructive"
+                  disabled={workspaces.length === 1}
+                  onSelect={() => setDeleting({ id: workspaceId, label })}
+                >
+                  <TrashIcon />
+                  Delete {label}
+                </ContextMenuItem>
+                {deletedWorkspaces.length > 0 && <ContextMenuSeparator />}
+                {deletedWorkspaces.map((deleted) => (
+                  <ContextMenuItem key={deleted.id} onSelect={() => onRestore(deleted.id)}>
+                    <Undo2Icon />
+                    Restore {deleted.name}
+                  </ContextMenuItem>
+                ))}
+              </ContextMenuContent>
+            </ContextMenu>
           )
         })}
       </div>
@@ -119,6 +170,33 @@ export function WorkspaceSwitcher({
         </TooltipTrigger>
         <TooltipContent collisionPadding={16}>Yeni çalışma alanı ekle</TooltipContent>
       </Tooltip>
+      <Dialog open={deleting !== null} onOpenChange={() => setDeleting(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete workspace?</DialogTitle>
+            <DialogDescription>
+              “{deleting?.label}” is removed with its charts, drawings and notes. To bring it back,
+              right-click any workspace and choose Restore.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" size="sm" onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                if (deleting) onDelete(deleting.id)
+                setDeleting(null)
+              }}
+            >
+              Delete workspace
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

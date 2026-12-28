@@ -29,6 +29,8 @@ import {
   appendPanel,
   appendPanelClone,
   createWorkspace,
+  deleteWorkspace,
+  restoreDeletedWorkspace,
   lgLayoutEqual,
   loadWorkspaces,
   reloadWorkspaces,
@@ -541,6 +543,14 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     setWorkspaces((prev) => saveWorkspaceChangeOrKeepPrevious(prev, createWorkspace(prev)))
   }, [])
 
+  const handleDeleteWorkspace = useCallback((workspaceId: string) => {
+    setWorkspaces((prev) => deleteWorkspace(prev, workspaceId))
+  }, [])
+
+  const handleRestoreWorkspace = useCallback((workspaceId: string) => {
+    setWorkspaces((prev) => restoreDeletedWorkspace(prev, workspaceId))
+  }, [])
+
   const handleRenameWorkspace = useCallback((workspaceId: string, name: string) => {
     setWorkspaces((prev) =>
       saveWorkspaceChangeOrKeepPrevious(prev, renameWorkspace(prev, workspaceId, name)),
@@ -655,6 +665,8 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
             onSelect={handleSelectWorkspace}
             onRename={handleRenameWorkspace}
             onCreate={handleCreateWorkspace}
+            onDelete={handleDeleteWorkspace}
+            onRestore={handleRestoreWorkspace}
           />
         </div>
 

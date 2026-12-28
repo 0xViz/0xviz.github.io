@@ -85,7 +85,7 @@ export function sanitizeScreenNames(value: unknown): ScreenNames | undefined {
   return Object.keys(names).length > 0 ? names : undefined
 }
 
-function parseSnapshot(value: unknown): WorkspaceSnapshot | null {
+export function parseSnapshot(value: unknown): WorkspaceSnapshot | null {
   if (!isRecord(value)) return null
   if (typeof value.id !== 'string' || value.id.length === 0) return null
   if (!Array.isArray(value.activePanels)) return null
@@ -244,6 +244,25 @@ export function addWorkspace<T extends WorkspaceHasId>(
     ...collection,
     activeWorkspaceId: workspace.id,
     workspaces: [...collection.workspaces, workspace],
+  }
+}
+
+/** Removes a workspace; the last one stays. A removed active workspace hands over to its neighbor. */
+export function removeWorkspace<T extends WorkspaceHasId>(
+  collection: WorkspaceCollection<T>,
+  workspaceId: string,
+): WorkspaceCollection<T> {
+  const index = collection.workspaces.findIndex((workspace) => workspace.id === workspaceId)
+  if (index === -1 || collection.workspaces.length === 1) return collection
+
+  const workspaces = collection.workspaces.filter((workspace) => workspace.id !== workspaceId)
+  return {
+    ...collection,
+    activeWorkspaceId:
+      collection.activeWorkspaceId === workspaceId
+        ? workspaces[Math.max(0, index - 1)].id
+        : collection.activeWorkspaceId,
+    workspaces,
   }
 }
 

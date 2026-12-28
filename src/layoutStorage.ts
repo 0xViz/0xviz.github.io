@@ -10,6 +10,12 @@ import {
 import { COLS } from './breakpoints'
 import { placeClone } from './lib/clonePanel'
 import {
+  forgetDeletedWorkspace,
+  loadDeletedWorkspaces,
+  rememberDeletedWorkspace,
+} from './lib/deletedWorkspaces'
+import { addWorkspace, removeWorkspace } from './lib/workspaceModel'
+import {
   WORKSPACE_STORAGE_KEY,
   adoptExternalWorkspaces,
   createWorkspaceStorage,
@@ -17,6 +23,7 @@ import {
   renameScreen as renameScreenInStore,
   renameWorkspace as renameWorkspaceInStore,
   saveWorkspaceChange,
+  storeToStoredCollection,
   selectWorkspace as selectWorkspaceInStore,
   updateWorkspaceState as updateWorkspaceStateInStore,
   type WorkspaceState,
@@ -44,6 +51,7 @@ const workspaceStorage = createWorkspaceStorage({
   lookupPanelGrid: (instanceId) => resolvePanelInstance(instanceId)?.grid,
   defaultPanelIds: DEFAULT_ACTIVE_PANELS,
   storageKey: WORKSPACE_STORAGE_KEY,
+  deletedWorkspaceIds: () => new Set(loadDeletedWorkspaces().map((entry) => entry.id)),
 })
 
 /**
@@ -139,6 +147,46 @@ export function selectWorkspace(store: WorkspaceStore, workspaceId: string): Wor
 /** Creates a new empty workspace and activates it immediately. */
 export function createWorkspace(store: WorkspaceStore, workspaceId?: string): WorkspaceStore {
   return createWorkspaceInStore(store, workspaceStorage.emptyState, workspaceId)
+}
+
+/**
+ * Deletes a workspace but remembers it, so it can come back with its panels, drawings and notes:
+ * those stay stored under their own ids. The last workspace cannot be deleted.
+ */
+export function deleteWorkspace(store: WorkspaceStore, workspaceId: string): WorkspaceStore {
+  const next = removeWorkspace(store, workspaceId)
+  const index = store.workspaces.findIndex((entry) => entry.id === workspaceId)
+  if (next === store) return store
+  const snapshot = storeToStoredCollection(store).workspaces[index]
+  try {
+    // First, so the other tabs already know when they see the new list.
+    rememberDeletedWorkspace({ ...snapshot, name: snapshot.name ?? `Workspace ${index + 1}` })
+  } catch {
+    return store
+  }
+  const saved = saveWorkspaceChangeOrKeepPrevious(store, next)
+  if (saved === store) forgetDeletedWorkspace(workspaceId)
+  return saved
+}
+
+/** Brings a deleted workspace back as the last one and shows it. */
+export function restoreDeletedWorkspace(
+  store: WorkspaceStore,
+  workspaceId: string,
+): WorkspaceStore {
+  const snapshot = loadDeletedWorkspaces().find((entry) => entry.id === workspaceId)
+  if (!snapshot) return store
+  try {
+    forgetDeletedWorkspace(workspaceId)
+    // The stored default name is only for the menu; its number can belong to another one by now.
+    const name = /^Workspace \d+$/.test(snapshot.name ?? '') ? undefined : snapshot.name
+    const next = addWorkspace(store, workspaceStorage.restore({ ...snapshot, name }))
+    saveWorkspaces(next)
+    return next
+  } catch {
+    rememberDeletedWorkspace(snapshot)
+    return store
+  }
 }
 
 /** Applies a state change to exactly one workspace; other workspaces keep their identity. */
