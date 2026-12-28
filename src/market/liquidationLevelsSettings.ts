@@ -4,10 +4,12 @@
  * The profile is a bar / fill object: each direction owns one shared
  * Color + Opacity pair (never a stroke width or a Line/Dot style), plus one bar
  * extent control — how far a bar may reach left from the pane's right edge,
- * exactly like the FRVP histogram's max width. The defaults come from the
- * shared semantic pair (long = green, short = red), which is what makes the two
- * sides readable in every theme; the user may restyle them because a bar drawn
- * over candles is a legibility preference, not a meaning change.
+ * exactly like the FRVP histogram's max width.
+ *
+ * The liquidation profile is gray: only a bar worth at least `minHighlightUsd`
+ * gets its side color (the shared semantic pair, long = green, short = red). Its
+ * cumulative line has a color of its own and never follows the filter. The
+ * trigger-order profiles have neither, and always show the side colors.
  */
 import {
   MARKET_SEMANTIC_NEGATIVE_COLOR,
@@ -16,6 +18,7 @@ import {
 import {
   clampMarketStyleOpacityPercent,
   isMarketStyleHexColor,
+  MARKET_STYLE_PALETTE,
 } from './marketStylePalette.ts'
 
 /** Default bar opacity: readable over candles without hiding them. */
@@ -23,6 +26,9 @@ export const LIQUIDATION_LEVELS_DEFAULT_OPACITY_PERCENT = 60
 
 /** Default bar extent as a share of the CANDLE pane plot width. */
 export const LIQUIDATION_LEVELS_DEFAULT_MAX_WIDTH_PERCENT = 10
+
+/** A bar is one pixel row of the pane, so its USD value grows when the chart is zoomed out. */
+export const LIQUIDATION_LEVELS_DEFAULT_MIN_HIGHLIGHT_USD = 1_000_000
 
 export const LIQUIDATION_LEVELS_MIN_WIDTH_PERCENT = 5
 export const LIQUIDATION_LEVELS_MAX_WIDTH_PERCENT = 100
@@ -35,6 +41,14 @@ export interface LiquidationLevelsSettings {
   /** Short positions (negative size) are red by default. */
   shortColor: string
   shortOpacityPercent: number
+  /** Bars below the filter (liquidation kind only). */
+  neutralColor: string
+  neutralOpacityPercent: number
+  /** Smallest USD value of a bar that gets its side color; 0 colors all (liquidation kind only). */
+  minHighlightUsd: number
+  /** Cumulative line, both sides (liquidation kind only). */
+  cumulativeColor: string
+  cumulativeOpacityPercent: number
   /** Bar extent, in percent of the candle pane's plot width (5–100). */
   maxWidthPercent: number
   /**
@@ -54,6 +68,11 @@ export const DEFAULT_LIQUIDATION_LEVELS_SETTINGS: LiquidationLevelsSettings = {
   longOpacityPercent: LIQUIDATION_LEVELS_DEFAULT_OPACITY_PERCENT,
   shortColor: MARKET_SEMANTIC_NEGATIVE_COLOR,
   shortOpacityPercent: LIQUIDATION_LEVELS_DEFAULT_OPACITY_PERCENT,
+  neutralColor: MARKET_STYLE_PALETTE.medium,
+  neutralOpacityPercent: 40,
+  minHighlightUsd: LIQUIDATION_LEVELS_DEFAULT_MIN_HIGHLIGHT_USD,
+  cumulativeColor: MARKET_STYLE_PALETTE.medium,
+  cumulativeOpacityPercent: 40,
   maxWidthPercent: LIQUIDATION_LEVELS_DEFAULT_MAX_WIDTH_PERCENT,
   showCumulativeLine: true,
   showSymmetricReadout: true,
@@ -77,25 +96,37 @@ export function sanitizeLiquidationLevelsSettings(
     return { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
   }
   const record = value as Record<string, unknown>
-  const longColor = isMarketStyleHexColor(record.longColor)
-    ? record.longColor
-    : DEFAULT_LIQUIDATION_LEVELS_SETTINGS.longColor
-  const shortColor = isMarketStyleHexColor(record.shortColor)
-    ? record.shortColor
-    : DEFAULT_LIQUIDATION_LEVELS_SETTINGS.shortColor
-  const longOpacity =
-    typeof record.longOpacityPercent === 'number'
-      ? clampMarketStyleOpacityPercent(record.longOpacityPercent)
-      : DEFAULT_LIQUIDATION_LEVELS_SETTINGS.longOpacityPercent
-  const shortOpacity =
-    typeof record.shortOpacityPercent === 'number'
-      ? clampMarketStyleOpacityPercent(record.shortOpacityPercent)
-      : DEFAULT_LIQUIDATION_LEVELS_SETTINGS.shortOpacityPercent
+  const color = (key: 'longColor' | 'shortColor' | 'neutralColor' | 'cumulativeColor') => {
+    const field = record[key]
+    return isMarketStyleHexColor(field) ? field : DEFAULT_LIQUIDATION_LEVELS_SETTINGS[key]
+  }
+  const opacity = (
+    key:
+      | 'longOpacityPercent'
+      | 'shortOpacityPercent'
+      | 'neutralOpacityPercent'
+      | 'cumulativeOpacityPercent',
+  ) => {
+    const field = record[key]
+    return typeof field === 'number'
+      ? clampMarketStyleOpacityPercent(field)
+      : DEFAULT_LIQUIDATION_LEVELS_SETTINGS[key]
+  }
   return {
-    longColor,
-    longOpacityPercent: longOpacity,
-    shortColor,
-    shortOpacityPercent: shortOpacity,
+    longColor: color('longColor'),
+    longOpacityPercent: opacity('longOpacityPercent'),
+    shortColor: color('shortColor'),
+    shortOpacityPercent: opacity('shortOpacityPercent'),
+    neutralColor: color('neutralColor'),
+    neutralOpacityPercent: opacity('neutralOpacityPercent'),
+    minHighlightUsd:
+      typeof record.minHighlightUsd === 'number' &&
+      Number.isFinite(record.minHighlightUsd) &&
+      record.minHighlightUsd >= 0
+        ? record.minHighlightUsd
+        : DEFAULT_LIQUIDATION_LEVELS_SETTINGS.minHighlightUsd,
+    cumulativeColor: color('cumulativeColor'),
+    cumulativeOpacityPercent: opacity('cumulativeOpacityPercent'),
     maxWidthPercent: sanitizeLiquidationLevelsMaxWidthPercent(record.maxWidthPercent),
     showCumulativeLine:
       typeof record.showCumulativeLine === 'boolean'
@@ -131,6 +162,11 @@ export function liquidationLevelsSettingsEqual(
     a.longOpacityPercent === b.longOpacityPercent &&
     a.shortColor === b.shortColor &&
     a.shortOpacityPercent === b.shortOpacityPercent &&
+    a.neutralColor === b.neutralColor &&
+    a.neutralOpacityPercent === b.neutralOpacityPercent &&
+    a.minHighlightUsd === b.minHighlightUsd &&
+    a.cumulativeColor === b.cumulativeColor &&
+    a.cumulativeOpacityPercent === b.cumulativeOpacityPercent &&
     a.maxWidthPercent === b.maxWidthPercent &&
     a.showCumulativeLine === b.showCumulativeLine &&
     a.showSymmetricReadout === b.showSymmetricReadout

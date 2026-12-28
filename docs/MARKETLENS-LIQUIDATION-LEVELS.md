@@ -95,6 +95,8 @@ Trigger orders are not guaranteed executable liquidity and the tooltip never cla
 
 - Bars are anchored to the **right edge of the candle pane's plot area** and always extend **left**;
   they are never drawn in the browser window, the RSI pane or the Aggregated Liquidations pane.
+- The liquidation profile and its cumulative line are gray. A bar worth at least the **Filter (USD)**
+  setting (default 1,000,000; 0 = every bar) gets its side color, as described next.
 - Long positions (positive size) are **green** `#22C55E`, short positions (negative size) are **red**
   `#EF4444` — the shared semantic pair (`marketSemanticColors.ts`) — at 60 % opacity by default. The
   two trigger-order profiles use the same pair for "closes a long" (green) and "closes a short" (red)

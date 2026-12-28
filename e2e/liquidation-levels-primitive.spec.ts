@@ -65,11 +65,6 @@ const SPOT = 116
 /** Cumulative line cap as a share of the plot width (the documented 1/15). */
 const ALLOWANCE = 1 / 15
 
-const isGreen = (stroke: LineStroke): boolean =>
-  /22c55e|34,\s?197,\s?94/i.test(stroke.style)
-const isRed = (stroke: LineStroke): boolean =>
-  /ef4444|239,\s?68,\s?68/i.test(stroke.style)
-
 async function openHarness(page: Page): Promise<void> {
   await page.goto('/e2e/fixtures/liquidation-levels-primitive.html')
   await expect
@@ -165,8 +160,8 @@ test.describe('liquidation level primitive — cumulative line', () => {
     const { stats: seeded, strokes } = await seedCumulative(page)
     // Two lines and no marker: nothing is hovered.
     expect(strokes.length).toBe(2)
-    const long = strokes.find(isGreen)
-    const short = strokes.find(isRed)
+    // Both sides have one color; the long side is drawn first.
+    const [long, short] = strokes
     expect(long, 'a long cumulative line').toBeTruthy()
     expect(short, 'a short cumulative line').toBeTruthy()
 
@@ -204,10 +199,10 @@ test.describe('liquidation level primitive — cumulative line', () => {
     expect(Math.abs((short?.points[2].x ?? 0) - plotWidth)).toBeLessThanOrEqual(1)
     expect(Math.abs((short?.points[2].y ?? 0) - (spotY ?? 0))).toBeLessThanOrEqual(1)
 
-    // One CSS pixel stroke on both sides, at 50 % opacity.
+    // One CSS pixel stroke on both sides, in the color of the line.
     for (const stroke of strokes) {
       expect(stroke.lineWidthCss).toBe(1)
-      expect(stroke.style).toMatch(/^rgba\((34, 197, 94|239, 68, 68), 0\.5\)$/)
+      expect(stroke.style).toBe('rgba(163, 163, 163, 0.4)')
     }
   })
 
