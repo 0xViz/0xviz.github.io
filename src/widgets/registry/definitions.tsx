@@ -1,8 +1,10 @@
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
+import { StatCardPanel } from '@/StatCardPanel'
 import {
   BTC_USDM_KLINE_CHANNELS,
   HYPERLIQUID_BTC_KLINE_CHANNELS,
 } from '@/market/types'
+import { perpTickerChannel, TICKER_EXCHANGE_OPTIONS } from '@/market/perpTicker'
 import { MarketTimesPanel } from '@/MarketTimesPanel'
 import { NotesPanel } from '@/NotesPanel'
 import type { WidgetDefinition, WidgetInstanceProps } from '@/widgets/registry/types'
@@ -63,6 +65,25 @@ export const WIDGET_REGISTRY = [
         ...Object.values(BTC_USDM_KLINE_CHANNELS),
         ...Object.values(HYPERLIQUID_BTC_KLINE_CHANNELS),
       ],
+    },
+  },
+  {
+    id: 'stat-card',
+    title: 'Stat Card',
+    description: 'BTC price · 24h change',
+    component: StatCardPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 5, h: 6, minW: 5, minH: 6 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    data: {
+      kind: 'query-and-stream',
+      queries: ['candles'],
+      channels: TICKER_EXCHANGE_OPTIONS.map(({ value }) => perpTickerChannel(value)),
     },
   },
 ] as const satisfies readonly WidgetDefinition[]
