@@ -1,7 +1,11 @@
 # Deploy and rollback — Mac development, production-only VPS
 
 Issue #333 moved 0xDeck development to the Mac and reduced the VPS to a
-production runtime. This page is the only deploy runbook.
+production runtime. This page is the deploy runbook of that original project.
+
+> **Not used by 0xViz.** https://0xviz.github.io/ is published by
+> `.github/workflows/pages.yml`. This repository no longer builds the VPS
+> artifact (`deploy-dist.yml`); the VPS fetches it from `0xAnre/0xDeck`.
 
 ## Who runs what
 
