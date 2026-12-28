@@ -13,9 +13,10 @@ export const WIDGET_REGISTRY = [
     title: 'Notes',
     description: 'Markdown · local save',
     component: function NotesWidget(props: WidgetInstanceProps) {
-      void props
-      return <NotesPanel />
+      return <NotesPanel panelId={props.panelId} />
     },
+    hideHeaderTitle: true,
+    headerSlot: true,
     grid: { x: 24, y: 0, w: 12, h: 32, minW: 8, minH: 8 },
     headerSettings: {
       interval: false,

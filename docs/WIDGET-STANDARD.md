@@ -15,6 +15,7 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 | `description` | Short hint in catalog / docs |
 | `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Widgets menu and the close button. |
 | `component` | React body implementing `WidgetInstanceProps` |
+| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes. |
 | `grid` | Default position and **minimum** size (`minW`, `minH`); also default open size |
 | `headerSettings` | Which header controls this widget supports (see below) |
 | `stateScope` | `'instance'` or `'workspace'` |

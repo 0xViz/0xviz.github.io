@@ -242,11 +242,14 @@ test('cream is a warm light palette with dark readable text and visible edges', 
   expect(contrast(mutedForeground, muted)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(mutedForeground, accent)).toBeGreaterThanOrEqual(4.5)
 
-  // The panel title paints the dark card foreground, not a leftover light color.
+  // The active note tab, which stands in for the panel title, paints the dark card foreground, not a leftover light color.
+  const activeTab = page.getByRole('tab', { selected: true })
+  // The tab fades between the theme colors.
+  await activeTab.evaluate((tab) =>
+    Promise.all(tab.getAnimations().map((animation) => animation.finished)),
+  )
   const cardTitleColor = await paint(page, [
-    await page.evaluate(
-      () => getComputedStyle(document.querySelector('[data-slot="card-title"]')!).color,
-    ),
+    await activeTab.evaluate((tab) => getComputedStyle(tab).color),
   ])
   expect(contrast(cardTitleColor, card)).toBeGreaterThanOrEqual(10)
 

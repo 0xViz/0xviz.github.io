@@ -5,10 +5,10 @@ const B = 'market-times-fill02'
 
 const panel = (page: Page, id: string) => page.locator(`[data-grid-panel="${id}"]`)
 const box = async (page: Page, id: string) => (await panel(page, id).boundingBox())!
-/** A free part of the header; its top 12px are covered by the resize edge. */
-async function doubleClickHeader(page: Page, id: string, y = 18) {
-  const { x, y: top } = await box(page, id)
-  await page.mouse.dblclick(x + 120, top + y)
+/** The free strip left of the Notes buttons; its top is covered by the resize edge. */
+async function doubleClickHeader(page: Page, id: string, y = 26) {
+  const { x, y: top, width } = await box(page, id)
+  await page.mouse.dblclick(x + width - 100, top + y)
 }
 
 async function expectFilled(page: Page, id: string) {
