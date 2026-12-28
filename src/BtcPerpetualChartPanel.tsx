@@ -109,7 +109,6 @@ import {
   createRollingVwapDistanceChartPane,
   moveRollingVwapDistancePaneAbove,
   removeRollingVwapDistancePane,
-  rollingVwapDistancePaneHeightShare,
 } from '@/market/rollingVwapDistanceChartPane'
 import { FixedRangeVolumeProfileSettingsDialog } from '@/widgetSettings/FixedRangeVolumeProfileSettingsDialog'
 import {
@@ -337,7 +336,6 @@ import {
   createRsiChartPane,
   moveRsiPaneAbove,
   removeRsiChartPane,
-  rsiPaneHeightShare,
   setRsiPaneHistoryData,
 } from '@/market/rsiChartPane'
 import { sanitizeRsiSettings, type RsiSettings } from '@/market/rsi'
@@ -456,6 +454,7 @@ import {
   type PriceLevelKind,
 } from '@/market/priceLevelsKind'
 import { registerCandleChartSeries, subscribeCandlePaneChange } from '@/market/candlePane'
+import { bindChartPaneHeightPersistence, savedChartPaneHeight } from '@/market/chartPaneHeights'
 import {
   loadWidgetLiquidationsSettings,
   saveWidgetLiquidationsSettings,
@@ -1143,20 +1142,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const providerHistoryAvailableFromRef = useRef<number | null>(null)
   const activeIndicatorsRef = useRef<MarketIndicatorId[]>(activeIndicators)
   const rsiSettingsRef = useRef<RsiSettings>(rsiSettings)
-  /**
-   * Plot-height share of the RSI pane when it was last removed, so toggling the
-   * indicator off and on again restores the user's layout instead of snapping
-   * back to the default share.
-   */
-  const rsiPaneHeightShareRef = useRef<number | null>(null)
   const rollingVwapDistanceSettingsRef = useRef<RollingVwapDistanceSettings>(
     rollingVwapDistanceSettings,
   )
-  /**
-   * Plot-height share of the distance pane when it was last removed, so
-   * toggling the indicator off and on again restores the user's layout.
-   */
-  const rollingVwapDistancePaneHeightShareRef = useRef<number | null>(null)
   const historyReadyRef = useRef(false)
   const infiniteHistoryRef = useRef(createInfiniteHistoryState())
   const indicatorHistoryAbortRef = useRef<AbortController | null>(null)
@@ -2558,11 +2546,6 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         isIndicatorSupportedOnInterval('rsi', activeIntervalRef.current)
       if (!shouldShow) {
         if (bundle.rsi) {
-          // Remember the current share (default or user-dragged) before the pane
-          // is destroyed: `createRsiChartPane` restores it on re-add.
-          rsiPaneHeightShareRef.current =
-            rsiPaneHeightShare(chart, bundle.rsi.pane) ??
-            rsiPaneHeightShareRef.current
           removeRsiChartPane(chart, bundle.rsi)
           bundle.rsi = null
         }
@@ -2572,7 +2555,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       bundle.rsi = createRsiChartPane(
         chart,
         rsiSettingsRef.current,
-        rsiPaneHeightShareRef.current,
+        savedChartPaneHeight(panelId, 'rsi'),
         themeRsiRenderContext(readThemeColors()),
       )
       // A new pane is appended after every existing pane, which would leave the
@@ -2609,9 +2592,6 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         )
       if (!shouldShow) {
         if (bundle.rollingVwapDistance) {
-          rollingVwapDistancePaneHeightShareRef.current =
-            rollingVwapDistancePaneHeightShare(chart, bundle.rollingVwapDistance) ??
-            rollingVwapDistancePaneHeightShareRef.current
           removeRollingVwapDistancePane(chart, bundle.rollingVwapDistance)
           bundle.rollingVwapDistance = null
         }
@@ -2621,7 +2601,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         bundle.rollingVwapDistance = createRollingVwapDistanceChartPane(
           chart,
           rollingVwapDistanceSettingsRef.current,
-          rollingVwapDistancePaneHeightShareRef.current,
+          savedChartPaneHeight(panelId, 'rolling-vwap-distance'),
           themeRsiRenderContext(readThemeColors()),
         )
       } else {
@@ -2644,7 +2624,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       }
       applyRollingVwapDistanceHistory(bundle, candlesRef.current)
     },
-    [],
+    [panelId],
   )
 
   const handleRsiSettingsChange = useCallback(
@@ -4028,6 +4008,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           lastAppliedAt: liquidationLabelSourceRef.current.lastAppliedAt,
           nowMs: Date.now(),
         }),
+      savedChartPaneHeight(panelId, 'aggregated-liquidations'),
     )
     overlay.setThreshold(liquidationSettingsRef.current)
     liquidationOverlayRef.current = overlay
@@ -4038,7 +4019,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         liquidationOverlayRef.current = null
       }
     }
-  }, [chartReady, liquidationsEnabled])
+  }, [chartReady, liquidationsEnabled, panelId])
 
   /**
    * Inputs of the Aggregated Liquidations status dot; its status is resolved
@@ -4730,7 +4711,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           ? createRsiChartPane(
               chart!,
               rsiSettingsRef.current,
-              null,
+              savedChartPaneHeight(panelId, 'rsi'),
               themeRsiRenderContext(colors),
             )
           : null
@@ -4743,7 +4724,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           ? createRollingVwapDistanceChartPane(
               chart!,
               rollingVwapDistanceSettingsRef.current,
-              null,
+              savedChartPaneHeight(panelId, 'rolling-vwap-distance'),
               themeRsiRenderContext(colors),
             )
           : null
@@ -4786,6 +4767,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     }
     container.addEventListener('pointerup', onViewportPointerUp)
     container.addEventListener('wheel', onViewportPointerUp, { passive: true })
+    const unbindPaneHeights = bindChartPaneHeightPersistence(
+      container,
+      () => chartRef.current,
+      panelId,
+    )
 
     resizeObserver.observe(container)
     ensureChart()
@@ -4793,6 +4779,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     return () => {
       container.removeEventListener('pointerup', onViewportPointerUp)
       container.removeEventListener('wheel', onViewportPointerUp)
+      unbindPaneHeights()
       if (viewportPersistTimerRef.current) {
         clearTimeout(viewportPersistTimerRef.current)
         viewportPersistTimerRef.current = null

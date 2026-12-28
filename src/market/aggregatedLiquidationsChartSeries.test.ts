@@ -73,6 +73,7 @@ type FakePane = {
   paneIndex: () => number
   moveTo: (paneIndex: number) => void
   setStretchFactor: (factor: number) => void
+  getStretchFactor: () => number
   getHTMLElement: () => null
 }
 
@@ -98,6 +99,7 @@ function createFakePane(
       paneEvents.push({ operation: 'setStretchFactor', pane, factor })
       stretchFactors.set(pane, factor)
     },
+    getStretchFactor: () => stretchFactors.get(pane) ?? 2,
     getHTMLElement: () => null,
   }
   return pane

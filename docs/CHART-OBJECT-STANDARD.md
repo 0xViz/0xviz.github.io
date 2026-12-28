@@ -383,7 +383,10 @@ RSI, Rolling VWAP distance and Aggregated Liquidations size their pane once, on
 creation, with the one stretch factor from `src/market/chartPaneSizing.ts`, so all
 three open equally tall. Never call `pane.setHeight()`: it squeezes panes
 created in the same frame to the library's 30 px minimum when a chart is rebuilt
-(workspace switch). `e2e/indicator-pane-heights.spec.ts` covers this.
+(workspace switch). Once the user drags a pane border, the heights of all open panes are
+saved per chart, relative to the candle pane (`src/market/chartPaneHeights.ts`,
+`0xdeck-widget-market-pane-heights`), and a pane is created at its saved height.
+`e2e/indicator-pane-heights.spec.ts` covers this.
 
 ## Default oscillator lines (MUST)
 

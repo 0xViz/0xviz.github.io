@@ -14,12 +14,9 @@ import {
 } from './marketStylePalette.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
-  computePaneStretchFactor,
   createLevelAutoscaleInfoProvider,
   LEVEL_PANE_SCALE_MARGINS,
   indicatorPaneStretchFactor,
-  paneHeightShare,
-  sumPaneStretchFactors,
 } from './chartPaneSizing.ts'
 import {
   computeWilderRsi,
@@ -57,21 +54,6 @@ export const RSI_THRESHOLD_FILL_OPACITY_PERCENT = 25
  * (an empty pane is dropped by the library), so nothing here depends on pane
  * indices — other panes (e.g. Aggregated Liquidations) may come and go.
  */
-
-/**
- * Share of the plot height the pane occupies right now, used to remember a user
- * drag across an RSI remove/re-add cycle. `null` when the chart cannot report a
- * usable total (e.g. a single-pane chart before layout).
- */
-export function rsiPaneHeightShare(
-  chart: IChartApi,
-  pane: IPaneApi<Time>,
-): number | null {
-  return paneHeightShare(chart, pane)
-}
-
-/** Re-exported for existing pane-sizing call sites and tests. */
-export { sumPaneStretchFactors }
 
 export type RsiLevelPriceLines = {
   overbought: IPriceLine
@@ -221,28 +203,19 @@ function createLevelPriceLines(
 /**
  * Create the RSI pane.
  *
- * `rememberedShare` is the fraction of the plot height the pane should occupy.
- * It is `null` for a fresh pane (the default share) and carries the share a user
- * last had — after a manual pane drag — when the indicator is toggled off and on
- * again. Sizing is applied exactly once here: later re-renders, settings changes,
+ * `savedHeight` is the height the user gave the pane by dragging its border, `null` when
+ * they never did. Sizing is applied exactly once here: later re-renders, settings changes,
  * resizes and indicator toggles must never overwrite a user's manual pane drag.
  */
 export function createRsiChartPane(
   chart: IChartApi,
   settings: RsiSettings,
-  rememberedShare: number | null = null,
+  savedHeight: number | null = null,
   renderContext?: RsiNeutralBandRenderContext,
 ): RsiChartPaneBundle {
   const sanitized = sanitizeRsiSettings(settings)
-  // Measure the other panes before adding this one: `chart.addPane()` appends a
-  // pane with the library default factor, which must not count as "other".
-  const otherPanesStretch = sumPaneStretchFactors(chart)
   const pane = chart.addPane()
-  pane.setStretchFactor(
-    rememberedShare === null
-      ? indicatorPaneStretchFactor(chart)
-      : computePaneStretchFactor(otherPanesStretch, rememberedShare),
-  )
+  pane.setStretchFactor(indicatorPaneStretchFactor(chart, savedHeight))
   const lineDefault = MARKET_STYLE_DEFAULTS.primaryLine
   const series = pane.addSeries(LineSeries, {
     // In-band points omit a per-point color, so the series color is the faded

@@ -233,6 +233,7 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | `0xdeck-widget-rectangle-instances` | Rectangle/box drawing instances (BTC Perp) |
 | `0xdeck-widget-line-instances` | Line drawing instances (BTC Perp) |
 | `0xdeck-widget-anchored-vwap-instances` | Anchored VWAP drawing instances (BTC Perp) |
+| `0xdeck-widget-market-pane-heights` | Per-instance heights of the RSI, Rolling VWAP distance and Aggregated Liquidations panes relative to the candle pane, `{ [role]: ratio }`; written only after the user drags a pane border, so untouched charts open with equal panes |
 | `0xdeck-widget-market-chart-viewports` | Per-instance BTC Perp chart viewport by candle interval |
 
 All `0xdeck-widget-*` keys are **workspace-private in practice**: they are keyed by the panel instance id, and every workspace creates its own instance ids (chart configs, indicators, drawing instances, RSI, liquidations and viewports therefore never leak across workspaces). `0xdeck-theme` is global.

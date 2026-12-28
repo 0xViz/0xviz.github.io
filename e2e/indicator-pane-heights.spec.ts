@@ -77,7 +77,11 @@ async function paneHeights(page: Page): Promise<number[]> {
   const chart = page.locator(`[data-panel-id="${PANEL}"]`)
   await expect(chart).toHaveAttribute('aria-hidden', 'false', { timeout: 30_000 })
   await page.waitForTimeout(1_200)
-  return chart.evaluate((element) =>
+  return measurePanes(page)
+}
+
+async function measurePanes(page: Page): Promise<number[]> {
+  return page.locator(`[data-panel-id="${PANEL}"]`).evaluate((element) =>
     [...element.querySelectorAll('table tr')]
       .map((row) => row.getBoundingClientRect().height)
       .filter((height) => height > 3)
@@ -108,6 +112,62 @@ for (const position of ['top', 'bottom'] as const) {
     }
     expect(rsi).toBeGreaterThan(80)
     expect(candlePane).toBeGreaterThan(700)
+  })
+}
+
+for (const position of ['top', 'bottom'] as const) {
+  test(`dragged pane heights are kept (${position})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 })
+    await openChart(page, position)
+    const opened = await paneHeights(page)
+    const stored = () => page.evaluate(() => localStorage.getItem('0xdeck-widget-market-pane-heights'))
+
+    // A click in the chart saves nothing, so untouched panes keep opening alike.
+    const box = (await page.getByTestId('btc-perp-chart').boundingBox())!
+    await page.mouse.click(box.x + 300, box.y + 300)
+    expect(await stored()).toBeNull()
+
+    // Drag the lowest border up, then the one above it.
+    for (const [border, distance] of [[2, 60], [1, 90]]) {
+      const heights = await paneHeights(page)
+      const y =
+        box.y + heights.slice(0, border + 1).reduce((sum, height) => sum + height, 0) + border + 0.5
+      await page.mouse.move(box.x + 300, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 300, y - distance, { steps: 5 })
+      await page.mouse.up()
+    }
+    const dragged = await paneHeights(page)
+    expect(dragged).not.toEqual(opened)
+    const expectKept = (heights: number[]) => {
+      expect(heights).toHaveLength(4)
+      heights.forEach((height, index) => {
+        expect(Math.abs(height - dragged[index])).toBeLessThanOrEqual(1)
+      })
+    }
+
+    await page.reload()
+    expectKept(await paneHeights(page))
+
+    await page.getByRole('button', { name: 'Workspace 2' }).click()
+    await expect(page.locator(`[data-panel-id="${PANEL}"]`)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Workspace 1' }).click()
+    expectKept(await paneHeights(page))
+
+    for (const name of [/^RSI.* settings$/, /^Aggregated Liquidations.* settings$/]) {
+      for (let press = 0; press < 2; press += 1) {
+        await page.getByRole('button', { name: 'Indicators' }).click()
+        const row = page.getByRole('menuitem', { name }).locator('..')
+        await row.getByLabel(press === 0 ? 'Hide object' : 'Show object').click()
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(300)
+      }
+    }
+    // Not `paneHeights`: the menu takes the chart's `aria-hidden` away.
+    // An indicator turned on again opens below the others, so only the heights are compared.
+    const reopened = (await measurePanes(page)).sort((a, b) => a - b)
+    dragged.sort((a, b) => a - b)
+    expectKept(reopened)
   })
 }
 
