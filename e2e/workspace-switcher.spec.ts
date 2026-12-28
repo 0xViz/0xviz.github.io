@@ -522,3 +522,37 @@ test('a double click renames a workspace: Enter saves, Esc discards, empty resto
   await expect(workspaceButton(page, 2)).toBeVisible()
   await expect(workspaceButton(page, 1)).toBeVisible()
 })
+
+test('a double click names a screen in the shown workspace only', async ({ page }) => {
+  await seedLocalStorage(page, { [WORKSPACE_STORAGE_KEY]: legacyPayload('notes-e2e') })
+  await page.goto('/')
+  const input = page.getByRole('textbox', { name: 'Screen name' })
+  const screen = (name: string) => page.getByRole('button', { name, exact: true })
+
+  await screen('Go to Screen 3').dblclick()
+  await expect(input).toBeFocused()
+  const field = (await input.boundingBox())!
+  expect(field.x + field.width).toBeLessThan((await screen('Go to Screen 3').boundingBox())!.x)
+  await input.fill('vwap')
+  await input.press('Enter')
+  await expect(input).toHaveCount(0)
+  await expect(screen('Go to Screen 3: vwap')).toHaveText('III')
+
+  await page.reload()
+  await page.mouse.move(400, 500)
+  await screen('Go to Screen 3: vwap').hover()
+  await expect(page.getByRole('tooltip')).toHaveText('vwap')
+
+  await addWorkspaceButton(page).click()
+  await expect(screen('Go to Screen 3')).toBeVisible()
+  await workspaceButton(page, 1).click()
+
+  await screen('Go to Screen 3: vwap').dblclick()
+  await input.fill('Other')
+  await input.press('Escape')
+  await expect(screen('Go to Screen 3: vwap')).toBeVisible()
+  await screen('Go to Screen 3: vwap').dblclick()
+  await input.fill('')
+  await input.press('Enter')
+  await expect(screen('Go to Screen 3')).toBeVisible()
+})

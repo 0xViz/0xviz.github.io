@@ -16,6 +16,9 @@ export const WORKSPACE_STORAGE_KEY = '0xdeck-workspace'
 /** Stable id of the workspace that a legacy single-workspace payload migrates into. */
 export const MIGRATED_WORKSPACE_ID = 'ws-1'
 
+/** Zero-based screen index → name. */
+export type ScreenNames = Readonly<Record<string, string>>
+
 export type WorkspaceHasId = { id: string }
 
 /** One persisted react-grid-layout item (`i`, `x`, `y`, `w`, `h`, …); opaque here. */
@@ -26,6 +29,8 @@ export type WorkspaceSnapshot<Item extends WorkspaceLayoutItem = WorkspaceLayout
   WorkspaceHasId & {
     /** User-given name; absent means the default `Workspace N`. */
     name?: string
+    /** User-given screen names by screen index; a missing screen shows its default. */
+    screenNames?: ScreenNames
     activePanels: string[]
     layout: Item[]
     gridVersion?: number
@@ -69,15 +74,28 @@ export function sanitizeWorkspaceName(value: unknown): string | undefined {
   return value.trim().slice(0, WORKSPACE_NAME_MAX_LENGTH).trim() || undefined
 }
 
+/** Keeps valid names of the screens 1–9; `undefined` when none is left. */
+export function sanitizeScreenNames(value: unknown): ScreenNames | undefined {
+  if (!isRecord(value)) return undefined
+  const names: Record<string, string> = {}
+  for (const [index, raw] of Object.entries(value)) {
+    const name = sanitizeWorkspaceName(raw)
+    if (/^[0-8]$/.test(index) && name !== undefined) names[index] = name
+  }
+  return Object.keys(names).length > 0 ? names : undefined
+}
+
 function parseSnapshot(value: unknown): WorkspaceSnapshot | null {
   if (!isRecord(value)) return null
   if (typeof value.id !== 'string' || value.id.length === 0) return null
   if (!Array.isArray(value.activePanels)) return null
 
   const name = sanitizeWorkspaceName(value.name)
+  const screenNames = sanitizeScreenNames(value.screenNames)
   return {
     id: value.id,
     ...(name === undefined ? {} : { name }),
+    ...(screenNames === undefined ? {} : { screenNames }),
     activePanels: toPanelIds(value.activePanels),
     layout: toLayoutItems(value.layout),
     gridVersion: toGridVersion(value.gridVersion),
@@ -182,6 +200,7 @@ export function serializeWorkspaceCollection(
     workspaces: collection.workspaces.map((snapshot) => ({
       id: snapshot.id,
       name: snapshot.name,
+      screenNames: snapshot.screenNames,
       activePanels: [...snapshot.activePanels],
       layout: [...snapshot.layout],
       gridVersion: snapshot.gridVersion,

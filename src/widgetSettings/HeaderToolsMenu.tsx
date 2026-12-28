@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ChevronDownIcon } from 'lucide-react'
+import { PencilRulerIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,7 +7,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils'
 import {
   formatFixedRangeVolumeProfileInstanceLabel,
   isFixedRangeVolumeProfileInstanceHidden,
@@ -33,7 +32,8 @@ import {
 } from '@/market/rectangleInstances'
 import { ChartObjectListRow } from '@/widgetSettings/ChartObjectListRow'
 import { numberedChartObjectIcon } from '@/widgetSettings/chartObjectIcons'
-import { HEADER_CONTROL_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
+import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
+import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
 import { RectangleFillStyleDialog } from '@/widgetSettings/RectangleFillStyleDialog'
 import { LineStyleDialog } from '@/widgetSettings/LineStyleDialog'
 import type { ChartObjectSettingsTarget } from '@/market/chartObjectSettingsTypes'
@@ -155,19 +155,17 @@ export function HeaderToolsMenu({
   return (
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger
-          id={id}
-          disabled={disabled}
-          aria-label="Tools"
-          className={cn(
-            HEADER_CONTROL_TRIGGER_CLASS,
-            'flex w-[4.25rem] items-center justify-between gap-1 whitespace-nowrap outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
-          )}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <span>Tools</span>
-          <ChevronDownIcon className="size-3 shrink-0 opacity-60" />
-        </DropdownMenuTrigger>
+        <HeaderIconTooltip label="Tools">
+          <DropdownMenuTrigger
+            id={id}
+            disabled={disabled}
+            aria-label="Tools"
+            className={HEADER_ICON_TRIGGER_CLASS}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <PencilRulerIcon className="size-3.5" />
+          </DropdownMenuTrigger>
+        </HeaderIconTooltip>
         <DropdownMenuContent
           align="start"
           className="min-w-[18rem]"
