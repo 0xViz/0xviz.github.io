@@ -49,12 +49,17 @@ afterEach(() => {
 })
 
 describe('liquidation level profile settings', () => {
-  it('defaults to the semantic green/red pair with a 25% bar extent', () => {
+  it('defaults to gray bars and line, with the semantic pair above the filter', () => {
     assert.deepEqual(DEFAULT_LIQUIDATION_LEVELS_SETTINGS, {
       longColor: '#22C55E',
       longOpacityPercent: 60,
       shortColor: '#EF4444',
       shortOpacityPercent: 60,
+      neutralColor: '#A3A3A3',
+      neutralOpacityPercent: 40,
+      minHighlightUsd: 1_000_000,
+      cumulativeColor: '#A3A3A3',
+      cumulativeOpacityPercent: 100,
       maxWidthPercent: 10,
       showCumulativeLine: true,
       showSymmetricReadout: true,
@@ -96,6 +101,16 @@ describe('liquidation level profile settings', () => {
       invalid.showSymmetricReadout,
       DEFAULT_LIQUIDATION_LEVELS_SETTINGS.showSymmetricReadout,
     )
+  })
+
+  it('keeps a valid filter, including 0, and drops an invalid one', () => {
+    const filter = (minHighlightUsd: unknown) =>
+      sanitizeLiquidationLevelsSettings({ minHighlightUsd }).minHighlightUsd
+    assert.equal(filter(0), 0)
+    assert.equal(filter(250_000), 250_000)
+    for (const invalid of [-1, Number.NaN, '5', null, undefined]) {
+      assert.equal(filter(invalid), DEFAULT_LIQUIDATION_LEVELS_SETTINGS.minHighlightUsd)
+    }
   })
 
   it('clamps the bar extent to the supported range', () => {

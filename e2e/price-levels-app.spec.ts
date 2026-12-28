@@ -408,6 +408,36 @@ test.describe('live price-level profiles on the Perp chart', () => {
     await expect.poll(() => closed.length, { timeout: 30_000 }).toBeGreaterThan(0)
   })
 
+  test('the USD filter of Liquidation Levels survives a reload', async ({ page }) => {
+    await seedWorkspace(page, { panels: [PANEL_A], exchanges: { [PANEL_A]: 'binance' } })
+    await mockMarket(page)
+    await page.goto('/')
+    await toggleIndicator(page, PANEL_A, LIQUIDATION_LABEL)
+    const openSettings = async () => {
+      await openIndicators(page, PANEL_A)
+      await indicatorRow(page, menuLabel(LIQUIDATION_LABEL))
+        .getByRole('menuitem', { name: `${menuLabel(LIQUIDATION_LABEL)} settings` })
+        .click()
+    }
+    const dialog = page.getByRole('dialog', { name: `${LIQUIDATION_LABEL} settings` })
+    const filter = dialog.getByLabel('Filter (USD)')
+    await openSettings()
+    await expect(filter).toHaveValue('1000000')
+    // An emptied field keeps the filter.
+    await filter.fill('')
+    await filter.blur()
+    await expect(filter).toHaveValue('1000000')
+    await filter.fill('250000')
+    await expect(dialog.locator('#liquidation-levels-neutral-color')).toBeVisible()
+    await expect(dialog.locator('#liquidation-levels-cumulative-color')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toHaveCount(0)
+
+    await page.reload()
+    await openSettings()
+    await expect(filter).toHaveValue('250000')
+  })
+
   test('two panels share both sockets and keep independent selections', async ({ page }) => {
     await seedWorkspace(page, {
       panels: [PANEL_A, PANEL_B],

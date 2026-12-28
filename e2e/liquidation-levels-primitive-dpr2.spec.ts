@@ -90,7 +90,7 @@ test('paints the cumulative line one CSS pixel wide at a DPR-2 bitmap', async ({
   )
   expect(strokes.length).toBe(2)
   for (const stroke of strokes) {
-    expect(stroke.style).toMatch(/^rgba\((34, 197, 94|239, 68, 68), 0\.5\)$/)
+    expect(stroke.style.toLowerCase()).toBe('#a3a3a3')
   }
   const allowance = stats.plotWidthCss / 15
   for (const stroke of strokes) {

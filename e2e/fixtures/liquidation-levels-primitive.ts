@@ -121,12 +121,8 @@ const BAR_SECONDS = 60
 const BAR_COUNT = 300
 const GREEN = 'rgba(34, 197, 94, 0.6)'
 const RED = 'rgba(239, 68, 68, 0.6)'
-/** Opaque variants: the paired-level tick keeps the full-opacity side colour. */
-const SOLID_GREEN = '#22c55e'
-const SOLID_RED = '#ef4444'
-/** The cumulative strokes render at 50 % opacity. */
-const CUMULATIVE_GREEN = 'rgba(34,197,94,0.5)'
-const CUMULATIVE_RED = 'rgba(239,68,68,0.5)'
+/** The cumulative line and the paired-level tick, both in the default line color. */
+const LINE_COLOR = DEFAULT_LIQUIDATION_LEVELS_SETTINGS.cumulativeColor.toLowerCase()
 
 let frames = 0
 let requestUpdates = 0
@@ -250,19 +246,9 @@ CanvasRenderingContext2D.prototype.strokeRect = function (
   return originalStrokeRect.call(this, x, y, w, h)
 }
 
-/** True for a stroke painted in one of the profile's two side colours. */
+/** True for a stroke painted in the color of the cumulative line. */
 function isProfileLineStroke(style: string): boolean {
-  const value = style.toLowerCase().replace(/\s+/g, '')
-  return (
-    value === SOLID_GREEN ||
-    value === SOLID_RED ||
-    value === CUMULATIVE_GREEN ||
-    value === CUMULATIVE_RED ||
-    value === 'rgb(34,197,94)' ||
-    value === 'rgb(239,68,68)' ||
-    value === 'rgba(34,197,94,1)' ||
-    value === 'rgba(239,68,68,1)'
-  )
+  return style.toLowerCase() === LINE_COLOR
 }
 
 /**
@@ -283,7 +269,9 @@ let secondPaneSeries: ISeriesApi<'Line', Time> | null = null
 let attachment: ReturnType<typeof attachLiquidationLevelsSeriesPrimitive> | null = null
 const index = createLiquidationLevelsIndex()
 
-let settings: LiquidationLevelsSettings = { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
+// No filter: the small book of the fixture keeps its side colors, which tell the bars apart.
+const FIXTURE_SETTINGS = { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS, minHighlightUsd: 0 }
+let settings: LiquidationLevelsSettings = { ...FIXTURE_SETTINGS }
 let enabled = true
 let selected = false
 /** Newest applied candle close read by the primitive at paint time. */
@@ -386,7 +374,7 @@ window.__liquidationLevelsHarness = {
     frames = 0
     requestUpdates = 0
     viewUpdates = 0
-    settings = { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
+    settings = { ...FIXTURE_SETTINGS }
     enabled = true
     selected = false
     spot = options.spot ?? null

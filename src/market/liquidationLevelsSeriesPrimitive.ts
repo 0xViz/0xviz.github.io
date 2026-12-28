@@ -141,8 +141,8 @@ export interface LiquidationLevelsPrimitiveContext {
   settings: LiquidationLevelsSettings
   index: LiquidationLevelsIndex
   /**
-   * The liquidation profile opts into the cumulative line; the trigger-order
-   * profiles leave it off so their rendering stays exactly as before.
+   * The liquidation profile opts into the cumulative line and the USD filter; the
+   * trigger-order profiles leave both off and always show the side colors.
    */
   cumulative?: boolean
   /**
@@ -174,13 +174,6 @@ export type LiquidationLevelsStatusLabel = PaneStatusLabel
 
 /** Alpha of the second side on a row that holds both long and short. */
 const MIXED_ROW_SIDE_ALPHA = 0.5
-/**
- * Opacity of the cumulative notional line, both sides (percent). It is a fixed
- * background layer: the bars keep their own per-side opacity, and the selected
- * row outline and paired-level tick keep the opaque pair.
- */
-export const LIQUIDATION_LEVELS_CUMULATIVE_STROKE_OPACITY_PERCENT = 50
-
 /** Staleness used by a profile label when the connection itself is live. */
 export const PRICE_LEVEL_LABEL_STALE_AFTER_MS = 15_000
 
@@ -269,6 +262,8 @@ interface LiquidationLevelsDrawModel {
   cumulative: LiquidationLevelsCumulativeSeries | null
   pairedLevelPrice: number | null
   settings: LiquidationLevelsSettings
+  /** Bars worth less are painted in the neutral color; 0 = no filter. */
+  minHighlightUsd: number
   selected: boolean
   label: LiquidationLevelsStatusLabel
   labelRow: number
@@ -290,6 +285,7 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
       cumulative,
       pairedLevelPrice,
       settings,
+      minHighlightUsd,
       selected,
       label,
       labelRow,
@@ -321,27 +317,17 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
         Math.floor(row * rowHeightCss * verticalPixelRatio)
       const rowBottomBitmap = (row: number) =>
         Math.ceil((row + 1) * rowHeightCss * verticalPixelRatio)
-      const longColor = marketStyleColorWithOpacity(
-        settings.longColor,
-        settings.longOpacityPercent,
-      )
-      const shortColor = marketStyleColorWithOpacity(
-        settings.shortColor,
-        settings.shortOpacityPercent,
-      )
-      // Opaque pair: selected-row outline and paired-level tick only.
-      const longSolid = marketStyleColorWithOpacity(settings.longColor, 100)
-      const shortSolid = marketStyleColorWithOpacity(settings.shortColor, 100)
-      // The cumulative strokes are their own 50 % pair in the same bar colours:
-      // they ignore the per-side bar opacity, and restyling the bars still
-      // restyles the line.
-      const longCumulative = marketStyleColorWithOpacity(
-        settings.longColor,
-        LIQUIDATION_LEVELS_CUMULATIVE_STROKE_OPACITY_PERCENT,
-      )
-      const shortCumulative = marketStyleColorWithOpacity(
-        settings.shortColor,
-        LIQUIDATION_LEVELS_CUMULATIVE_STROKE_OPACITY_PERCENT,
+      const barPaint = (color: string, opacityPercent: number) => ({
+        fill: marketStyleColorWithOpacity(color, opacityPercent),
+        /** Opaque, for the selected-row outline. */
+        solid: marketStyleColorWithOpacity(color, 100),
+      })
+      const longPaint = barPaint(settings.longColor, settings.longOpacityPercent)
+      const shortPaint = barPaint(settings.shortColor, settings.shortOpacityPercent)
+      const neutralPaint = barPaint(settings.neutralColor, settings.neutralOpacityPercent)
+      const cumulativeColor = marketStyleColorWithOpacity(
+        settings.cumulativeColor,
+        settings.cumulativeOpacityPercent,
       )
 
       for (const row of profile.rows) {
@@ -352,6 +338,9 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
         const rowHeightBitmap = Math.max(1, rowBottomBitmap(row.row) - top)
         const longWidth = Math.round(row.longFraction * maxBarWidthCss * horizontalPixelRatio)
         const shortWidth = Math.round(row.shortFraction * maxBarWidthCss * horizontalPixelRatio)
+        // Each side is filtered on its own value.
+        const long = row.longUsd >= minHighlightUsd ? longPaint : neutralPaint
+        const short = row.shortUsd >= minHighlightUsd ? shortPaint : neutralPaint
         // Longest bar first, shorter side on top, so both extents stay readable
         // from the shared right edge. A row can hold both sides when one pixel
         // row spans both clusters; there the second side is painted at half
@@ -359,23 +348,23 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
         // first color (on an equal-width row the result is a 50/50 blend).
         if (longWidth >= shortWidth) {
           if (longWidth > 0) {
-            context.fillStyle = longColor
+            context.fillStyle = long.fill
             context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
           }
           if (shortWidth > 0) {
             context.globalAlpha = longWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
-            context.fillStyle = shortColor
+            context.fillStyle = short.fill
             context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
             context.globalAlpha = 1
           }
         } else {
           if (shortWidth > 0) {
-            context.fillStyle = shortColor
+            context.fillStyle = short.fill
             context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
           }
           if (longWidth > 0) {
             context.globalAlpha = shortWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
-            context.fillStyle = longColor
+            context.fillStyle = long.fill
             context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
             context.globalAlpha = 1
           }
@@ -383,7 +372,7 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
         if (selected) {
           const width = Math.max(longWidth, shortWidth)
           if (width > 0) {
-            context.strokeStyle = longWidth >= shortWidth ? longSolid : shortSolid
+            context.strokeStyle = longWidth >= shortWidth ? long.solid : short.solid
             context.lineWidth = Math.max(1, Math.round(verticalPixelRatio * 0.5))
             context.strokeRect(
               anchor - width,
@@ -401,13 +390,10 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
       if (cumulative !== null) {
         const cumulativeWidthCss = liquidationLevelsCumulativeWidthPx(plotWidthCss)
         const lineWidth = Math.max(1, Math.round(horizontalPixelRatio))
-        const drawSide = (
-          points: LiquidationLevelsCumulativeSeries['long'],
-          color: string,
-        ) => {
+        const drawSide = (points: LiquidationLevelsCumulativeSeries['long']) => {
           if (points.length < 2 || cumulativeWidthCss <= 0) return
           context.beginPath()
-          context.strokeStyle = color
+          context.strokeStyle = cumulativeColor
           context.lineWidth = lineWidth
           context.lineJoin = 'round'
           context.lineCap = 'round'
@@ -422,8 +408,8 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
           }
           context.stroke()
         }
-        drawSide(cumulative.long, longCumulative)
-        drawSide(cumulative.short, shortCumulative)
+        drawSide(cumulative.long)
+        drawSide(cumulative.short)
 
         // Transient paired-level tick at the axis. It is drawn only while the
         // paired level is inside the visible price band; an off-band pair is
@@ -437,8 +423,7 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
           const yCss = priceToYCss(pairedLevelPrice)
           if (yCss !== null) {
             if (yCss >= 0 && yCss <= paneHeightCss) {
-              context.strokeStyle =
-                pairedLevelPrice <= cumulative.spot ? longSolid : shortSolid
+              context.strokeStyle = marketStyleColorWithOpacity(settings.cumulativeColor, 100)
               context.lineWidth = lineWidth
               context.beginPath()
               context.moveTo(
@@ -535,6 +520,7 @@ class LiquidationLevelsPaneView implements IPrimitivePaneView {
       cumulative,
       pairedLevelPrice,
       settings: context.settings,
+      minHighlightUsd: context.cumulative === true ? context.settings.minHighlightUsd : 0,
       selected: context.selected,
       label: context.label(),
       labelRow: context.labelRow ?? 0,

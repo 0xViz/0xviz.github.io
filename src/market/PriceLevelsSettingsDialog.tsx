@@ -19,7 +19,6 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
-  DEFAULT_LIQUIDATION_LEVELS_SETTINGS,
   LIQUIDATION_LEVELS_MAX_WIDTH_PERCENT,
   LIQUIDATION_LEVELS_MIN_WIDTH_PERCENT,
   LIQUIDATION_LEVELS_WIDTH_STEP_PERCENT,
@@ -55,7 +54,9 @@ type PriceLevelsSettingsDialogProps = {
  * (Liquidation Levels, Stop Loss Levels, Take Profit Levels).
  *
  * A profile is a bar object: each side owns one shared Color + Opacity pair and
- * one bar-extent control, following the chart-object capability matrix. There is
+ * one bar-extent control, following the chart-object capability matrix. The
+ * liquidation kind adds a USD filter, the color of the bars below it and the
+ * color of its cumulative line. There is
  * deliberately no Width, Line/Dot, Lock or line-style control — the profiles
  * have no stroke and no movable geometry. The liquidation kind additionally
  * owns two visibility toggles for its cumulative line and symmetric read-out;
@@ -79,14 +80,19 @@ function PriceLevelsSettingsDialogBody({
     ...settings,
   }))
   const [draft, setDraft] = useState<LiquidationLevelsSettings>(initial)
-  const save = useSettingsPreview(draft, () => onApply(sanitizeLiquidationLevelsSettings(draft)))
+  /** An empty filter field keeps the filter the dialog was opened with. */
+  const complete = (value: LiquidationLevelsSettings) =>
+    sanitizeLiquidationLevelsSettings({
+      ...value,
+      minHighlightUsd: Number.isFinite(value.minHighlightUsd)
+        ? value.minHighlightUsd
+        : initial.minHighlightUsd,
+    })
+  const save = useSettingsPreview(draft, () => onApply(complete(draft)))
   const tpsl = isTpslKind(kind)
   const slug = PRICE_LEVEL_KIND_SLUG[kind]
 
-  const sanitize = () =>
-    setDraft((current) =>
-      sanitizeLiquidationLevelsSettings({ ...initial, ...current }),
-    )
+  const sanitize = () => setDraft(complete)
 
   return (
     <>
@@ -101,9 +107,49 @@ function PriceLevelsSettingsDialogBody({
 
           <FieldGroup className="gap-3 border-t border-border pt-3">
             <p className="text-sm font-medium">Bars</p>
+            {!tpsl && (
+              <>
+                <ColorOpacityField
+                  id={`${slug}-neutral-color`}
+                  label="Below the filter"
+                  color={draft.neutralColor}
+                  opacityPercent={draft.neutralOpacityPercent}
+                  onColorChange={(neutralColor) =>
+                    setDraft((current) => ({ ...current, neutralColor }))
+                  }
+                  onOpacityChange={(neutralOpacityPercent) =>
+                    setDraft((current) => ({ ...current, neutralOpacityPercent }))
+                  }
+                />
+                <Field>
+                  <FieldLabel htmlFor={`${slug}-min-highlight`}>Filter (USD)</FieldLabel>
+                  <Input
+                    id={`${slug}-min-highlight`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step={100_000}
+                    className="tabular-nums"
+                    value={Number.isFinite(draft.minHighlightUsd) ? draft.minHighlightUsd : ''}
+                    onChange={(event) => {
+                      const { value } = event.target
+                      setDraft((current) => ({
+                        ...current,
+                        minHighlightUsd: value.trim() === '' ? Number.NaN : Number(value),
+                      }))
+                    }}
+                    onBlur={sanitize}
+                  />
+                  <FieldDescription>
+                    A bar worth at least this much gets its long or short color. Zooming out puts
+                    more positions into one bar, so more bars pass. 0 colors every bar.
+                  </FieldDescription>
+                </Field>
+              </>
+            )}
             <ColorOpacityField
               id={`${slug}-long-color`}
-              label={tpsl ? 'Closes long (sell)' : 'Long positions'}
+              label={tpsl ? 'Closes long (sell)' : 'Long above the filter'}
               color={draft.longColor}
               opacityPercent={draft.longOpacityPercent}
               onColorChange={(longColor) =>
@@ -115,7 +161,7 @@ function PriceLevelsSettingsDialogBody({
             />
             <ColorOpacityField
               id={`${slug}-short-color`}
-              label={tpsl ? 'Closes short (buy)' : 'Short positions'}
+              label={tpsl ? 'Closes short (buy)' : 'Short above the filter'}
               color={draft.shortColor}
               opacityPercent={draft.shortOpacityPercent}
               onColorChange={(shortColor) =>
@@ -128,8 +174,7 @@ function PriceLevelsSettingsDialogBody({
             <FieldDescription>
               {tpsl
                 ? 'The side is the position the order would close, taken from the feed’s signed position size (a sell closes a long, a buy closes a short). Bar length is the position-covered size, never the raw order size alone.'
-                : 'Both sides share one magnitude scale, so equal bar length means equal open size on either side. Defaults are the semantic pair (long green, short red) at ' +
-                  `${DEFAULT_LIQUIDATION_LEVELS_SETTINGS.longOpacityPercent}% opacity.`}
+                : 'Both sides share one magnitude scale, so equal bar length means equal open size on either side.'}
             </FieldDescription>
           </FieldGroup>
 
@@ -155,6 +200,18 @@ function PriceLevelsSettingsDialogBody({
                   }
                 />
               </Field>
+              <ColorOpacityField
+                id={`${slug}-cumulative-color`}
+                label="Line color"
+                color={draft.cumulativeColor}
+                opacityPercent={draft.cumulativeOpacityPercent}
+                onColorChange={(cumulativeColor) =>
+                  setDraft((current) => ({ ...current, cumulativeColor }))
+                }
+                onOpacityChange={(cumulativeOpacityPercent) =>
+                  setDraft((current) => ({ ...current, cumulativeOpacityPercent }))
+                }
+              />
               <Field orientation="horizontal">
                 <FieldContent>
                   <FieldLabel htmlFor={`${slug}-show-symmetric-readout`}>
