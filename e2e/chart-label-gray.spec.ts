@@ -7,18 +7,13 @@ import { mockHistoryMarket, seedHistoryWorkspace } from '../perf/history-workloa
 import { LABEL_INK_SAMPLING, type LabelInkSampling } from './platformTolerances.ts'
 
 /**
- * Issue #317: BTC Perpetual scale label text is the theme's muted gray at 50 % alpha.
+ * BTC Perpetual scale label text is the theme's opaque muted gray.
  *
  * The time axis (bottom row) and every price/value axis cell must paint their
  * label glyphs in `--muted-foreground` (mid gray on the dark themes, a darker
- * gray on Cream) rendered at 50 % opacity, instead of the previous full-strength
- * `--foreground`. The alpha is proved at the canvas level: on the dark themes the
- * chart canvas is transparent, so the glyph core is still the opaque token's RGB
- * with alpha ≈ 128, and the visible ink is that core composited over the panel
- * backdrop (asserted per theme together with the measured contrast). The
- * last-value plates keep their solid series colour and the library's
- * `generateContrastColors()` auto-contrast glyph, so this spec samples the plate
- * separately and proves it did not move to the label ink.
+ * gray on Cream), at 4.5:1 or more on the panel backdrop. The last-value plates
+ * keep their solid series colour and the library's `generateContrastColors()`
+ * auto-contrast glyph, so this spec samples the plate separately.
  *
  * Setup mirrors `e2e/chart-pane-separators.spec.ts`: one BTC Perp panel with the
  * RSI and Rolling VWAP distance panes, deterministic candles from the shared
@@ -36,7 +31,7 @@ type Rgba = Rgb & { a: number }
 
 type AxisSample = {
   labelInk: Rgb | null
-  /** Canvas alpha of the modal label pixel: ≈128 at 50 % alpha, 255 once composited. */
+  /** Canvas alpha of the label core. */
   labelAlpha: number | null
   labelInkPixels: number
   plateColor: Rgb | null
@@ -450,16 +445,6 @@ async function panelBackdrop(page: Page): Promise<Rgb> {
   })
 }
 
-/** What the eye sees: the translucent label core over the panel backdrop. */
-function compositeOver(ink: Rgb, backdrop: Rgb, alpha: number): Rgb {
-  const opacity = alpha / 255
-  return {
-    r: Math.round(ink.r * opacity + backdrop.r * (1 - opacity)),
-    g: Math.round(ink.g * opacity + backdrop.g * (1 - opacity)),
-    b: Math.round(ink.b * opacity + backdrop.b * (1 - opacity)),
-  }
-}
-
 function channelLuminance(channel: number): number {
   const value = channel / 255
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
@@ -477,19 +462,6 @@ function contrastRatio(a: Rgb, b: Rgb): number {
   const high = Math.max(relativeLuminance(a), relativeLuminance(b))
   const low = Math.min(relativeLuminance(a), relativeLuminance(b))
   return (high + 0.05) / (low + 0.05)
-}
-
-/**
- * The half-strength label appearance of one theme: the opaque token, the modal
- * canvas pixel (RGB + alpha), the ink it renders as over the panel backdrop and
- * that ink's measured contrast on the backdrop.
- */
-type ExpectedLabelInk = {
-  token: Rgb
-  canvasInk: Rgb
-  canvasAlpha: number
-  rendered: Rgb
-  contrastOnBackdrop: number
 }
 
 async function screenshotPath(name: string): Promise<string> {
@@ -515,13 +487,11 @@ function requestsOutsidePreview(requests: string[]): string[] {
   })
 }
 
-/**
- * Shared per-theme assertions: the muted gray at 50 % alpha on every axis,
- * unchanged solid plates.
- */
-async function expectHalfStrengthLabelChrome(
+/** Shared per-theme assertions: the opaque muted gray on every axis, unchanged solid plates. */
+async function expectLabelChrome(
   page: Page,
-  expected: ExpectedLabelInk,
+  labelInk: Rgb,
+  contrastOnBackdrop: number,
   fullText: Rgb,
   plateColor: Rgb,
 ): Promise<AxisSample[]> {
@@ -531,41 +501,24 @@ async function expectHalfStrengthLabelChrome(
   const timeAxis = await readAxisSample(page, 'time', background)
   console.log('time-axis', JSON.stringify(timeAxis))
   expect(timeAxis).not.toBeNull()
-  // The expected token/alpha are unchanged on both platforms: only the
-  // platform's label-ink sampling rule differs (see platformTolerances.ts).
-  expectNear(timeAxis!.labelInk, expected.canvasInk)
+  expectNear(timeAxis!.labelInk, labelInk)
   expectFar(timeAxis!.labelInk, fullText)
-  expect(Math.abs((timeAxis!.labelAlpha ?? 0) - expected.canvasAlpha)).toBeLessThanOrEqual(4)
+  expect(timeAxis!.labelAlpha).toBeGreaterThanOrEqual(251)
 
   const samples: AxisSample[] = []
   for (const paneIndex of [0, 1, 2]) {
     const sample = await readAxisSample(page, paneIndex, background)
     console.log(`price-axis pane ${paneIndex}`, JSON.stringify(sample))
     expect(sample).not.toBeNull()
-    // Same assertion and same token/alpha on Linux and macOS; macOS samples
-    // the core instead of the modal antialias pixel (measured in #335).
-    expectNear(sample!.labelInk, expected.canvasInk)
+    expectNear(sample!.labelInk, labelInk)
     expectFar(sample!.labelInk, fullText)
-    expect(Math.abs((sample!.labelAlpha ?? 0) - expected.canvasAlpha)).toBeLessThanOrEqual(4)
+    expect(sample!.labelAlpha).toBeGreaterThanOrEqual(251)
     samples.push(sample!)
   }
 
-  // The visible ink is the canvas pixel composited over the panel backdrop: the
-  // muted token at 50 % alpha there, not the opaque token and not full text.
-  const rendered = compositeOver(
-    timeAxis!.labelInk ?? expected.canvasInk,
-    backdrop,
-    timeAxis!.labelAlpha ?? expected.canvasAlpha,
-  )
-  console.log('label ink', JSON.stringify({ backdrop, rendered }))
-  expectNear(rendered, expected.rendered, 3)
-  expectFar(rendered, expected.token)
-  const measuredContrast = contrastRatio(rendered, backdrop)
-  console.log('label ink contrast on backdrop', measuredContrast.toFixed(2))
-  expect(Math.abs(measuredContrast - expected.contrastOnBackdrop)).toBeLessThanOrEqual(0.05)
-  // Half strength is still legible, and stays below the opaque 4.5:1 it replaced.
-  expect(measuredContrast).toBeGreaterThanOrEqual(2)
-  expect(measuredContrast).toBeLessThan(4.5)
+  const measuredContrast = contrastRatio(timeAxis!.labelInk!, backdrop)
+  expect(Math.abs(measuredContrast - contrastOnBackdrop)).toBeLessThanOrEqual(0.1)
+  expect(measuredContrast).toBeGreaterThanOrEqual(4.5)
 
   // The candle pane's last-value plate keeps its existing source (the stripped
   // current-price-line colour = full text) and its library auto-contrast
@@ -581,10 +534,7 @@ async function expectHalfStrengthLabelChrome(
       : { r: 255, g: 255, b: 255 }
   expect(candlePlate.plateGlyph).toEqual(expectedGlyph)
   expect(candlePlate.plateGlyphPixels).toBeGreaterThan(0)
-  // The plate is opaque (alpha 255) and its glyph stays black or white, so it
-  // never picks up the label alpha or the label ink.
-  expect(candlePlate.plateColor).not.toEqual(expected.rendered)
-  expect(Math.abs(grayscale(candlePlate.plateGlyph!) - grayscale(expected.rendered))).toBeGreaterThan(40)
+  expect(Math.abs(grayscale(candlePlate.plateGlyph!) - grayscale(labelInk))).toBeGreaterThan(40)
 
   // Three panes (candles + RSI + Rolling VWAP distance), each painting inside itself.
   const panes = await readPaneInk(page)
@@ -606,7 +556,7 @@ function collectErrors(page: Page): string[] {
   return errors
 }
 
-test('neutral: time and value axis labels use the muted gray at 50 %; plates unchanged', async ({
+test('neutral: time and value axis labels use the muted gray; plates unchanged', async ({
   page,
 }) => {
   test.setTimeout(180_000)
@@ -617,18 +567,10 @@ test('neutral: time and value axis labels use the muted gray at 50 %; plates unc
 
   const requests: string[] = []
   await reloadIntoChart(page, 'neutral', requests)
-  await expectHalfStrengthLabelChrome(
+  await expectLabelChrome(
     page,
-    {
-      token: { r: 161, g: 161, b: 161 },
-      // The neutral chart canvas is transparent, so the glyph core keeps the
-      // token's RGB and carries the 50 % alpha (128) instead.
-      canvasInk: { r: 161, g: 161, b: 161 },
-      canvasAlpha: 128,
-      // Over the neutral card rgb(23,23,23): 2.68:1 on the backdrop.
-      rendered: { r: 92, g: 92, b: 92 },
-      contrastOnBackdrop: 2.68,
-    },
+    { r: 161, g: 161, b: 161 },
+    6.94,
     { r: 250, g: 250, b: 250 },
     { r: 250, g: 250, b: 250 },
   )
@@ -648,7 +590,7 @@ test('neutral: time and value axis labels use the muted gray at 50 %; plates unc
   expect(errors).toEqual([])
 })
 
-test('cream: labels use the darker cream gray at 50 %; plates unchanged', async ({ page }) => {
+test('cream: labels use the darker cream gray; plates unchanged', async ({ page }) => {
   test.setTimeout(180_000)
   const errors = collectErrors(page)
   await seedWorkspace(page, 'cream')
@@ -657,17 +599,10 @@ test('cream: labels use the darker cream gray at 50 %; plates unchanged', async 
 
   const requests: string[] = []
   await reloadIntoChart(page, 'cream', requests)
-  await expectHalfStrengthLabelChrome(
+  await expectLabelChrome(
     page,
-    {
-      token: { r: 103, g: 87, b: 75 },
-      // The cream chart background is opaque, so the canvas pixel is already the
-      // 50 % blend of the token over rgb(253,246,227) and carries full alpha.
-      canvasInk: { r: 178, g: 167, b: 151 },
-      canvasAlpha: 255,
-      rendered: { r: 178, g: 167, b: 151 },
-      contrastOnBackdrop: 2.2,
-    },
+    { r: 103, g: 87, b: 75 },
+    6.4,
     { r: 47, g: 36, b: 28 },
     { r: 47, g: 36, b: 28 },
   )

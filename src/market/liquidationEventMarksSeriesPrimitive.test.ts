@@ -361,10 +361,7 @@ describe('liquidation event marks primitive painting', () => {
   })
 
   it('keeps its own 90 % label alpha when the chart text token already carries an alpha', () => {
-    // #317 paints the axis/value ink as `--muted-foreground` at 50 %. This object
-    // reads the same `layout.textColor` key, so its value labels must keep their
-    // own 90 % alpha instead of compounding to 45 %, and their ink stays the muted
-    // role — the same single ink source, documented in the chart standard.
+    // Replaced, not multiplied: 50 % must not compound to 45 %.
     const h = setup({
       events: defaultEvents(),
       labelTextColor: 'rgba(161, 161, 161, 0.5)',
