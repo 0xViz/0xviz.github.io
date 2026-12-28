@@ -37,7 +37,8 @@ export function createPanelSettingStore<T>({
   sanitize,
 }: {
   storageKey: string
-  sharedKey: string
+  /** Record of the former global setting, when there was one. */
+  sharedKey?: string
   /** Turns anything, including `null`, into a valid value. */
   sanitize: (value: unknown) => T
 }): PanelSettingStore<T> {
@@ -47,7 +48,7 @@ export function createPanelSettingStore<T>({
 
   const load = (panelId: string): T => {
     const map = readMap(storageKey)
-    return sanitize(Object.hasOwn(map, panelId) ? map[panelId] : readJson(sharedKey))
+    return sanitize(Object.hasOwn(map, panelId) ? map[panelId] : sharedKey ? readJson(sharedKey) : null)
   }
 
   const notify = () => {
