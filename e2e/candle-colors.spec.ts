@@ -947,15 +947,15 @@ test.describe('candle part appearance (#274)', () => {
     await expectAppliedOptions(page, PANEL_HYPERLIQUID, defaultOptions())
     expect(await readStoredCandleColors(page)).toEqual(saved)
 
-    // The colors belong to the theme they were saved in; which parts are drawn is shared. A theme
-    // switch never rewrites the preference.
+    // Colors and which parts are drawn belong to the theme they were saved in. A theme switch never
+    // rewrites the preference.
     for (const theme of ['Black', 'Cream', 'Neutral']) {
       await page.getByRole('button', { name: 'Tema seç' }).click()
       await page.getByRole('menuitemradio', { name: theme }).click()
       await expectAppliedOptions(
         page,
         PANEL_BINANCE,
-        theme === 'Neutral' ? savedOptions : { ...defaultOptions(), borderVisible: 'true' },
+        theme === 'Neutral' ? savedOptions : defaultOptions(),
       )
       expect(await readStoredCandleColors(page)).toEqual(saved)
     }

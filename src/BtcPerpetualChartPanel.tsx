@@ -2689,7 +2689,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   )
 
   /**
-   * Every theme remembers its own colors. A newly chosen theme recolors the objects on the chart
+   * Every theme remembers its own colors, line widths and styles. A newly chosen theme recolors the objects on the chart
    * through the same paths as a settings save, without writing; the candle colors follow through
    * their store.
    */

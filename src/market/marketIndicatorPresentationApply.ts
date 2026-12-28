@@ -97,9 +97,15 @@ function readSeriesColor(series: PresentationLineSeries): string | undefined {
   return typeof color === 'string' ? color : undefined
 }
 
-/** Colors from before the first presentation, for a theme that has none of its own. */
-const defaultLineColors = new WeakMap<object, string>()
+/** Looks from before the first presentation, for a theme that has none of its own. */
+const defaultLineLooks = new WeakMap<object, LineSeriesPartialOptions>()
 const defaultRsiLines = new WeakMap<object, { color: string; opacityPercent: number }>()
+
+function rememberDefaultLook(series: PresentationLineSeries): void {
+  if (defaultLineLooks.has(series) || typeof series.options !== 'function') return
+  const { color, lineWidth, lineStyle } = series.options()
+  if (color) defaultLineLooks.set(series, { color, lineWidth, lineStyle })
+}
 
 /**
  * Presentation options for one series. Without an explicit presentation color,
@@ -109,8 +115,7 @@ function presentationOptionsForSeries(
   series: PresentationLineSeries,
   presentation: MarketIndicatorPresentation,
 ): LineSeriesPartialOptions {
-  const currentColor = readSeriesColor(series)
-  if (currentColor && !defaultLineColors.has(series)) defaultLineColors.set(series, currentColor)
+  rememberDefaultLook(series)
   const options = marketIndicatorPresentationLineOptions(presentation)
   if (presentation.opacity !== undefined && presentation.color === undefined) {
     const baseColor = readSeriesColor(series)
@@ -220,6 +225,7 @@ export function applyMarketIndicatorPresentationToBundle(
         // folded with the fixed band fade, so in-band points (which omit a
         // per-point color) follow a presentation change without re-sending
         // their history.
+        rememberDefaultLook(bundle.rsi.series)
         if (!defaultRsiLines.has(bundle.rsi)) {
           defaultRsiLines.set(bundle.rsi, {
             color: bundle.rsi.lineColor,
@@ -320,14 +326,14 @@ export function captureMarketIndicatorStyles(
 }
 
 /**
- * Repaint every indicator in the colors of a newly chosen theme. A presentation without a color
- * leaves the series alone, so the colors of the previous theme are taken off first.
+ * Repaint every indicator in the look of a newly chosen theme. A presentation without an override
+ * leaves the series alone, so the look of the previous theme is taken off first.
  */
 export function applyThemeIndicatorColors(panelId: string, bundle: ChartSeriesBundle): void {
   for (const indicatorId of MARKET_INDICATOR_IDS) {
     for (const series of styledLineSeries(bundle, indicatorId)) {
-      const color = defaultLineColors.get(series)
-      if (color) series.applyOptions({ color })
+      const look = defaultLineLooks.get(series)
+      if (look) series.applyOptions(look)
     }
   }
   const rsiLine = bundle.rsi && defaultRsiLines.get(bundle.rsi)
