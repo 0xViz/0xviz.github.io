@@ -10,11 +10,11 @@ import { cn } from '@/lib/utils'
 
 /** Controls inside a panel have a fill and no outline; the panel around them has one. */
 export const HEADER_CONTROL_TRIGGER_CLASS =
-  'h-6 w-[5.25rem] shrink-0 rounded-md border border-transparent bg-input/20 px-1.5 text-xs hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-expanded:bg-input/50'
+  'h-6 w-[5.25rem] shrink-0 rounded-md border border-transparent bg-input/20 px-1.5 text-xs text-foreground/70 hover:text-foreground aria-expanded:text-foreground hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-expanded:bg-input/50'
 
 /** Square icon button of the header; pair it with an `aria-label` and `HeaderIconTooltip`. */
 export const HEADER_ICON_TRIGGER_CLASS =
-  'flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-input/20 outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-expanded:bg-input/50'
+  'flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-input/20 text-foreground/70 hover:text-foreground aria-expanded:text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-expanded:bg-input/50'
 
 type HeaderSelectProps = {
   id: string
@@ -70,7 +70,7 @@ export function HeaderSelect({
         align="start"
         side="bottom"
         sideOffset={4}
-        className="z-[200] max-h-48 min-w-[10rem] overflow-y-auto"
+        className="z-[200] w-auto min-w-20"
       >
         <DropdownMenuRadioGroup
           value={value}

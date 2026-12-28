@@ -100,7 +100,7 @@ export function HeaderIndicatorsMenu({
         align="start"
         side="bottom"
         sideOffset={4}
-        className="z-[200] max-h-64 min-w-[16rem] overflow-y-auto"
+        className="z-[200] max-h-64 w-auto max-w-[22rem] overflow-y-auto"
       >
         {singletonOptions.map((option) => {
           const Icon = marketIndicatorIcon(option.value)

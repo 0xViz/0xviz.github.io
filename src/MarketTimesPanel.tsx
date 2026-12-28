@@ -55,7 +55,7 @@ export function MarketTimesPanel() {
                   )}
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-medium text-foreground">
+                  <div className="truncate text-xs font-medium">
                     {session.city} [{session.exchange}]
                   </div>
                   <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">

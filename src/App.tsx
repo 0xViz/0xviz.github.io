@@ -680,7 +680,7 @@ function App() {
                     key={panel.id}
                     data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset"
+                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset dark:text-card-foreground/80"
                     style={{ zIndex: panelZIndex(panel.id) }}
                     onDoubleClick={(event) => {
                       // Only the strip that drags the panel, with the resize edge that covers its

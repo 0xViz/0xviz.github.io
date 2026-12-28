@@ -168,7 +168,7 @@ export function HeaderToolsMenu({
         </HeaderIconTooltip>
         <DropdownMenuContent
           align="start"
-          className="min-w-[18rem]"
+          className="w-auto max-w-[18rem]"
           onCloseAutoFocus={(event) => {
             if (suppressMenuCloseAutoFocusRef.current) {
               event.preventDefault()
