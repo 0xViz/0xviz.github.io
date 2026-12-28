@@ -762,7 +762,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                           type="button"
                           variant="ghost"
                           size="icon-xs"
-                          className="panel-close cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100"
+                          className="panel-close relative z-[51] cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100 focus-visible:opacity-100"
                           aria-label={`Close ${panel.title} panel`}
                           onClick={() => handleRemovePanel(panel.id)}
                         >
