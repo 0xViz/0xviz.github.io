@@ -21,8 +21,11 @@ export type BreakpointKey = keyof typeof BREAKPOINTS
 
 export const BREAKPOINT_KEYS: BreakpointKey[] = ['lg', 'md', 'sm']
 
+export type NarrowBreakpoint = Exclude<BreakpointKey, 'lg'>
+
+/** Same bounds as react-grid-layout, which starts a breakpoint one pixel above its width. */
 export function breakpointFromWidth(width: number): BreakpointKey {
-  if (width >= BREAKPOINTS.lg) return 'lg'
-  if (width >= BREAKPOINTS.md) return 'md'
+  if (width > BREAKPOINTS.lg) return 'lg'
+  if (width > BREAKPOINTS.md) return 'md'
   return 'sm'
 }

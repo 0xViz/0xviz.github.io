@@ -14,7 +14,7 @@
  * - A failed write-back (quota, private mode) never discards a successfully restored store.
  */
 import type { Layout, LayoutItem, ResponsiveLayouts } from 'react-grid-layout'
-import { BREAKPOINT_KEYS, COLS, type BreakpointKey } from '../breakpoints.ts'
+import { BREAKPOINT_KEYS, COLS, type NarrowBreakpoint } from '../breakpoints.ts'
 import {
   MIGRATED_WORKSPACE_ID,
   WORKSPACE_STORAGE_KEY,
@@ -28,6 +28,7 @@ import {
   sanitizeWorkspaceName,
   serializeWorkspaceCollection,
   updateWorkspace as updateWorkspaceInCollection,
+  type NarrowLayouts,
   type ScreenNames,
   type WorkspaceCollection,
   type WorkspaceSnapshot,
@@ -68,6 +69,11 @@ export type WorkspaceState = {
   layouts: ResponsiveLayouts
   /** Persisted lg items without a renderable panel, kept verbatim for the next save. */
   preservedLayout: LayoutItem[]
+  /**
+   * Layouts the user arranged in a narrow window, as persisted. Items of panels the catalog cannot
+   * resolve stay in them. A breakpoint without one is stacked from the lg layout.
+   */
+  narrowLayouts?: NarrowLayouts<LayoutItem>
 }
 
 /** One workspace in memory: its stable id plus the derived responsive layout state. */
@@ -113,8 +119,12 @@ export type WorkspaceStorage = {
    * (used by the load write-back, which must persist its migration).
    */
   save(store: WorkspaceStore, changedWorkspaceIds?: ReadonlySet<string>): void
-  /** Derives one workspace state from its persisted ids + lg layout. */
-  patch(activePanels: string[], layout: Layout): WorkspaceState
+  /** Derives one workspace state from its persisted ids + layouts. */
+  patch(
+    activePanels: string[],
+    layout: Layout,
+    narrowLayouts: NarrowLayouts<LayoutItem> | undefined,
+  ): WorkspaceState
   /** Derives a workspace from its persisted form. */
   restore(snapshot: WorkspaceSnapshot): WorkspaceEntry
   /** Empty workspace state (new workspace, no panels, nothing preserved). */
@@ -168,11 +178,14 @@ export function prepareStoredLayout(layout: Layout, gridVersion?: number): Layou
   return migrateFromLegacyCols(layout)
 }
 
-function attachCatalogConstraints(item: LayoutItem, lookup: PanelGridLookup): LayoutItem {
+function attachCatalogConstraints(
+  item: LayoutItem,
+  lookup: PanelGridLookup,
+  cols: number = COLS.lg,
+): LayoutItem {
   const grid = lookup(item.i)
   if (!grid) return item
 
-  const cols = COLS.lg
   const minW = Math.min(grid.minW ?? 1, cols)
   const minH = grid.minH ?? 1
   const w = Math.min(Math.max(item.w, minW), cols)
@@ -209,7 +222,7 @@ function lgLayoutForPanels(
 function buildStackedLayout(
   activePanels: string[],
   lgLayout: Layout,
-  breakpoint: BreakpointKey,
+  breakpoint: NarrowBreakpoint,
   lookup: PanelGridLookup,
 ): Layout {
   const cols = COLS[breakpoint]
@@ -241,6 +254,71 @@ function buildStackedLayout(
   })
 }
 
+/** The user's own narrow layout; panels it does not know yet go below it, else everything is stacked. */
+function narrowLayoutForPanels(
+  activePanels: string[],
+  lgLayout: Layout,
+  arranged: Layout | undefined,
+  breakpoint: NarrowBreakpoint,
+  lookup: PanelGridLookup,
+): Layout {
+  const stacked = buildStackedLayout(activePanels, lgLayout, breakpoint, lookup)
+  if (!arranged) return stacked
+
+  const cols = COLS[breakpoint]
+  const known = stacked.flatMap(({ i, minH = 1 }) => {
+    const item = arranged.find((entry) => entry.i === i)
+    if (!item) return []
+    return [{ ...attachCatalogConstraints(item, lookup, cols), h: Math.max(item.h, minH) }]
+  })
+  let y = known.reduce((max, item) => Math.max(max, item.y + item.h), 0)
+  const added = stacked
+    .filter(({ i }) => !known.some((item) => item.i === i))
+    .map((item) => {
+      const placed = { ...item, y }
+      y += item.h
+      return placed
+    })
+  return [...known, ...added]
+}
+
+/** Stores the layout the user arranged at one breakpoint; the other breakpoints stay as they are. */
+export function arrangeLayout(
+  state: WorkspaceState,
+  breakpoint: keyof typeof COLS,
+  layout: Layout,
+): WorkspaceState {
+  const layouts = { ...state.layouts, [breakpoint]: layout }
+  if (breakpoint === 'lg') return { ...state, layouts }
+
+  // A click on a panel header also ends as a drag; it must not detach the derived layout.
+  if (sameLayout(state.layouts[breakpoint], layout)) return state
+  const shown = new Set(layout.map((item) => item.i))
+  return {
+    ...state,
+    layouts,
+    narrowLayouts: {
+      ...state.narrowLayouts,
+      [breakpoint]: [
+        ...layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h })),
+        ...(state.narrowLayouts?.[breakpoint] ?? []).filter((item) => !shown.has(item.i)),
+      ],
+    },
+  }
+}
+
+export function sameLayout(a: Layout = [], b: Layout = []): boolean {
+  if (a.length !== b.length) return false
+  const byId = new Map(b.map((item) => [item.i, item]))
+  return a.every((item) => {
+    const other = byId.get(item.i)
+    if (!other) return false
+    return (
+      item.x === other.x && item.y === other.y && item.w === other.w && item.h === other.h
+    )
+  })
+}
+
 /**
  * Derives one workspace state. `activePanels` keeps every stored id (unknown ids included) and
  * every lg item that has no renderable panel is preserved verbatim, so persisting the result can
@@ -249,6 +327,7 @@ function buildStackedLayout(
 export function patchWorkspaceState(
   activePanels: string[],
   lgLayout: Layout,
+  narrowLayouts: NarrowLayouts<LayoutItem> | undefined,
   lookup: PanelGridLookup,
 ): WorkspaceState {
   const renderablePanels = activePanels.filter((id) => lookup(id) !== undefined)
@@ -256,7 +335,7 @@ export function patchWorkspaceState(
   const preservedLayout = lgLayout.filter((item) => !renderable.has(item.i))
 
   if (renderablePanels.length === 0) {
-    return { activePanels: [...activePanels], layouts: emptyLayouts(), preservedLayout }
+    return { activePanels: [...activePanels], layouts: emptyLayouts(), preservedLayout, narrowLayouts }
   }
 
   const lg = lgLayoutForPanels(renderablePanels, lgLayout, lookup)
@@ -264,14 +343,15 @@ export function patchWorkspaceState(
     activePanels: [...activePanels],
     layouts: {
       lg,
-      md: buildStackedLayout(renderablePanels, lg, 'md', lookup),
-      sm: buildStackedLayout(renderablePanels, lg, 'sm', lookup),
+      md: narrowLayoutForPanels(renderablePanels, lg, narrowLayouts?.md, 'md', lookup),
+      sm: narrowLayoutForPanels(renderablePanels, lg, narrowLayouts?.sm, 'sm', lookup),
     },
     preservedLayout,
+    narrowLayouts,
   }
 }
 
-/** Persisted shape of one workspace: the ids plus one lg layout (`md`/`sm` are derived on load). */
+/** Persisted shape of one workspace: the ids, the lg layout and the narrow ones the user arranged. */
 export function storeToStoredCollection(
   store: WorkspaceStore,
 ): WorkspaceCollection<WorkspaceSnapshot> {
@@ -285,6 +365,7 @@ export function storeToStoredCollection(
       activePanels: [...entry.state.activePanels],
       // Catalog constraints are re-attached on load, so stored items stay as they were.
       layout: [...(entry.state.layouts.lg ?? []), ...entry.state.preservedLayout],
+      narrowLayouts: entry.state.narrowLayouts,
       gridVersion: CURRENT_GRID_VERSION,
     })),
   }
@@ -308,7 +389,12 @@ function restoreWorkspace(
       id: stored.id,
       name: stored.name,
       screenNames: stored.screenNames,
-      state: patchWorkspaceState(stored.activePanels, prepareStoredLayout(layout, stored.gridVersion), lookup),
+      state: patchWorkspaceState(
+        stored.activePanels,
+        prepareStoredLayout(layout, stored.gridVersion),
+        stored.narrowLayouts as NarrowLayouts<LayoutItem> | undefined,
+        lookup,
+      ),
     },
     needsPersist:
       stored.gridVersion === undefined || needsLegacyColMigration(layout, stored.gridVersion),
@@ -432,7 +518,7 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
       const grid = lookupPanelGrid(id)
       return grid ? { i: id, ...grid } : { i: id, x: 0, y: 0, ...FALLBACK_GRID }
     })
-    return patchWorkspaceState(activePanels, catalogLayout, lookupPanelGrid)
+    return patchWorkspaceState(activePanels, catalogLayout, undefined, lookupPanelGrid)
   }
 
   function createDefaultStore(): WorkspaceStore {
@@ -524,7 +610,8 @@ export function createWorkspaceStorage(options: WorkspaceStorageOptions): Worksp
   return {
     load,
     save,
-    patch: (activePanels, layout) => patchWorkspaceState(activePanels, layout, lookupPanelGrid),
+    patch: (activePanels, layout, narrowLayouts) =>
+      patchWorkspaceState(activePanels, layout, narrowLayouts, lookupPanelGrid),
     restore: (snapshot) => restoreWorkspace(snapshot, lookupPanelGrid).entry,
     emptyState: emptyWorkspaceState,
     createDefaultStore,

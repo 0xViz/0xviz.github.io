@@ -24,7 +24,13 @@ export type WorkspaceHasId = { id: string }
 /** One persisted react-grid-layout item (`i`, `x`, `y`, `w`, `h`, …); opaque here. */
 export type WorkspaceLayoutItem = object
 
-/** Persisted per-workspace layout payload (`lg` only, plus the grid migration version). */
+/** Layouts the user arranged in a narrow window; a missing one is derived from the wide layout. */
+export type NarrowLayouts<Item extends WorkspaceLayoutItem = WorkspaceLayoutItem> = {
+  md?: readonly Item[]
+  sm?: readonly Item[]
+}
+
+/** Persisted per-workspace layout payload (`layout` is `lg`, plus the grid migration version). */
 export type WorkspaceSnapshot<Item extends WorkspaceLayoutItem = WorkspaceLayoutItem> =
   WorkspaceHasId & {
     /** User-given name; absent means the default `Workspace N`. */
@@ -33,6 +39,7 @@ export type WorkspaceSnapshot<Item extends WorkspaceLayoutItem = WorkspaceLayout
     screenNames?: ScreenNames
     activePanels: string[]
     layout: Item[]
+    narrowLayouts?: NarrowLayouts<Item>
     gridVersion?: number
   }
 
@@ -60,6 +67,20 @@ function toPanelIds(value: unknown): string[] {
 function toLayoutItems(value: unknown): WorkspaceLayoutItem[] {
   if (!Array.isArray(value)) return []
   return value.filter(isRecord)
+}
+
+/** Items without a usable place are left out; `undefined` when no narrow layout is left. */
+function toNarrowLayouts(value: unknown): NarrowLayouts | undefined {
+  if (!isRecord(value)) return undefined
+  const layouts: NarrowLayouts = {}
+  for (const breakpoint of ['md', 'sm'] as const) {
+    const items = toLayoutItems(value[breakpoint]).filter((item) => {
+      const { i, x, y, w, h } = item as Record<string, unknown>
+      return typeof i === 'string' && [x, y, w, h].every((n) => Number.isInteger(n) && (n as number) >= 0)
+    })
+    if (items.length > 0) layouts[breakpoint] = items
+  }
+  return Object.keys(layouts).length > 0 ? layouts : undefined
 }
 
 function toGridVersion(value: unknown): number | undefined {
@@ -92,12 +113,14 @@ export function parseSnapshot(value: unknown): WorkspaceSnapshot | null {
 
   const name = sanitizeWorkspaceName(value.name)
   const screenNames = sanitizeScreenNames(value.screenNames)
+  const narrowLayouts = toNarrowLayouts(value.narrowLayouts)
   return {
     id: value.id,
     ...(name === undefined ? {} : { name }),
     ...(screenNames === undefined ? {} : { screenNames }),
     activePanels: toPanelIds(value.activePanels),
     layout: toLayoutItems(value.layout),
+    ...(narrowLayouts === undefined ? {} : { narrowLayouts }),
     gridVersion: toGridVersion(value.gridVersion),
   }
 }
@@ -203,6 +226,7 @@ export function serializeWorkspaceCollection(
       screenNames: snapshot.screenNames,
       activePanels: [...snapshot.activePanels],
       layout: [...snapshot.layout],
+      narrowLayouts: snapshot.narrowLayouts,
       gridVersion: snapshot.gridVersion,
     })),
   })

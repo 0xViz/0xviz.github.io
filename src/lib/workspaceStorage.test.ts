@@ -4,6 +4,7 @@ import {
   CURRENT_GRID_VERSION,
   WORKSPACE_STORAGE_KEY,
   adoptExternalWorkspaces,
+  arrangeLayout,
   createWorkspace,
   createWorkspaceStorage,
   needsLegacyColMigration,
@@ -924,5 +925,82 @@ describe('deleted workspaces', () => {
       deletedWorkspaceIds: () => new Set(['ws-1', 'ws-2']),
     })
     assert.equal(core.load().workspaces.length, 1)
+  })
+})
+
+describe('narrow layouts', () => {
+  const lg = [
+    { i: 'kpi-card-e2e', x: 0, y: 0, w: 12, h: 12 },
+    { i: 'notes-e2e', x: 12, y: 0, w: 12, h: 12 },
+  ]
+  const snapshot = { id: 'ws-1', activePanels: ['kpi-card-e2e', 'notes-e2e'], layout: lg, gridVersion: 3 }
+  const places = (layout: readonly { i: string; x: number; y: number; w: number; h: number }[] = []) =>
+    layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }))
+  const arranged = [
+    { i: 'notes-e2e', x: 0, y: 0, w: 10, h: 14 },
+    { i: 'kpi-card-e2e', x: 12, y: 3, w: 9, h: 12 },
+  ]
+  const load = (workspace: object) => {
+    const stub = createStorageStub(envelope([workspace], 'ws-1'))
+    const core = createCore(stub)
+    return { stub, core, store: core.load() }
+  }
+
+  it('are stacked from the wide layout and not stored until the user arranges them', () => {
+    const { stub, core, store } = load(snapshot)
+    const { md } = store.workspaces[0].state.layouts
+    assert.deepEqual(places(md).map((item) => [item.x, item.y, item.w]), [[0, 0, 24], [0, 12, 24]])
+    core.save(store)
+    assert.equal(stub.read()?.includes('narrowLayouts'), false)
+    // A click on a header ends with the same layout.
+    assert.equal(arrangeLayout(store.workspaces[0].state, 'md', md ?? []), store.workspaces[0].state)
+  })
+
+  it('survive a reload per width and leave the wide layout alone', () => {
+    const { stub, core, store } = load(snapshot)
+    core.save(updateWorkspaceState(store, 'ws-1', (state) => arrangeLayout(state, 'md', arranged)))
+
+    const { layouts } = createCore(stub).load().workspaces[0].state
+    assert.deepEqual(new Set(places(layouts.md)), new Set(arranged))
+    assert.deepEqual(places(layouts.lg), lg)
+    assert.deepEqual(places(layouts.sm).map((item) => [item.x, item.w]), [[0, 12], [0, 12]])
+  })
+
+  it('put panels they do not know below the arranged ones', () => {
+    const { store } = load({
+      ...snapshot,
+      activePanels: [...snapshot.activePanels, 'chart-e2e'],
+      narrowLayouts: { md: arranged },
+    })
+    const chart = store.workspaces[0].state.layouts.md?.find((item) => item.i === 'chart-e2e')
+    assert.deepEqual([chart?.x, chart?.y, chart?.w], [0, 15, 24])
+  })
+
+  it('keep items of panels the catalog cannot resolve', () => {
+    const ghost = { i: 'retired-widget', x: 1, y: 40, w: 3, h: 3 }
+    const { stub, core, store } = load({ ...snapshot, narrowLayouts: { md: [...arranged, ghost] } })
+    const { md = [] } = store.workspaces[0].state.layouts
+    assert.equal(md.some((item) => item.i === ghost.i), false)
+    const moved = md.map((item) => ({ ...item, y: item.y + 1 }))
+    core.save(updateWorkspaceState(store, 'ws-1', (state) => arrangeLayout(state, 'md', moved)))
+    const saved = JSON.parse(stub.read() ?? '').workspaces[0].narrowLayouts.md
+    assert.deepEqual(saved.at(-1), ghost)
+    assert.equal(saved.length, 3)
+  })
+
+  it('ignore unusable stored places and fit the others to the grid', () => {
+    const { store } = load({
+      ...snapshot,
+      narrowLayouts: {
+        md: [{ i: 'notes-e2e', x: 20, y: 0, w: 99, h: 1 }, { i: 'kpi-card-e2e', x: null, y: 0, w: 9, h: 9 }],
+        sm: 'broken',
+      },
+    })
+    const { md, sm } = store.workspaces[0].state.layouts
+    assert.deepEqual(places(md), [
+      { i: 'notes-e2e', x: 0, y: 0, w: 24, h: 6 },
+      { i: 'kpi-card-e2e', x: 0, y: 6, w: 24, h: 12 },
+    ])
+    assert.equal(sm?.length, 2)
   })
 })

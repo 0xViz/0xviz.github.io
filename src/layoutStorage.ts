@@ -1,5 +1,5 @@
 import { writeStorageOrThrow } from './lib/browserStorage.ts'
-import type { Layout, LayoutItem } from 'react-grid-layout'
+import type { Layout } from 'react-grid-layout'
 import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
@@ -7,8 +7,9 @@ import {
   getPanelTemplate,
   resolvePanelInstance,
 } from './panels'
-import { COLS } from './breakpoints'
+import { COLS, type NarrowBreakpoint } from './breakpoints'
 import { placeClone } from './lib/clonePanel'
+import type { ClosedPanel } from './lib/closedPanels'
 import {
   forgetDeletedWorkspace,
   loadDeletedWorkspaces,
@@ -33,6 +34,8 @@ import {
 export {
   CURRENT_GRID_VERSION,
   WORKSPACE_STORAGE_KEY,
+  arrangeLayout,
+  sameLayout,
   type WorkspaceEntry,
   type WorkspaceState,
   type WorkspaceStore,
@@ -217,19 +220,14 @@ export function renameScreen(
   return renameScreenInStore(store, workspaceId, screenIndex, name)
 }
 
-export function lgLayoutEqual(a: Layout = [], b: Layout = []): boolean {
-  if (a.length !== b.length) return false
-  const byId = new Map(b.map((item) => [item.i, item]))
-  return a.every((item) => {
-    const other = byId.get(item.i)
-    if (!other) return false
-    return (
-      item.x === other.x &&
-      item.y === other.y &&
-      item.w === other.w &&
-      item.h === other.h
-    )
-  })
+/** Changes the narrow layouts the user arranged; the ones that follow the wide layout stay so. */
+function mapNarrowLayouts(
+  { narrowLayouts }: WorkspaceState,
+  change: (layout: Layout, breakpoint: NarrowBreakpoint) => Layout,
+): WorkspaceState['narrowLayouts'] {
+  if (!narrowLayouts) return undefined
+  const { md, sm } = narrowLayouts
+  return { ...(md && { md: change(md, 'md') }), ...(sm && { sm: change(sm, 'sm') }) }
 }
 
 function appendToLg(layout: Layout, instanceId: string, templateId: string): Layout {
@@ -253,7 +251,7 @@ export function appendPanel(
     instance.id,
     templateId,
   )
-  return workspaceStorage.patch([...state.activePanels, instance.id], lg)
+  return workspaceStorage.patch([...state.activePanels, instance.id], lg, state.narrowLayouts)
 }
 
 /** Adds `cloneId` with the size of `panelId`, below it or in the first free spot further down. */
@@ -269,18 +267,28 @@ export function appendPanelClone(
   return workspaceStorage.patch(
     [...state.activePanels, cloneId],
     [...lg, placeClone(lg, source, cloneId, COLS.lg), ...state.preservedLayout],
+    mapNarrowLayouts(state, (layout, breakpoint) => {
+      const narrowSource = layout.find((item) => item.i === panelId)
+      return narrowSource
+        ? [...layout, placeClone(layout, narrowSource, cloneId, COLS[breakpoint])]
+        : layout
+    }),
   )
 }
 
 /** Puts a closed panel back where it was; `null` when it is open already or no longer exists. */
 export function reopenPanel(
   state: WorkspaceState,
-  item: Pick<LayoutItem, 'i' | 'x' | 'y' | 'w' | 'h'>,
+  { item, narrow }: Pick<ClosedPanel, 'item' | 'narrow'>,
 ): WorkspaceState | null {
   if (state.activePanels.includes(item.i) || !resolvePanelInstance(item.i)) return null
   return workspaceStorage.patch(
     [...state.activePanels, item.i],
     [...(state.layouts.lg ?? []), item, ...state.preservedLayout],
+    mapNarrowLayouts(state, (layout, breakpoint) => {
+      const place = narrow?.[breakpoint]
+      return place ? [...layout, place] : layout
+    }),
   )
 }
 
@@ -298,5 +306,6 @@ export function removePanel(
   return workspaceStorage.patch(
     state.activePanels.filter((id) => id !== panelId),
     lg,
+    mapNarrowLayouts(state, (layout) => layout.filter((item) => item.i !== panelId)),
   )
 }
