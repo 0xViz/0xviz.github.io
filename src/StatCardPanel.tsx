@@ -35,7 +35,7 @@ export function StatCardPanel({ panelId }: WidgetInstanceProps) {
   )
 
   return (
-    <div ref={findHeaderSlot} className="h-full">
+    <div ref={findHeaderSlot} className="@container h-full">
       {headerSlot &&
         createPortal(
           <div className="panel-controls relative z-[51] cursor-default">
@@ -111,7 +111,7 @@ function StatCard({
         />
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 overflow-hidden tabular-nums">
-        <span className={cn('text-2xl font-semibold text-foreground', !live && 'opacity-50')}>
+        <span className={cn('text-lg font-semibold @min-[220px]:text-2xl text-foreground', !live && 'opacity-50')}>
           {format(hovered?.value ?? value)}
         </span>
         {hovered ? (
@@ -125,7 +125,7 @@ function StatCard({
           >
             <ChangeIcon className="size-3" aria-label={falling ? 'Down' : 'Up'} />
             {Math.abs(changePercent).toFixed(2)}%
-            <span className="ml-0.5 text-muted-foreground">24h</span>
+            <span className="ml-0.5 hidden text-muted-foreground @min-[220px]:inline">24h</span>
           </span>
         )}
       </div>
