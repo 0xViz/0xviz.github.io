@@ -26,6 +26,7 @@ import { BREAKPOINTS, COLS, ROW_HEIGHT, breakpointFromWidth } from './breakpoint
 import {
   WORKSPACE_STORAGE_KEY,
   appendPanel,
+  appendPanelClone,
   createWorkspace,
   lgLayoutEqual,
   loadWorkspaces,
@@ -39,7 +40,8 @@ import {
   type WorkspaceStore,
 } from './layoutStorage'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
-import { panelDisplayTitle, resolvePanelInstance } from './panels'
+import { copyPanelSettings } from './lib/clonePanel'
+import { createPanelInstance, panelDisplayTitle, resolvePanelInstance } from './panels'
 import {
   getWidgetDefinitionForInstance,
   widgetHasHeaderControls,
@@ -117,7 +119,7 @@ const PanelWidgetBody = memo(function PanelWidgetBody({
 })
 
 /**
- * Panel header controls, memoized by `panelId`.
+ * Panel header controls, memoized by `panelId` (`onClone` is stable).
  *
  * The controls re-read their widget settings from `WidgetSettingsContext`, whose value changes only
  * when a panel registers or bumps its settings, so a workspace layout update never changes what they
@@ -456,6 +458,42 @@ function App() {
     })
   }, [])
 
+  /** Clone waiting to be rendered, so it can be scrolled into view. */
+  const [clonedPanelId, setClonedPanelId] = useState<string | null>(null)
+
+  // Settings are copied before the clone mounts: each panel reads its storage once, on mount.
+  const handleClonePanel = useCallback((panelId: string) => {
+    const source = resolvePanelInstance(panelId)
+    const clone = source && createPanelInstance(source.kind)
+    if (!clone || !copyPanelSettings(localStorage, panelId, clone.id)) return
+
+    setWorkspaces((prev) =>
+      saveWorkspaceChangeOrKeepPrevious(
+        prev,
+        updateWorkspaceState(
+          prev,
+          prev.activeWorkspaceId,
+          (state) => appendPanelClone(state, panelId, clone.id) ?? state,
+        ),
+      ),
+    )
+    setClonedPanelId(clone.id)
+  }, [])
+
+  // A tall chart's clone opens below the fold; show it unless Screen Lock pins the workspace.
+  useEffect(() => {
+    if (clonedPanelId === null || screenLock) return
+    // The grid mounts a new item only after it has adopted the new layout, one commit later.
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-grid-panel="${clonedPanelId}"]`)
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+    // Only a new clone scrolls; unlocking the screen later must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clonedPanelId])
+
   const handleSelectWorkspace = useCallback((workspaceId: string) => {
     setWorkspaces((prev) =>
       saveWorkspaceChangeOrKeepPrevious(prev, selectWorkspace(prev, workspaceId)),
@@ -583,8 +621,9 @@ function App() {
                   return (
                   <Card
                     key={panel.id}
+                    data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full gap-0 py-0"
+                    className="group/panel h-full scroll-my-2 gap-0 py-0"
                     style={{ zIndex: panelZIndex(panel.id) }}
                   >
                     <CardHeader
@@ -596,7 +635,7 @@ function App() {
                         </CardTitle>
                       )}
                       {widgetHasHeaderControls(definition) && (
-                        <MemoPanelHeaderControls panelId={panel.id} />
+                        <MemoPanelHeaderControls panelId={panel.id} onClone={handleClonePanel} />
                       )}
                       <CardAction className="!col-start-auto !row-span-1 !row-start-auto ml-auto shrink-0">
                         <Button

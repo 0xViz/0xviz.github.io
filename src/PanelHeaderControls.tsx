@@ -9,9 +9,10 @@ import { HeaderSelect } from '@/widgetSettings/HeaderSelect'
 
 type PanelHeaderControlsProps = {
   panelId: string
+  onClone: (panelId: string) => void
 }
 
-export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
+export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsProps) {
   const { getSettings, settingsRevision } = useWidgetSettings()
   void settingsRevision
 
@@ -142,7 +143,9 @@ export function PanelHeaderControls({ panelId }: PanelHeaderControlsProps) {
           />
         )}
 
-      {settings.fields.exchange && <HeaderChartSettingsMenu panelId={panelId} />}
+      {settings.fields.exchange && (
+        <HeaderChartSettingsMenu panelId={panelId} onClone={onClone} />
+      )}
     </div>
   )
 }
