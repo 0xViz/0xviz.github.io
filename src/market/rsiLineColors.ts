@@ -6,8 +6,14 @@ import {
 import { rgbaFromResolvedCssColor } from '../lib/resolveCssColor.ts'
 import {
   clampMarketStyleOpacityPercent,
+  MARKET_STYLE_DEFAULTS,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
+import {
+  isDefaultOscillatorColor,
+  OSCILLATOR_DEFAULT_LINE_OPACITY_PERCENT,
+  OSCILLATOR_LEVEL_LINE_OPACITY_PERCENT,
+} from './oscillatorLineLook.ts'
 import type { RsiPoint } from './rsi.ts'
 
 /**
@@ -31,7 +37,8 @@ export const RSI_OVERSOLD_LINE_COLOR = MARKET_SEMANTIC_NEGATIVE_COLOR
  * two thresholds). It multiplies the line's own presentation opacity, so the
  * user's Color/Opacity override still applies there, just at this reduced alpha.
  * Lightweight Charts has no per-point opacity, so the pane folds this factor
- * into the series' own color and in-band points omit a per-point color.
+ * into the series' own color and in-band points omit a per-point color. The
+ * default color fades to `OSCILLATOR_DEFAULT_LINE_OPACITY_PERCENT` instead.
  */
 export const RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT = 60
 
@@ -41,7 +48,8 @@ export const RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT = 60
  * fade measured 1.13:1), so the fixed treatment blends the faded stroke toward
  * the theme foreground when it would fall below this floor. This is computed
  * from theme tokens at render time; nothing about it is stored or configurable.
- * 3:1 is the WCAG non-text contrast minimum.
+ * 3:1 is the WCAG non-text contrast minimum. The default color is deliberately
+ * fainter than that.
  *
  * It is a best effort inside the user's presentation opacity, not a guarantee:
  * the last opacity that still reaches 3:1 is theme-specific (83 % `cream`,
@@ -210,7 +218,9 @@ export function rsiNeutralBandLineColor(
 ): string {
   const fadedOpacityPercent =
     (clampMarketStyleOpacityPercent(opacityPercent) *
-      RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT) /
+      (isDefaultOscillatorColor(color)
+        ? OSCILLATOR_DEFAULT_LINE_OPACITY_PERCENT
+        : RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT)) /
     100
   const source = parseRgbColor(color)
   if (!renderContext || !source) {
@@ -228,6 +238,15 @@ export function rsiNeutralBandLineColor(
 
   const adjusted = withContrastFloor(source, background, foreground, alpha)
   return rgbaFromResolvedCssColor(rgbColorToCss(adjusted), alpha)
+}
+
+/** The dashed level lines look the same gray as the default line. */
+export function oscillatorLevelLineColor(renderContext?: RsiNeutralBandRenderContext): string {
+  return rsiNeutralBandLineColor(
+    MARKET_STYLE_DEFAULTS.primaryLine.color,
+    OSCILLATOR_LEVEL_LINE_OPACITY_PERCENT,
+    renderContext,
+  )
 }
 
 export type RsiLineThresholds = {

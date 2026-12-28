@@ -143,7 +143,7 @@ describe('rsiNeutralBandLineColor', () => {
   it('fades the effective line color at the fixed opacity', () => {
     assert.equal(
       rsiNeutralBandLineColor('#D4D4D4'),
-      `rgba(212, 212, 212, ${RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT / 100})`,
+      'rgba(212, 212, 212, 0.45)',
     )
   })
 
@@ -155,7 +155,7 @@ describe('rsiNeutralBandLineColor', () => {
 
   it('keeps the in-band stroke above the fixed contrast floor on every shipped theme', () => {
     for (const { theme, context } of SHIPPED_THEMES) {
-      const faded = rsiNeutralBandLineColor('#D4D4D4', 100, context)
+      const faded = rsiNeutralBandLineColor('#D3D3D3', 100, context)
       assert.ok(
         compositedContrast(faded, context.backgroundColor) >=
           RSI_NEUTRAL_BAND_MIN_CONTRAST_RATIO,
@@ -169,15 +169,15 @@ describe('rsiNeutralBandLineColor', () => {
       if (theme === 'cream') continue
       assert.equal(
         rsiNeutralBandLineColor('#D4D4D4', 100, context),
-        'rgba(212, 212, 212, 0.6)',
+        'rgba(212, 212, 212, 0.45)',
         `${theme} needs no contrast adjustment`,
       )
     }
   })
 
   it('rescues the near-invisible cream stroke by blending toward the theme foreground', () => {
-    const plain = rsiNeutralBandLineColor('#D4D4D4')
-    const rescued = rsiNeutralBandLineColor('#D4D4D4', 100, CREAM)
+    const plain = rsiNeutralBandLineColor('#D3D3D3')
+    const rescued = rsiNeutralBandLineColor('#D3D3D3', 100, CREAM)
 
     assert.notEqual(rescued, plain)
     // The old 40 % treatment measured 1.13:1; even the 60 % plain fade is below 1.5:1.
@@ -191,7 +191,7 @@ describe('rsiNeutralBandLineColor', () => {
   it('cannot reach the floor once the presentation opacity removes the needed alpha', () => {
     // Documented best effort, not a guarantee: the floor is folded with the
     // user's own opacity, so a low enough opacity keeps the stroke under 3:1.
-    const half = rsiNeutralBandLineColor('#D4D4D4', 50, CREAM)
+    const half = rsiNeutralBandLineColor('#D3D3D3', 50, CREAM)
     assert.equal(parseColor(half).alpha, 0.3)
     assert.ok(
       compositedContrast(half, CREAM.backgroundColor) <

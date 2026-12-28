@@ -29,7 +29,6 @@ import {
   MARKET_STYLE_OPACITY_PERCENT,
   isMarketStyleHexColor,
   isMarketStyleOpacityPercent,
-  marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
 import {
   fixedTimePeriodWindowMs,
@@ -289,14 +288,6 @@ export function rollingVwapDistanceThresholdState(
   if (value >= levels.upperLevelPercent) return 'above'
   if (value <= levels.lowerLevelPercent) return 'below'
   return 'neutral'
-}
-
-/** Fixed reference-line colour (secondary palette gray at 35 %, like RSI's level lines). */
-export function rollingVwapDistanceReferenceLineColor(): string {
-  return marketStyleColorWithOpacity(
-    MARKET_STYLE_DEFAULTS.secondaryLine.color,
-    MARKET_STYLE_OPACITY_PERCENT.levelLine,
-  )
 }
 
 /**

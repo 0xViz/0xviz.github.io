@@ -33,7 +33,7 @@ Granularity means "what the user can style independently", not the number of ren
 | Time-based VWAP (daily, weekly, monthly, quarterly, yearly): center line + previous-session band lines | Bands | Color, Opacity, Width, Line/Dot per series (center line, previous-session upper, previous-session lower) | `src/market/sessionVwapChartSeries.ts`, `src/market/vwapChartLineStyles.ts`, `src/market/marketIndicatorPresentationApply.ts`, `src/marketIndicatorPresentationStorage.ts` (`series`) | `src/widgetSettings/MarketIndicatorStyleDialog.tsx` |
 | Time-based VWAP band background | Background / fill | Color, Opacity (independent from the line record) | `src/market/sessionVwapBandFillStyle.ts`, `src/market/sessionVwapBandSeriesPrimitive.ts` | `src/widgetSettings/MarketIndicatorStyleDialog.tsx` "Background" |
 | 3 EMA / 2 EMA | Line-type (group) | Color, Opacity, Width, Line/Dot for the group | `src/market/marketIndicatorSeriesColors.ts`, `src/market/marketStylePalette.ts` (`MARKET_STYLE_MULTI_LINE_SHADES`, `MARKET_STYLE_DUAL_LINE_SHADES`) | `src/widgetSettings/MarketIndicatorStyleDialog.tsx` |
-| RSI line (+ period, overbought/oversold, threshold glow) | Line-type | Color, Opacity, Width, Line/Dot; range fields are non-style settings. The Color/Opacity pair paints the neutral band at the fixed `RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT` (60 %) fade; a fixed minimum-contrast floor (`RSI_NEUTRAL_BAND_MIN_CONTRAST_RATIO` = 3:1) blends that stroke toward the theme foreground when the faded presentation colour would fall below the floor against the pane backdrop, computed from theme tokens and never persisted. The floor is best effort inside the user's own Opacity, not a guarantee: a low enough Opacity keeps the in-band stroke under 3:1 (see *Defaults* for the measured reach). At or beyond a threshold the full fixed semantic colour wins, so an Opacity of 0 hides only the in-band stroke; out-of-band threshold points stay fully opaque | `src/market/rsiLineColors.ts`, `src/marketIndicatorPresentationStorage.ts`, `src/market/rsi.ts` | `src/widgetSettings/MarketIndicatorStyleDialog.tsx`, `src/market/rsiChartPane.ts` |
+| RSI line (+ period, overbought/oversold, threshold glow) | Line-type | Color, Opacity, Width, Line/Dot; range fields are non-style settings. The Color/Opacity pair paints the neutral band at the fixed `RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT` (60 %) fade, the default color as in *Default oscillator lines*; a fixed minimum-contrast floor (`RSI_NEUTRAL_BAND_MIN_CONTRAST_RATIO` = 3:1) blends that stroke toward the theme foreground when the faded presentation colour would fall below the floor against the pane backdrop, computed from theme tokens and never persisted. The floor is best effort inside the user's own Opacity, not a guarantee: a low enough Opacity keeps the in-band stroke under 3:1 (see *Defaults* for the measured reach). At or beyond a threshold the full fixed semantic colour wins, so an Opacity of 0 hides only the in-band stroke; out-of-band threshold points stay fully opaque | `src/market/rsiLineColors.ts`, `src/marketIndicatorPresentationStorage.ts`, `src/market/rsi.ts` | `src/widgetSettings/MarketIndicatorStyleDialog.tsx`, `src/market/rsiChartPane.ts` |
 | Rolling VWAP distance pane (distance line + two threshold-bounded fills) | Line-type | Distance line: Color, Opacity, Width, Line/Dot; the pane's own Rolling VWAP time window (Auto or a fixed days/hours/minutes period plus the minimum-bars floor), the upper/lower percentage levels and Threshold Glow are non-style settings. The fills' above/below semantic colours and the two dashed level lines are fixed chrome (no picker). Levels themselves take their side's colour (RSI-style inclusive); a wash at a level has zero height. The line's in-pane last-value badge also names the pane's own window (`15m`, `4H`, `1D`, …), informational only with no control | `src/market/rollingVwapDistance.ts`, `src/market/rollingVwapDistanceLineColors.ts`, `src/market/rollingVwapDistanceChartPane.ts`, `src/rollingVwapDistanceSettingsStorage.ts` | `src/market/RollingVwapDistanceSettingsDialog.tsx`, `src/market/RollingVwapTimeWindowFields.tsx` |
 | Candles | Fixed / semantic | **Per-chart Body / Border / Wick appearance only** — each part owns a rising/falling color pair, one visibility switch and one 0–100 opacity shared by that part's two directions; no width, line style, fill, per-direction opacity or per-exchange override | `src/market/candleColors.ts` (defaults from `btcPerpetualCandleColors.ts`) | `src/widgetSettings/HeaderChartSettingsMenu.tsx` → `src/widgetSettings/CandleColorsDialog.tsx` |
 | Position markers | Fixed / semantic | **Size only** — user marker size `0.5×`–`3×` (step `0.25`, default `1×`); color, shape, position and visibility semantics fixed. The *source* (wallet exchange + address) is a per-chart data setting, not a chart-object style | `src/market/positionMarkers.ts` (`POSITION_MARKER_SIZE_*`, `sanitizePositionMarkerSize`), `src/market/hyperliquidMarkers.ts`, `src/market/marketSemanticColors.ts`, `src/market/positionWallet.ts` + `src/widgetSettings/PositionWalletDialog.tsx` (wallet), `src/market/lighterFills.ts` (Lighter trades → the same fill pipeline) | `src/widgetSettings/MarketPositionMarkerSettingsDialog.tsx` (gear on the `HeaderIndicatorsMenu.tsx` row) |
@@ -385,6 +385,16 @@ three open equally tall. Never call `pane.setHeight()`: it squeezes panes
 created in the same frame to the library's 30 px minimum when a chart is rebuilt
 (workspace switch). `e2e/indicator-pane-heights.spec.ts` covers this.
 
+## Default oscillator lines (MUST)
+
+RSI and the distance pane share `src/market/oscillatorLineLook.ts`. In the default
+color at width 1 the line is a hairline at 45 % of its own opacity between the levels,
+deliberately below the RSI contrast floor. The dashed level lines are hairlines that look the
+same gray. The two threshold fills draw the parts beyond the levels as full-strength 1px
+semantic lines, also with Threshold Glow off, and paint nothing while the line is between the
+levels, so they never tint a level line. Another color, a larger width or the dotted style is
+drawn as chosen, by the line alone.
+
 ## Rolling VWAP distance pane (#288, MUST)
 
 A separately selectable `rolling-vwap-distance` indicator renders the signed
@@ -480,7 +490,7 @@ selection** of any kind.
   `baseValue` = that level) paint only the side beyond its own level, so the
   band between the levels is never painted. Colors are fixed/semantic (no
   picker) at the same 25 % opacity RSI uses, the two dashed level lines are
-  palette-secondary chrome at 35 % opacity (`MARKET_STYLE_OPACITY_PERCENT.levelLine`,
+  hairlines in the gray of the default line (`MARKET_STYLE_OPACITY_PERCENT.levelLine`,
   shared with RSI) with `axisLabelVisible: false`, so the distance
   line's in-pane last-value plate (see **Window badge**) is the pane's only
   badge inside the plot area. Threshold Glow

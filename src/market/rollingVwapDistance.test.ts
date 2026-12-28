@@ -9,7 +9,6 @@ import {
   ROLLING_VWAP_DISTANCE_THRESHOLD_FILL_OPACITY_PERCENT,
   computeRollingVwapDistancePoints,
   createDefaultRollingVwapDistanceSettings,
-  rollingVwapDistanceReferenceLineColor,
   rollingVwapDistanceThresholdState,
   rollingVwapDistanceTimeWindowChanged,
   rollingVwapDistanceValue,
@@ -34,7 +33,6 @@ import {
   MARKET_SEMANTIC_POSITIVE_COLOR,
 } from './marketSemanticColors.ts'
 import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
-import { marketStyleRoleDefault } from './marketStylePalette.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
 
 function makeCandles(
@@ -218,14 +216,6 @@ describe('rollingVwapDistance level classification', () => {
   it('keeps the agreed VWAP direction: green high, red low', () => {
     assert.equal(ROLLING_VWAP_DISTANCE_ABOVE_COLOR, MARKET_SEMANTIC_POSITIVE_COLOR)
     assert.equal(ROLLING_VWAP_DISTANCE_BELOW_COLOR, MARKET_SEMANTIC_NEGATIVE_COLOR)
-  })
-
-  it('draws the level lines in the secondary gray at 35 %', () => {
-    const secondary = marketStyleRoleDefault('secondaryLine')
-    assert.equal(
-      rollingVwapDistanceReferenceLineColor(),
-      marketStyleColorWithOpacity(secondary.color, 35),
-    )
   })
 })
 

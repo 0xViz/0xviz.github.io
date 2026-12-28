@@ -10,6 +10,8 @@ import { lineChartStrokeStyleToChartLineStyle } from './lineChartStroke.ts'
 import type { MarketIndicatorPresentation } from '../marketIndicatorPresentationStorage.ts'
 import { loadWidgetMarketIndicatorPresentation } from '../marketIndicatorPresentationStorage.ts'
 import { marketStyleColorWithOpacity } from './marketStylePalette.ts'
+import { oscillatorLineWidth } from './oscillatorLineLook.ts'
+import { applyRsiThresholdLook } from './rsiChartPane.ts'
 import { rsiNeutralBandLineColor } from './rsiLineColors.ts'
 import { resolveSessionVwapBandFillStyle } from './sessionVwapBandFillStyle.ts'
 import { VWAP_CHART_SERIES_KEYS } from './vwapChartLineStyles.ts'
@@ -243,13 +245,17 @@ export function applyMarketIndicatorPresentationToBundle(
             bundle.rsi.renderContext,
           ),
         }
-        if (presentation.lineWidth !== undefined) {
-          options.lineWidth = presentation.lineWidth
+        if (presentation.color !== undefined || presentation.lineWidth !== undefined) {
+          options.lineWidth = oscillatorLineWidth(
+            bundle.rsi.lineColor,
+            presentation.lineWidth ?? 1,
+          )
         }
         if (presentation.lineStyle !== undefined) {
           options.lineStyle = lineChartStrokeStyleToChartLineStyle(presentation.lineStyle)
         }
         bundle.rsi.series.applyOptions(options)
+        applyRsiThresholdLook(bundle.rsi)
       }
       return
     }
@@ -320,6 +326,7 @@ export function captureMarketIndicatorStyles(
     if (rsi && rsiLine) {
       rsi.lineColor = rsiLine.color
       rsi.lineOpacityPercent = rsiLine.opacityPercent
+      applyRsiThresholdLook(rsi)
     }
     applySessionVwapBandFillPresentation(bundle, indicatorId, savedPresentation)
   }
@@ -347,6 +354,7 @@ export function applyThemeIndicatorColors(panelId: string, bundle: ChartSeriesBu
         bundle.rsi.renderContext,
       ),
     })
+    applyRsiThresholdLook(bundle.rsi)
   }
   syncWidgetMarketIndicatorPresentations(panelId, bundle)
 }

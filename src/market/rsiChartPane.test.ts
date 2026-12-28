@@ -28,6 +28,7 @@ import {
   RSI_NEUTRAL_BAND_LINE_OPACITY_PERCENT,
   RSI_OVERBOUGHT_LINE_COLOR,
   RSI_OVERSOLD_LINE_COLOR,
+  oscillatorLevelLineColor,
   rsiNeutralBandLineColor,
 } from './rsiLineColors.ts'
 import { MARKET_STYLE_DEFAULTS, marketStyleColorWithOpacity } from './marketStylePalette.ts'
@@ -80,7 +81,7 @@ function oscillatingCandles(count = 30): MarketCandle[] {
   return candlesFromCloses(closes)
 }
 
-function makeSeries() {
+function makeSeries(created: LineSeriesPartialOptions = {}) {
   const setDataCalls: FakeLinePoint[][] = []
   const updateCalls: FakeLinePoint[] = []
   const createdPriceLines: FakePriceLine[] = []
@@ -95,6 +96,7 @@ function makeSeries() {
     applyOptions: (options: LineSeriesPartialOptions) => {
       applyOptionsCalls.push(options)
     },
+    options: () => Object.assign({}, created, ...applyOptionsCalls),
     createPriceLine: (options: PriceLineOptions) => {
       const priceLine: FakePriceLine = {
         options,
@@ -162,7 +164,7 @@ function makeChart(initialPaneStretchFactors: readonly number[] = [2]) {
     },
     addSeries: (definition: unknown, options: LineSeriesPartialOptions) => {
       calls.push('pane.addSeries')
-      const bundle = makeSeries()
+      const bundle = makeSeries(options)
       bundle.setPane(pane)
       const baselineCount = createdSeries.filter(
         (created) => created.definition === BaselineSeries,
@@ -244,6 +246,11 @@ const CANDLE_BASELINE = 2
 const DEFAULT_STRETCH_FACTOR = CANDLE_BASELINE * 0.13
 
 /** Series colour of the in-band stroke: primary line colour at the fixed fade. */
+/** Fill points between the levels also switch their fill off. */
+function plainPoints(points: readonly { time: unknown; value: number }[]) {
+  return points.map(({ time, value }) => ({ time, value }))
+}
+
 const DEFAULT_IN_BAND_COLOR = rsiNeutralBandLineColor(
   MARKET_STYLE_DEFAULTS.primaryLine.color,
   MARKET_STYLE_DEFAULTS.primaryLine.opacityPercent,
@@ -329,7 +336,8 @@ describe('createRsiChartPane', () => {
 
     for (const options of [overboughtOptions, oversoldOptions]) {
       assert.equal(options.visible, true)
-      assert.equal(options.lineVisible, false)
+      assert.equal(options.lineVisible, true)
+      assert.equal(options.lineWidth, 1)
       assert.equal(options.lastValueVisible, false)
       assert.equal(options.priceLineVisible, false)
       assert.equal(options.crosshairMarkerVisible, false)
@@ -346,7 +354,7 @@ describe('createRsiChartPane', () => {
     const bundle = createRsiChartPane(harness.chart, DEFAULTS)
 
     assert.equal(harness.createdSeriesOptions().color, DEFAULT_IN_BAND_COLOR)
-    assert.equal(harness.createdSeriesOptions().color, 'rgba(212, 212, 212, 0.6)')
+    assert.equal(harness.createdSeriesOptions().color, 'rgba(212, 212, 212, 0.45)')
     // The integer BTC-perp price format is per series on the candle scale; the
     // RSI value scale keeps its own default formatting.
     assert.equal('priceFormat' in harness.createdSeriesOptions(), false)
@@ -395,11 +403,8 @@ describe('createRsiChartPane', () => {
     assert.equal(RSI_OVERBOUGHT_LINE_COLOR, '#22C55E')
     assert.equal(RSI_OVERSOLD_LINE_COLOR, '#EF4444')
 
-    // Both level lines are neutral palette-secondary chrome, not side colours.
-    const levelColor = marketStyleColorWithOpacity(
-      MARKET_STYLE_DEFAULTS.secondaryLine.color,
-      35,
-    )
+    // Both level lines share the default line's gray, not side colours.
+    const levelColor = oscillatorLevelLineColor()
     assert.equal(overboughtLine.options.color, levelColor)
     assert.equal(oversoldLine.options.color, levelColor)
 
@@ -499,14 +504,11 @@ describe('applyRsiPaneSettings', () => {
     })
 
     const [overboughtFill, oversoldFill] = harness.baselineSeriesBundles()
-    assert.equal(overboughtFill.applyOptionsCalls.length, 1)
-    assert.equal(oversoldFill.applyOptionsCalls.length, 1)
-    assertFillOptions(overboughtFill.applyOptionsCalls[0], 85, true)
-    assertFillOptions(oversoldFill.applyOptionsCalls[0], 15, true)
+    assertFillOptions(overboughtFill.series.options(), 85, true)
+    assertFillOptions(oversoldFill.series.options(), 15, true)
     // Every series of the pane follows the new levels, so 85/15 sit a quarter in.
     for (const bundle of [harness.seriesBundle, overboughtFill, oversoldFill]) {
-      const provider = bundle.applyOptionsCalls.at(-1)
-        ?.autoscaleInfoProvider as AutoscaleInfoProvider
+      const provider = bundle.series.options().autoscaleInfoProvider as AutoscaleInfoProvider
       assert.deepEqual(provider(() => ({ priceRange: { minValue: 40, maxValue: 60 } })), {
         priceRange: { minValue: -20, maxValue: 120 },
       })
@@ -531,8 +533,26 @@ describe('applyRsiPaneSettings', () => {
       thresholdGlow: false,
     })
     const [overboughtFill, oversoldFill] = harness.baselineSeriesBundles()
-    assertFillOptions(overboughtFill.applyOptionsCalls.at(-1), 70, false)
-    assertFillOptions(oversoldFill.applyOptionsCalls.at(-1), 30, false)
+    // Without the glow the fills still draw the excursions over the hairline.
+    assertFillOptions(overboughtFill.series.options(), 70, true)
+    assertFillOptions(oversoldFill.series.options(), 30, true)
+    const overbought = overboughtFill.series.options() as BaselineStyleOptions
+    const oversold = oversoldFill.series.options() as BaselineStyleOptions
+    assert.equal(overbought.topFillColor2, marketStyleColorWithOpacity(RSI_OVERBOUGHT_LINE_COLOR, 0))
+    assert.equal(oversold.bottomFillColor1, marketStyleColorWithOpacity(RSI_OVERSOLD_LINE_COLOR, 0))
+    assert.equal(overbought.topLineColor, RSI_OVERBOUGHT_LINE_COLOR)
+    assert.equal(oversold.bottomLineColor, RSI_OVERSOLD_LINE_COLOR)
+
+    // A line with a width of its own draws its excursions itself.
+    applyMarketIndicatorPresentationToBundle(
+      { rsi: bundle } as unknown as Parameters<typeof applyMarketIndicatorPresentationToBundle>[0],
+      'rsi',
+      { lineWidth: 2 },
+    )
+    assert.equal(harness.seriesBundle.series.options().lineWidth, 2)
+    for (const fill of [overboughtFill, oversoldFill]) {
+      assert.equal(fill.series.options().visible, false)
+    }
   })
 })
 
@@ -558,7 +578,8 @@ describe('RSI pane data', () => {
       expected,
     )
     for (const fillSeries of harness.baselineSeriesBundles()) {
-      assert.deepEqual(fillSeries.setDataCalls, [expected])
+      assert.equal(fillSeries.setDataCalls.length, 1)
+      assert.deepEqual(plainPoints(fillSeries.setDataCalls[0]), expected)
     }
   })
 
@@ -766,7 +787,8 @@ describe('RSI native threshold fill', () => {
     setRsiPaneHistoryData(bundle, history)
     const expectedHistory = computeWilderRsi(history, 14)
     for (const fill of fillSeries) {
-      assert.deepEqual(fill.setDataCalls, [expectedHistory])
+      assert.equal(fill.setDataCalls.length, 1)
+      assert.deepEqual(plainPoints(fill.setDataCalls[0]), expectedHistory)
     }
 
     const live = [...history, makeCandle(20, 140)]
@@ -774,7 +796,7 @@ describe('RSI native threshold fill', () => {
     const liveValues = computeWilderRsi(live, 14)
     const expectedLivePoint = liveValues[liveValues.length - 1]
     for (const fill of fillSeries) {
-      assert.deepEqual(fill.updateCalls, [expectedLivePoint])
+      assert.deepEqual(plainPoints(fill.updateCalls), [expectedLivePoint])
     }
 
     clearRsiPaneData(bundle)

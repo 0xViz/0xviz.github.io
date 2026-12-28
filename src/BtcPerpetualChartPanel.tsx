@@ -104,6 +104,7 @@ import {
 } from '@/market/rollingVwapDistance'
 import {
   applyRollingVwapDistanceHistory,
+  applyRollingVwapDistanceRenderContext,
   applyRollingVwapDistanceSettings,
   createRollingVwapDistanceChartPane,
   moveRollingVwapDistancePaneAbove,
@@ -2621,6 +2622,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           chart,
           rollingVwapDistanceSettingsRef.current,
           rollingVwapDistancePaneHeightShareRef.current,
+          themeRsiRenderContext(readThemeColors()),
         )
       } else {
         applyRollingVwapDistanceSettings(
@@ -4741,6 +4743,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           ? createRollingVwapDistanceChartPane(
               chart!,
               rollingVwapDistanceSettingsRef.current,
+              null,
+              themeRsiRenderContext(colors),
             )
           : null
 
@@ -4837,6 +4841,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       seriesRef.current?.candle.applyOptions(btcPerpetualCurrentPriceLineOptions(colors.text))
       const rsi = seriesRef.current?.rsi
       if (rsi) applyRsiPaneRenderContext(rsi, themeRsiRenderContext(colors))
+      const distance = seriesRef.current?.rollingVwapDistance
+      if (distance) {
+        applyRollingVwapDistanceRenderContext(distance, themeRsiRenderContext(colors))
+      }
     })
   }, [])
 

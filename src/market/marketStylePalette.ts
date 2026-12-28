@@ -25,8 +25,6 @@ export const MARKET_STYLE_OPACITY_PERCENT = {
   full: 100,
   /** Secondary lines, bands and levels. */
   secondary: 70,
-  /** Dashed level lines of the RSI and Rolling VWAP distance panes. */
-  levelLine: 35,
   /** Fills and backgrounds. */
   fill: 25,
 } as const
