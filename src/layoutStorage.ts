@@ -35,7 +35,6 @@ export {
   CURRENT_GRID_VERSION,
   WORKSPACE_STORAGE_KEY,
   arrangeLayout,
-  sameLayout,
   type WorkspaceEntry,
   type WorkspaceState,
   type WorkspaceStore,

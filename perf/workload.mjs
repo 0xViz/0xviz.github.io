@@ -319,7 +319,7 @@ export function instrumentationScript() {
     'KpiCardPanel',
     'PanelHeaderControls',
     'WorkspaceSwitcher',
-    'ResponsiveGridLayout',
+    'GridLayout',
   ])
 
   function fiberName(fiber) {
