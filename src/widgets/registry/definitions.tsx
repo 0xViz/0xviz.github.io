@@ -74,7 +74,7 @@ export const WIDGET_REGISTRY = [
     component: StatCardPanel,
     hideHeaderTitle: true,
     headerSlot: true,
-    grid: { x: 0, y: 0, w: 5, h: 6, minW: 5, minH: 6 },
+    grid: { x: 0, y: 0, w: 4, h: 4, minW: 4, minH: 4 },
     headerSettings: {
       interval: false,
       indicators: false,
