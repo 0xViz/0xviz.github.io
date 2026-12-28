@@ -2,6 +2,7 @@ import { useWidgetSettings } from '@/hooks/useWidgetSettings'
 import { MARKET_EXCHANGE_OPTIONS } from '@/marketExchanges'
 import { MARKET_INTERVAL_OPTIONS } from '@/marketIntervalStorage'
 import type { CandleInterval, MarketExchange } from '@/market/types'
+import { HeaderChartNote } from '@/widgetSettings/HeaderChartNote'
 import { HeaderChartSettingsMenu } from '@/widgetSettings/HeaderChartSettingsMenu'
 import { HeaderIndicatorsMenu } from '@/widgetSettings/HeaderIndicatorsMenu'
 import { HeaderToolsMenu } from '@/widgetSettings/HeaderToolsMenu'
@@ -144,7 +145,10 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
         )}
 
       {settings.fields.exchange && (
-        <HeaderChartSettingsMenu panelId={panelId} onClone={onClone} />
+        <>
+          <HeaderChartSettingsMenu panelId={panelId} onClone={onClone} />
+          <HeaderChartNote panelId={panelId} />
+        </>
       )}
     </div>
   )
