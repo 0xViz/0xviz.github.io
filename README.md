@@ -178,6 +178,7 @@ docs/                      Guides (see docs/README.md)
 |---------|------|---------|
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable widget grid | MIT |
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
+| [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 
 See `package.json` for the full dependency list. Third-party packages keep their original licenses.
 
@@ -193,8 +194,6 @@ Suggested **topics**: `reusable-widgets`, `widget-canvas`, `market-research`, `r
 
 ## License
 
-**Non-commercial** — see [LICENSE](LICENSE).
+**MIT** — see [LICENSE](LICENSE). Free to use, change and share, also commercially.
 
-- Personal, educational, and private research use: allowed
-- Commercial use: requires written permission from the copyright holder
-- No warranty
+Files that carry their own license notice keep that license; see [Credits](#credits).
