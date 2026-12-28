@@ -999,6 +999,8 @@ test.describe('candle part appearance (#274)', () => {
 
     // A second tab shares the same localStorage and therefore this chart's preference.
     const secondPage = await context.newPage()
+    // Routes belong to one page; without its own the second tab has no candles.
+    await mockMarket(secondPage, [])
     await secondPage.goto('/')
     await waitForChart(secondPage, PANEL_BINANCE)
     await expectAppliedOptions(secondPage, PANEL_BINANCE, defaultOptions())

@@ -91,6 +91,8 @@ export function seedHistoryWorkspace(context, { indicators = [] } = {}) {
  * requested page cursor in `requestLog` as `history:<before>`.
  */
 export async function mockHistoryMarket(page, requestLog) {
+  // Silent relay sockets: without a backend the real ones fail and log console errors.
+  await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(
     (url) => url.pathname.includes('/klines/'),
     async (route) => {

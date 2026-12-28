@@ -504,6 +504,8 @@ test.describe('Rolling VWAP per-band Background (#282 extension)', () => {
       await setBandFillOpacity(page, 1, 40)
       await chooseDismissal(page, dismissal)
       expect(await readStoredRaw(page)).toBe(rawBaseline)
+      // The dropped draft leaves the chart with the next repaint.
+      await settleRepaint(page)
       const after = await probeBandFills(page)
       expect(after.colors).toEqual(baseline.colors)
     }
