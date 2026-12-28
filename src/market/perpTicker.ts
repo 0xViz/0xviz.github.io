@@ -21,7 +21,7 @@ import { LIGHTER_BTC_PERP_MARKET_ID } from './lighterAccount.ts'
 
 export const TICKER_EXCHANGE_OPTIONS = [
   { value: 'binance', label: 'BN', name: 'Binance' },
-  { value: 'lighter', label: 'LG', name: 'Lighter' },
+  { value: 'lighter', label: 'LT', name: 'Lighter' },
   { value: 'hyperliquid', label: 'HL', name: 'Hyperliquid' },
 ] as const
 

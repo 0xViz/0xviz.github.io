@@ -68,8 +68,8 @@ test('each card keeps its own exchange, also after a reload', async ({ page }) =
   await expect(panel(page, A).getByLabel('Down')).toBeVisible()
 
   await panel(page, B).getByRole('button', { name: 'Exchange' }).click()
-  await page.getByRole('menuitemradio', { name: 'LG' }).click()
-  await expect(panel(page, B).getByRole('button', { name: 'Exchange' })).toHaveText('LG')
+  await page.getByRole('menuitemradio', { name: 'LT' }).click()
+  await expect(panel(page, B).getByRole('button', { name: 'Exchange' })).toHaveText('LT')
   await expect(panel(page, B)).toContainText('$200,000.0')
   await expect(panel(page, B)).toContainText('1.25%')
   await expect(panel(page, B).getByLabel('Up')).toBeVisible()
