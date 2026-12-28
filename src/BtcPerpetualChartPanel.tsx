@@ -379,6 +379,7 @@ import {
   nextAggregatedLiquidationsBucketsAfterError,
   type AggregatedLiquidationsBucketsState,
 } from '@/market/aggregatedLiquidationsBuckets'
+import { LivePriceLabelPrimitive } from '@/market/livePriceLabelSeriesPrimitive'
 import { readLiquidationBuckets, retainLiquidationBuckets } from '@/market/liquidationBuckets'
 import {
   createAggregatedLiquidationsChartOverlay,
@@ -4656,6 +4657,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         CandlestickSeries,
         btcPerpetualCandleSeriesCreateOptions(candleColorsRef.current, colors.text),
       )
+      candleSeries.attachPrimitive(new LivePriceLabelPrimitive(candleSeries))
       publishCandleSeriesColorOptions(container, candleSeries)
       registerCandleChartSeries(chart, candleSeries)
       // One marker primitive for the lifetime of this chart instance. Account
