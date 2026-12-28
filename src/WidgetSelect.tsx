@@ -9,10 +9,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { loadClosedPanels, type ClosedPanel } from '@/lib/closedPanels'
 import { resolvePanelInstance } from './panels'
 import { shellButtonClass } from './shellButtonClass'
+import { HeaderIconTooltip } from './widgetSettings/HeaderIconTooltip'
 import { WIDGET_REGISTRY } from '@/widgets/registry'
 
 const MAX_SHOWN_CLOSED_PANELS = 5
@@ -32,16 +32,13 @@ export function WidgetSelect({ panelCount, workspaceId, onAdd, onReopen }: Widge
         if (open) setClosedPanels(loadClosedPanels(workspaceId).slice(0, MAX_SHOWN_CLOSED_PANELS))
       }}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Add widget">
-              <BlocksIcon />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Add widget ({panelCount} open)</TooltipContent>
-      </Tooltip>
+      <HeaderIconTooltip label={`Add widget (${panelCount} open)`}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Add widget">
+            <BlocksIcon />
+          </Button>
+        </DropdownMenuTrigger>
+      </HeaderIconTooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-0">
         <DropdownMenuGroup>
           {WIDGET_REGISTRY.map((widget) => (
