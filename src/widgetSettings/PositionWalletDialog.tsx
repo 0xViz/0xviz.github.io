@@ -31,6 +31,7 @@ import {
   DEFAULT_POSITION_WALLET,
   POSITION_WALLET_EXCHANGES,
   POSITION_WALLET_EXCHANGE_LABELS,
+  isExamplePositionWallet,
   positionWalletAddressError,
   type PositionWalletExchange,
   type PositionWalletSelection,
@@ -315,6 +316,9 @@ function PositionWalletForm({
               placeholder="0x…"
             />
             <FieldDescription id={`${addressId}-description`}>
+              {isExamplePositionWallet(draft)
+                ? 'Example wallet: a large public BTC trader on Hyperliquid. Enter your own address to see your trades. '
+                : null}
               {draft.exchange === 'hyperliquid'
                 ? 'Read-only Hyperliquid account address. No wallet connection, signature or API key.'
                 : 'Read-only Lighter L1 address. Account index is resolved from this address.'}

@@ -5,8 +5,7 @@
  * menu. It is deliberately independent of the candle exchange: a Lighter wallet renders on Hyperliquid or Binance
  * candles, because this feature only adds marker data — never Lighter candles.
  *
- * The built-in Hyperliquid address stays the default so an existing install
- * keeps rendering exactly what it rendered before this store existed.
+ * A panel without its own wallet shows the built-in example wallet.
  */
 import { createPanelSettingStore } from '../lib/panelSettingStore.ts'
 import {
@@ -107,6 +106,16 @@ export function sanitizePositionWalletSelection(value: unknown): PositionWalletS
 /** Stable identity for "the selected wallet changed" (data reset + abort). */
 export function positionWalletSelectionKey(selection: PositionWalletSelection): string {
   return `${selection.exchange}:${selection.address}:${selection.lighterAccountIndex ?? ''}`
+}
+
+/** Whether the chart still shows the built-in example instead of a wallet the user chose. */
+export function isExamplePositionWallet(
+  selection: Pick<PositionWalletSelection, 'exchange' | 'address'>,
+): boolean {
+  return (
+    selection.exchange === DEFAULT_POSITION_WALLET.exchange &&
+    selection.address.trim().toLowerCase() === DEFAULT_POSITION_WALLET.address
+  )
 }
 
 /** Human label, e.g. `Lighter · 0x1234…abcd`, used by the chart settings menu. */

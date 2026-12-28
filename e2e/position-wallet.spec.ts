@@ -19,7 +19,7 @@ const PANEL_B = 'btc-perpetual-chart-bbb222'
 const PANEL_C = 'btc-perpetual-chart-ccc333'
 const WALLET_STORAGE_KEY = '0xdeck-widget-position-wallets'
 const LIGHTER_ADDRESS = '0xaaaabbbbccccddddeeeeffff0000111122223333'
-const HYPERLIQUID_ADDRESS = '0xe8c1a8c7a94ac89b138fc8b2bd8a09bfa2e1acde'
+const HYPERLIQUID_ADDRESS = '0x2fcb6898d5a0623de19c3691904927685014c4d8'
 
 function candles(count: number, beforeSeconds?: number) {
   const lastOpen = beforeSeconds === undefined ? NOW_SECONDS : beforeSeconds - BAR_SECONDS
@@ -243,7 +243,7 @@ test.describe('position-markers wallet of one chart', () => {
     await page.goto('/')
 
     const trigger = settingsTrigger(page)
-    await expectWallet(page, PANEL_A, /Hyperliquid · 0xe8c1…acde/)
+    await expectWallet(page, PANEL_A, /Example wallet/)
 
     // Keyboard: the menu and its Wallet row open the dialog, Escape returns focus.
     await trigger.focus()
@@ -272,7 +272,7 @@ test.describe('position-markers wallet of one chart', () => {
     await saveWallet(page)
     await expect(walletDialog(page)).toHaveCount(0)
     await expectWallet(page, PANEL_A, /0x1111…0000/)
-    await expectWallet(page, PANEL_B, /0xe8c1…acde/)
+    await expectWallet(page, PANEL_B, /Example wallet/)
     expect(await readStoredWallet(page, PANEL_B)).toBeNull()
     expect(await readStoredWallet(page)).toEqual({
       exchange: 'hyperliquid',
@@ -283,7 +283,7 @@ test.describe('position-markers wallet of one chart', () => {
     // Reload: each chart keeps its own wallet.
     await page.reload()
     await expectWallet(page, PANEL_A, /0x1111…0000/)
-    await expectWallet(page, PANEL_B, /0xe8c1…acde/)
+    await expectWallet(page, PANEL_B, /Example wallet/)
   })
 
   test('requires an explicit Lighter account and runs one session per wallet', async ({
@@ -357,7 +357,7 @@ test.describe('position-markers wallet of one chart', () => {
     // A chart in another workspace still has its own (default) wallet.
     await page.getByRole('button', { name: 'Workspace 2' }).click()
     await expect(page.getByTestId('btc-perp-chart')).toHaveCount(1)
-    await expectWallet(page, PANEL_C, /Hyperliquid/)
+    await expectWallet(page, PANEL_C, /Example wallet/)
 
     // Both selections survive a reload and load once each.
     await page.reload()

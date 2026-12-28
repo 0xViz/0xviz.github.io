@@ -37,6 +37,7 @@ type HeaderIndicatorsMenuProps = {
   positionMarkersEnabled?: boolean
   onPositionMarkersChange?: (enabled: boolean) => void
   onPositionMarkersSettingsClick?: () => void
+  positionMarkersDetail?: string
   marketInterval?: CandleInterval
   rollingVwapInstances?: RollingVwapInstance[]
   onRollingVwapAdd?: () => void
@@ -56,6 +57,7 @@ export function HeaderIndicatorsMenu({
   positionMarkersEnabled = false,
   onPositionMarkersChange,
   onPositionMarkersSettingsClick,
+  positionMarkersDetail,
   marketInterval = '1m',
   rollingVwapInstances = [],
   onRollingVwapAdd,
@@ -133,6 +135,7 @@ export function HeaderIndicatorsMenu({
           <ChartObjectListRow
             icon={CrosshairIcon}
             label="Position Markers"
+            detail={positionMarkersDetail}
             hidden={!positionMarkersEnabled}
             disabled={disabled}
             onToggleHidden={() =>

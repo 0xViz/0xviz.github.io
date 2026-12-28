@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 type ChartObjectListRowProps = {
   icon: LucideIcon
   label: string
+  /** Muted text after the label; not part of the action names. */
+  detail?: string
   hidden?: boolean
   locked?: boolean
   disabled?: boolean
@@ -23,6 +25,7 @@ const ROW_ACTION_ITEM_CLASS =
 export function ChartObjectListRow({
   icon: Icon,
   label,
+  detail,
   hidden = false,
   locked = false,
   disabled = false,
@@ -44,6 +47,9 @@ export function ChartObjectListRow({
       <DropdownMenuLabel className="flex min-w-0 flex-1 items-center gap-1 py-0 pl-1 pr-0 font-normal">
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 truncate text-xs text-foreground">{label}</span>
+        {detail && (
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{detail}</span>
+        )}
       </DropdownMenuLabel>
       {onToggleHidden && (
         <DropdownMenuItem
