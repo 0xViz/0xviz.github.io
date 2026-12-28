@@ -2,6 +2,7 @@ import {
   sanitizeRollingVwapInstances,
   type RollingVwapInstance,
 } from './market/rollingVwapInstances.ts'
+import { rememberInstances, withStoredInstances } from './lib/instanceMerge.ts'
 import { readThemedRecord, writeThemedRecord } from './lib/themeColors.ts'
 
 export const WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY = '0xdeck-widget-rolling-vwap-instances'
@@ -12,8 +13,8 @@ export function hasWidgetRollingVwapInstancesEntry(panelId: string): boolean {
 
 export function loadWidgetRollingVwapInstances(panelId: string): RollingVwapInstance[] {
   const record = readThemedRecord(WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY, panelId)
-  if (record === undefined) return []
-  return sanitizeRollingVwapInstances(record)
+  if (record === undefined) return rememberInstances(WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY, panelId, [])
+  return rememberInstances(WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY, panelId, sanitizeRollingVwapInstances(record))
 }
 
 export function saveWidgetRollingVwapInstances(
@@ -25,7 +26,7 @@ export function saveWidgetRollingVwapInstances(
   writeThemedRecord(
     WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY,
     panelId,
-    sanitizeRollingVwapInstances(instances),
+    withStoredInstances(WIDGET_ROLLING_VWAP_INSTANCES_STORAGE_KEY, panelId, sanitizeRollingVwapInstances(instances), sanitizeRollingVwapInstances),
     startingInstances,
   )
 }

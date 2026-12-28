@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import { customThemeAppearance, customThemeTokens, findCustomTheme, type CustomThemeId, type CustomThemePalette } from './customThemes.ts'
 
 export const THEMES = ['neutral', 'stone', 'mauve', 'taupe', 'olive', 'black', 'cream'] as const
@@ -115,5 +116,5 @@ export function loadTheme(): Theme {
 }
 
 export function saveTheme(theme: Theme) {
-  localStorage.setItem(THEME_STORAGE_KEY, theme)
+  writeStorage(THEME_STORAGE_KEY, theme)
 }

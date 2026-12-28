@@ -1,4 +1,5 @@
-import type { Layout } from 'react-grid-layout'
+import { writeStorageOrThrow } from './lib/browserStorage.ts'
+import type { Layout, LayoutItem } from 'react-grid-layout'
 import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
@@ -38,7 +39,7 @@ export {
 const workspaceStorage = createWorkspaceStorage({
   storage: {
     getItem: (key) => localStorage.getItem(key),
-    setItem: (key, value) => localStorage.setItem(key, value),
+    setItem: (key, value) => writeStorageOrThrow(key, value),
   },
   lookupPanelGrid: (instanceId) => resolvePanelInstance(instanceId)?.grid,
   defaultPanelIds: DEFAULT_ACTIVE_PANELS,
@@ -92,6 +93,18 @@ export function loadWorkspaces(): WorkspaceStore {
 export function saveWorkspaces(store: WorkspaceStore) {
   workspaceStorage.save(store, changedWorkspaceIds(knownStore, store))
   knownStore = store
+}
+
+/**
+ * For changes that stay on screen when they cannot be saved. The next save includes them, and the
+ * app shows that something is not saved (`StorageNotice`).
+ */
+export function trySaveWorkspaces(store: WorkspaceStore) {
+  try {
+    saveWorkspaces(store)
+  } catch {
+    // Reported by `writeStorageOrThrow`.
+  }
 }
 
 /**
@@ -208,6 +221,18 @@ export function appendPanelClone(
   return workspaceStorage.patch(
     [...state.activePanels, cloneId],
     [...lg, placeClone(lg, source, cloneId, COLS.lg), ...state.preservedLayout],
+  )
+}
+
+/** Puts a closed panel back where it was; `null` when it is open already or no longer exists. */
+export function reopenPanel(
+  state: WorkspaceState,
+  item: Pick<LayoutItem, 'i' | 'x' | 'y' | 'w' | 'h'>,
+): WorkspaceState | null {
+  if (state.activePanels.includes(item.i) || !resolvePanelInstance(item.i)) return null
+  return workspaceStorage.patch(
+    [...state.activePanels, item.i],
+    [...(state.layouts.lg ?? []), item, ...state.preservedLayout],
   )
 }
 

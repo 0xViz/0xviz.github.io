@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   DEFAULT_MARKET_INDICATORS,
   isMarketIndicatorId,
@@ -55,5 +56,5 @@ export function loadWidgetMarketIndicators(panelId: string): MarketIndicatorId[]
 export function saveWidgetMarketIndicators(panelId: string, indicators: MarketIndicatorId[]) {
   const map = loadWidgetMarketIndicatorsMap()
   map[panelId] = sanitizeIndicatorList(indicators)
-  localStorage.setItem(WIDGET_MARKET_INDICATORS_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(WIDGET_MARKET_INDICATORS_STORAGE_KEY, JSON.stringify(map))
 }

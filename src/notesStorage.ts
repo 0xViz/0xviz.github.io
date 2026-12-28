@@ -1,3 +1,4 @@
+import { writeStorageOrThrow } from './lib/browserStorage.ts'
 import {
   readScopedValue,
   resolveActiveWorkspaceId,
@@ -41,7 +42,7 @@ export function saveNotesWorkspace(
   workspace: NotesWorkspace,
   workspaceId: string = resolveActiveWorkspaceId(),
 ) {
-  localStorage.setItem(notesStorageKey(workspaceId), JSON.stringify(workspace))
+  writeStorageOrThrow(notesStorageKey(workspaceId), JSON.stringify(workspace))
 }
 
 function normalizeWorkspace(saved: Partial<NotesWorkspace>): NotesWorkspace | null {
@@ -236,7 +237,7 @@ function keepUnreadableNotes(workspaceId: string, raw: string) {
   const kept = readUnreadableNotes(workspaceId)
   if (kept.includes(raw)) return
   try {
-    localStorage.setItem(
+    writeStorageOrThrow(
       workspaceScopedKey(UNREADABLE_NOTES_STORAGE_KEY, workspaceId),
       JSON.stringify([...kept, raw]),
     )

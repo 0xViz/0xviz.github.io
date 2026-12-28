@@ -211,7 +211,8 @@ describe('panel bootstrap legacy presentation migration', () => {
     }
 
     try {
-      assert.throws(() => bootstrapRollingVwapPanelState(panelId), /QuotaExceededError/)
+      // The chart still opens with the migrated settings; it must not take the page down.
+      assert.equal(bootstrapRollingVwapPanelState(panelId).instances[0]?.settings.minBars, 19)
     } finally {
       globalThis.localStorage.setItem = originalSetItem
     }
