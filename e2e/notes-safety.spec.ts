@@ -1,0 +1,141 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Notes live only in this browser, so the ways to lose them are pinned here: two tabs on one
+ * workspace, a delete by mistake, a full storage, an unreadable payload, and the backup file.
+ * The merge rules themselves are covered by `src/lib/notesSession.test.ts`.
+ */
+const NOTES_KEY = '0xdeck-notes:ws-1'
+
+const workspacePayload = JSON.stringify({
+  version: 2,
+  activeWorkspaceId: 'ws-1',
+  workspaces: [
+    {
+      id: 'ws-1',
+      activePanels: ['notes-e2e'],
+      layout: [{ i: 'notes-e2e', x: 0, y: 0, w: 18, h: 24 }],
+      gridVersion: 3,
+    },
+  ],
+})
+
+const twoNotes = JSON.stringify({
+  files: [
+    { id: 'a', name: 'a.md', source: 'local' },
+    { id: 'b', name: 'b.md', source: 'local' },
+  ],
+  contents: { a: '# Alpha', b: '# Beta' },
+  activeId: 'a',
+  openIds: ['a', 'b'],
+})
+
+async function openNotes(page: Page, notes = twoNotes) {
+  await page.addInitScript(
+    (entries) => {
+      for (const [key, value] of entries) {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+      }
+    },
+    [
+      ['0xdeck-workspace', workspacePayload],
+      [NOTES_KEY, notes],
+    ],
+  )
+  await page.goto('/')
+}
+
+const textarea = (page: Page) => page.locator('.panel-body textarea')
+const storedNotes = (page: Page) =>
+  page.evaluate((key) => localStorage.getItem(key) ?? '', NOTES_KEY)
+
+test('two tabs on one workspace keep both edits', async ({ page, context }) => {
+  await openNotes(page)
+  const other = await context.newPage()
+  await openNotes(other)
+  await other.getByRole('tab', { name: 'Beta' }).click()
+  await textarea(other).fill('# Beta\n\nfrom tab two')
+
+  // The switch in the other tab does not move this tab to another note.
+  await expect(textarea(page)).toHaveValue('# Alpha')
+  await textarea(page).fill('# Alpha\n\nfrom tab one')
+
+  await expect.poll(() => storedNotes(page)).toContain('from tab one')
+  expect(await storedNotes(page)).toContain('from tab two')
+  await page.getByRole('tab', { name: 'Beta' }).click()
+  await expect(textarea(page)).toHaveValue(/from tab two/)
+})
+
+test('deleting a note asks first', async ({ page }) => {
+  await openNotes(page)
+  const dialog = page.getByRole('dialog', { name: 'Delete note?' })
+  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await expect(dialog).toContainText('Alpha')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await storedNotes(page)).toContain('# Alpha')
+
+  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Delete note' }).click()
+  await expect(textarea(page)).toHaveValue('# Beta')
+  expect(await storedNotes(page)).not.toContain('# Alpha')
+})
+
+test('a full storage is reported and the text is saved once there is room', async ({ page }) => {
+  await openNotes(page)
+  await expect(textarea(page)).toHaveValue('# Alpha')
+  // Fill the real quota down to the last character.
+  await page.evaluate(() => {
+    let filler = ''
+    for (let size = 4 * 1024 * 1024; size >= 1; size = Math.floor(size / 2)) {
+      try {
+        localStorage.setItem('filler', filler + 'x'.repeat(size))
+        filler += 'x'.repeat(size)
+      } catch {
+        // Try a smaller step.
+      }
+    }
+  })
+  await textarea(page).fill(`# Alpha\n\n${'long text '.repeat(50)}`)
+  await expect(page.getByRole('alert')).toContainText('Not saved')
+  expect(await storedNotes(page)).not.toContain('long text')
+
+  await page.evaluate(() => localStorage.removeItem('filler'))
+  await textarea(page).press('End')
+  await textarea(page).pressSequentially('!')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await storedNotes(page)).toContain('long text')
+})
+
+test('unreadable notes are kept as a copy', async ({ page }) => {
+  await openNotes(page, '{"files":[{"id":"a"')
+  await expect(page.getByText('Earlier notes could not be read')).toBeVisible()
+  await page.reload()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download copy' }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('{"files":[{"id":"a"')
+  await page.getByRole('button', { name: 'Delete copy' }).click()
+  await expect(page.getByText('Earlier notes could not be read')).toHaveCount(0)
+})
+
+test('a backup brings deleted notes back', async ({ page }) => {
+  await openNotes(page)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Notes backup' }).click()
+  await page.getByRole('menuitem', { name: /Download/ }).click()
+  const backup = await (await download).path()
+
+  await page.getByRole('button', { name: 'Delete note', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click()
+  await page.getByLabel('Notes backup file').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: await readFile(backup),
+  })
+  await expect(page.getByText('1 note added.')).toBeVisible()
+  await expect(textarea(page)).toHaveValue('# Alpha')
+  await page.reload()
+  await expect(page.getByRole('tab', { name: 'Alpha' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Beta' })).toBeVisible()
+})
