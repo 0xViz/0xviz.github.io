@@ -1,6 +1,8 @@
+import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { useWidgetSettings } from '@/hooks/useWidgetSettings'
 import { MARKET_EXCHANGE_OPTIONS } from '@/marketExchanges'
 import { MARKET_INTERVAL_OPTIONS } from '@/marketIntervalStorage'
+import { isExamplePositionWallet, positionWalletStore } from '@/market/positionWallet'
 import type { CandleInterval, MarketExchange } from '@/market/types'
 import { HeaderChartNote } from '@/widgetSettings/HeaderChartNote'
 import { HeaderChartSettingsMenu } from '@/widgetSettings/HeaderChartSettingsMenu'
@@ -16,6 +18,7 @@ type PanelHeaderControlsProps = {
 export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsProps) {
   const { getSettings, settingsRevision } = useWidgetSettings()
   void settingsRevision
+  const wallet = usePanelSetting(positionWalletStore, panelId)
 
   const settings = getSettings(panelId)
   if (!settings) return null
@@ -83,6 +86,7 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
             onPositionMarkersSettingsClick={
               settings.onMarketPositionMarkersSettingsClick
             }
+            positionMarkersDetail={isExamplePositionWallet(wallet) ? 'Example wallet' : undefined}
             marketInterval={settings.marketInterval}
             rollingVwapInstances={settings.rollingVwapInstances}
             onRollingVwapAdd={settings.onRollingVwapAdd}

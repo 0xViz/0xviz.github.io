@@ -8,7 +8,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { candleColorsStore } from '@/market/candleColors'
-import { positionWalletShortLabel, positionWalletStore } from '@/market/positionWallet'
+import {
+  isExamplePositionWallet,
+  positionWalletShortLabel,
+  positionWalletStore,
+} from '@/market/positionWallet'
 import { CandleColorsDialog } from '@/widgetSettings/CandleColorsDialog'
 import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
 import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
@@ -71,7 +75,7 @@ export function HeaderChartSettingsMenu({
           <DropdownMenuItem onSelect={() => openDialog('wallet')}>
             <span>Wallet</span>
             <span className="ml-auto whitespace-nowrap pl-4 text-muted-foreground">
-              {positionWalletShortLabel(wallet)}
+              {isExamplePositionWallet(wallet) ? 'Example wallet' : positionWalletShortLabel(wallet)}
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem

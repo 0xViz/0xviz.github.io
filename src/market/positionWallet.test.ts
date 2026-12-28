@@ -6,6 +6,7 @@ import {
   POSITION_WALLET_ADDRESS_MISSING_ERROR,
   POSITION_WALLET_STORAGE_KEY,
   SHARED_POSITION_WALLET_STORAGE_KEY,
+  isExamplePositionWallet,
   positionWalletAddressError,
   positionWalletSelectionKey,
   positionWalletShortLabel,
@@ -124,6 +125,20 @@ describe('selection identity and label', () => {
     assert.notEqual(
       positionWalletSelectionKey({ exchange: 'lighter', address, lighterAccountIndex: null }),
       positionWalletSelectionKey({ exchange: 'lighter', address, lighterAccountIndex: 4 }),
+    )
+  })
+
+  it('recognizes only the built-in wallet as the example', () => {
+    const { address } = DEFAULT_POSITION_WALLET
+    assert.equal(isExamplePositionWallet(DEFAULT_POSITION_WALLET), true)
+    assert.equal(
+      isExamplePositionWallet({ exchange: 'hyperliquid', address: ` ${address.toUpperCase()} ` }),
+      true,
+    )
+    assert.equal(isExamplePositionWallet({ exchange: 'lighter', address }), false)
+    assert.equal(
+      isExamplePositionWallet({ exchange: 'hyperliquid', address: `0x${'1'.repeat(40)}` }),
+      false,
     )
   })
 

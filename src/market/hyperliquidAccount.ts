@@ -1,12 +1,12 @@
 /**
- * Permanent read-only Hyperliquid account used by the BTC Perp widget.
+ * Example wallet of a chart without its own one: a large public Hyperliquid
+ * account that mostly trades BTC, so Position Markers have something to show.
  *
- * The address is built in, not user-configurable: no wallet connection,
- * signing, API key, or trading permission is involved. Casing is preserved in
- * this constant; API/validation paths normalize to lower-case.
+ * Picked from the public leaderboard; it has no relation to 0xViz. Read-only: no
+ * wallet connection, signing, API key, or trading permission is involved.
  */
 export const DEFAULT_HYPERLIQUID_ACCOUNT_ADDRESS =
-  '0xE8c1a8c7A94AC89b138FC8B2Bd8A09bfA2E1AcDe'
+  '0x2fcb6898d5a0623de19c3691904927685014c4d8'
 
 export const HYPERLIQUID_ACCOUNT_ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/
 
