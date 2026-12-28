@@ -132,7 +132,7 @@ function instance(
       bandOpacities: { band1: 100, band2: 100, band3: 100 },
       bandLineWidths: { band1: 2, band2: 2, band3: 2 },
       bandLineStyles: { band1: 'solid', band2: 'solid', band3: 'solid' },
-      fillColor: '#A3A3A3',
+      fillColor: '#7A6653',
       fillOpacity: 0,
       lineWidth: 2,
       lineColor: CENTER_INK,
@@ -697,9 +697,9 @@ test.describe('Rolling VWAP percentage bands (#282)', () => {
       expect(afterSettings[key]).toEqual(value)
     }
     expect(afterSettings.bandFillColors).toEqual({
-      band1: '#A3A3A3',
-      band2: '#A3A3A3',
-      band3: '#A3A3A3',
+      band1: '#7A6653',
+      band2: '#7A6653',
+      band3: '#7A6653',
     })
     expect(afterSettings.bandFillOpacities).toEqual({ band1: 0, band2: 0, band3: 0 })
     const probeNoop = await probeBands(page, { red: BAND_RED })

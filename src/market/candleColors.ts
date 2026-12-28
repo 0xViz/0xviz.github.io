@@ -20,6 +20,7 @@ import {
 } from '../widgetSettings/colorPickerPalette.ts'
 import { createPanelSettingStore } from '../lib/panelSettingStore.ts'
 import { BTC_PERPETUAL_CANDLESTICK_COLORS } from './btcPerpetualCandleColors.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export const CANDLE_COLORS_STORAGE_KEY = '0xdeck-widget-candle-colors'
 /** Former global record; still the starting value of a panel without its own. */
@@ -59,15 +60,16 @@ function defaultPart(visible: boolean): CandlePartColors {
   }
 }
 
-/** Fresh default record; never share one mutable object with a draft. */
+/** Fresh default record of the active theme; never share one mutable object with a draft. */
 export function createDefaultCandleColors(): CandleColors {
-  return {
+  return withThemeDefaults({
     body: defaultPart(DEFAULT_PART_VISIBILITY.body),
     border: defaultPart(DEFAULT_PART_VISIBILITY.border),
     wick: defaultPart(DEFAULT_PART_VISIBILITY.wick),
-  }
+  })
 }
 
+/** The defaults on a dark theme. */
 export const DEFAULT_CANDLE_COLORS: CandleColors = Object.freeze({
   body: Object.freeze(defaultPart(DEFAULT_PART_VISIBILITY.body)),
   border: Object.freeze(defaultPart(DEFAULT_PART_VISIBILITY.border)),
@@ -116,8 +118,9 @@ function sanitizePart(
  */
 export function sanitizeCandleColors(value: unknown): CandleColors {
   const record = recordValue(value) ?? {}
-  const legacyRising = directionColor(record.rising) ?? DEFAULT_CANDLE_COLORS.body.rising
-  const legacyFalling = directionColor(record.falling) ?? DEFAULT_CANDLE_COLORS.body.falling
+  const defaults = withThemeDefaults(DEFAULT_CANDLE_COLORS.body)
+  const legacyRising = directionColor(record.rising) ?? defaults.rising
+  const legacyFalling = directionColor(record.falling) ?? defaults.falling
 
   return {
     body: sanitizePart(record.body, legacyRising, legacyFalling, DEFAULT_PART_VISIBILITY.body),

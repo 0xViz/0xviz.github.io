@@ -27,6 +27,7 @@ import {
   isMarketStyleOpacityPercent,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export type FrvpLevelLineKind = 'poc' | 'vah' | 'val'
 
@@ -111,7 +112,7 @@ export function frvpLevelStrokeColorInputValue(
   const custom = instance[colorKey]
   if (isLineChartHexColor(custom)) return custom
   if (kind === 'poc') return readFrvpPocLineColorInputHex()
-  return FRVP_VAH_VAL_DEFAULT_HEX
+  return withThemeDefaults(FRVP_VAH_VAL_DEFAULT_HEX)
 }
 
 export function frvpInstanceLevelLineWidth(

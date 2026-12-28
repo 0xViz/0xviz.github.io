@@ -17,6 +17,7 @@ import { resolveSessionVwapBandFillStyle } from './sessionVwapBandFillStyle.ts'
 import { VWAP_CHART_SERIES_KEYS } from './vwapChartLineStyles.ts'
 import type { SessionVwapLineSeriesBundle } from './sessionVwapChartSeries.ts'
 import type { VwapChartSeriesKey } from './vwapChartLineStyles.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 export function marketIndicatorPresentationLineOptions(
   presentation: MarketIndicatorPresentation,
@@ -334,23 +335,24 @@ export function captureMarketIndicatorStyles(
 
 /**
  * Repaint every indicator in the look of a newly chosen theme. A presentation without an override
- * leaves the series alone, so the look of the previous theme is taken off first.
+ * leaves the series alone, so the look of the previous theme is taken off first and the default
+ * color of the new one is put on.
  */
 export function applyThemeIndicatorColors(panelId: string, bundle: ChartSeriesBundle): void {
   for (const indicatorId of MARKET_INDICATOR_IDS) {
     for (const series of styledLineSeries(bundle, indicatorId)) {
-      const look = defaultLineLooks.get(series)
-      if (look) series.applyOptions(look)
+      const { color, ...look } = defaultLineLooks.get(series) ?? { color: series.options().color }
+      series.applyOptions({ ...look, color: withThemeDefaults(color) })
     }
   }
-  const rsiLine = bundle.rsi && defaultRsiLines.get(bundle.rsi)
-  if (bundle.rsi && rsiLine) {
-    bundle.rsi.lineColor = rsiLine.color
-    bundle.rsi.lineOpacityPercent = rsiLine.opacityPercent
+  if (bundle.rsi) {
+    const rsiLine = defaultRsiLines.get(bundle.rsi)
+    bundle.rsi.lineColor = withThemeDefaults(rsiLine?.color ?? bundle.rsi.lineColor)
+    bundle.rsi.lineOpacityPercent = rsiLine?.opacityPercent ?? bundle.rsi.lineOpacityPercent
     bundle.rsi.series.applyOptions({
       color: rsiNeutralBandLineColor(
-        rsiLine.color,
-        rsiLine.opacityPercent,
+        bundle.rsi.lineColor,
+        bundle.rsi.lineOpacityPercent,
         bundle.rsi.renderContext,
       ),
     })

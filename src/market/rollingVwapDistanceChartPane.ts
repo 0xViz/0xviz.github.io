@@ -53,6 +53,7 @@ import {
   type RollingVwapSettings,
 } from './rollingVwapSettings.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Rolling VWAP distance lives in its own native pane below the candles and
@@ -188,16 +189,20 @@ function applyThresholdLook(
 ): void {
   const lineVisible = needsExcursionLines(line.options())
   const visible = lineVisible || settings.thresholdGlow
+  const above = withThemeDefaults(ROLLING_VWAP_DISTANCE_ABOVE_COLOR)
+  const below = withThemeDefaults(ROLLING_VWAP_DISTANCE_BELOW_COLOR)
   const glow = (color: string) => thresholdFillColor(color, settings.thresholdGlow ? undefined : 0)
   fills.above.applyOptions({
     lineVisible,
     visible,
-    topFillColor2: glow(ROLLING_VWAP_DISTANCE_ABOVE_COLOR),
+    topFillColor2: glow(above),
+    topLineColor: above,
   })
   fills.below.applyOptions({
     lineVisible,
     visible,
-    bottomFillColor1: glow(ROLLING_VWAP_DISTANCE_BELOW_COLOR),
+    bottomFillColor1: glow(below),
+    bottomLineColor: below,
   })
 }
 

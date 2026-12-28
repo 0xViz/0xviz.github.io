@@ -1,6 +1,7 @@
 import { BTC_PERPETUAL_CANDLESTICK_COLORS } from './btcPerpetualCandleColors.ts'
 import type { FixedRangeVolumeProfileInstance } from './fixedRangeVolumeProfileInstances.ts'
 import { isMarketStyleHexColor, isMarketStyleOpacityPercent } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * FRVP histogram bar styling (per-instance Up/Down color + 0–100 opacity,
@@ -58,8 +59,8 @@ export const FRVP_HISTOGRAM_MAX_BAR_HEIGHT_PERCENT = 100
 /** Default histogram appearance used by instances without custom settings. */
 export function frvpHistogramStyleDefaults(): FixedRangeVolumeProfileHistogramStyleInput {
   return {
-    upColor: FRVP_HISTOGRAM_DEFAULT_UP_COLOR,
-    downColor: FRVP_HISTOGRAM_DEFAULT_DOWN_COLOR,
+    upColor: withThemeDefaults(FRVP_HISTOGRAM_DEFAULT_UP_COLOR),
+    downColor: withThemeDefaults(FRVP_HISTOGRAM_DEFAULT_DOWN_COLOR),
     upOpacityPercent: FRVP_HISTOGRAM_DEFAULT_OPACITY_PERCENT,
     downOpacityPercent: FRVP_HISTOGRAM_DEFAULT_OPACITY_PERCENT,
   }
@@ -93,7 +94,7 @@ export function frvpHistogramColorInputValue(
 ): string {
   const custom = instance[DIRECTION_COLOR_KEY[direction]]
   if (isMarketStyleHexColor(custom)) return custom
-  return DIRECTION_DEFAULT_HEX[direction]
+  return withThemeDefaults(DIRECTION_DEFAULT_HEX[direction])
 }
 
 /** 0–100 configured opacity percentage (Value-Area rows use 55% of it). */

@@ -15,6 +15,7 @@ import {
   OSCILLATOR_LEVEL_LINE_OPACITY_PERCENT,
 } from './oscillatorLineLook.ts'
 import type { RsiPoint } from './rsi.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Threshold-based RSI line colors, using Lightweight Charts' per-point
@@ -243,7 +244,7 @@ export function rsiNeutralBandLineColor(
 /** The dashed level lines look the same gray as the default line. */
 export function oscillatorLevelLineColor(renderContext?: RsiNeutralBandRenderContext): string {
   return rsiNeutralBandLineColor(
-    MARKET_STYLE_DEFAULTS.primaryLine.color,
+    withThemeDefaults(MARKET_STYLE_DEFAULTS.primaryLine.color),
     OSCILLATOR_LEVEL_LINE_OPACITY_PERCENT,
     renderContext,
   )
@@ -270,8 +271,8 @@ export function rsiLineColorForValue(
   value: number,
   thresholds: RsiLineThresholds,
 ): string | undefined {
-  if (value >= thresholds.overbought) return RSI_OVERBOUGHT_LINE_COLOR
-  if (value <= thresholds.oversold) return RSI_OVERSOLD_LINE_COLOR
+  if (value >= thresholds.overbought) return withThemeDefaults(RSI_OVERBOUGHT_LINE_COLOR)
+  if (value <= thresholds.oversold) return withThemeDefaults(RSI_OVERSOLD_LINE_COLOR)
   return undefined
 }
 

@@ -10,6 +10,7 @@ import type {
 } from 'lightweight-charts'
 import { resolveVisibleLineSegmentIndexBounds } from './chartObjectSeriesLineHit.ts'
 import { MARKET_STYLE_PALETTE } from './marketStylePalette.ts'
+import { withThemeDefaults } from './themeDefaultColors.ts'
 
 /**
  * Selection feedback for overlay indicators.
@@ -75,7 +76,7 @@ function seriesColor(series: ISeriesApi<'Line', Time>): string {
   const color = series.options().color
   return typeof color === 'string' && color.length > 0
     ? color
-    : OVERLAY_SELECTION_HALO_FALLBACK_COLOR
+    : withThemeDefaults(OVERLAY_SELECTION_HALO_FALLBACK_COLOR)
 }
 
 function seriesDataPoint(series: ISeriesApi<'Line', Time>, logical: number): SeriesDataPoint {

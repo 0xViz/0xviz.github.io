@@ -106,7 +106,7 @@ const SETTINGS: Record<string, { record: unknown; start: unknown; cream: unknown
 async function openChart(page: Page, seed: Record<string, unknown> = {}, indicators: string[] = []) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(
-    (url) => url.pathname.startsWith('/api/'),
+    (url) => url.pathname.startsWith('/api/') && !url.pathname.endsWith('/volume-profile'),
     (route) =>
       route.request().url().includes('/klines')
         ? route.fulfill({
@@ -359,4 +359,98 @@ test('an edit stays in the theme it was made in', async ({ page }) => {
   await page.reload()
   await waitForChart(page)
   await expect(chart(page)).toHaveAttribute(rising, '#D15F5B')
+})
+
+test('a chart made in a dark theme has the default colors of Cream in Cream, and back', async ({
+  page,
+}) => {
+  const candleLook = (rising: string, falling: string) => ({
+    body: { visible: true, rising, falling, opacity: 100 },
+    border: { visible: false, rising, falling, opacity: 100 },
+    wick: { visible: true, rising, falling, opacity: 100 },
+  })
+  const drawings = {
+    '0xdeck-widget-line-instances': [{ ...line(), strokeOpacity: undefined }],
+    '0xdeck-widget-rectangle-instances': [box()],
+    '0xdeck-widget-anchored-vwap-instances': [
+      { id: 'avwap-a', anchorTime: at(35), displaySequence: 1, settings: { vwapLine: { lineWidth: 3 } } },
+    ],
+    '0xdeck-widget-rolling-vwap-instances': [
+      // Saved with every default written out, as the settings dialog does.
+      { id: 'rvwap-a', enabled: true, displaySequence: 1, settings: { lineWidth: 3, lineColor: '#D4D4D4' } },
+    ],
+    '0xdeck-widget-fixed-range-vp-instances': [
+      {
+        id: 'frvp-a',
+        fromTime: at(80),
+        toTime: at(50),
+        selectionInterval: INTERVAL,
+        rowCount: 24,
+        valueAreaPercent: 70,
+        enabled: true,
+        displaySequence: 1,
+      },
+    ],
+  }
+  const seed: Record<string, unknown> = {
+    // Edited in Black once, which stored the defaults for every other theme.
+    '0xdeck-widget-candle-colors': { [PANEL]: candleLook('#FF00CC', '#808080') },
+    '0xdeck-widget-theme-colors': {
+      [PANEL]: {
+        '0xdeck-widget-candle-colors': {
+          '*': candleLook('#DBDBDB', '#808080'),
+          black: candleLook('#FF00CC', '#808080'),
+          savedIn: 'black',
+          lineLook: true,
+        },
+      },
+    },
+  }
+  for (const [key, record] of Object.entries(drawings)) seed[key] = { [PANEL]: record }
+  let profileRequests = 0
+  await page.route(/\/klines\/volume-profile/, (route) => {
+    profileRequests += 1
+    const params = new URL(route.request().url()).searchParams
+    const [start, end] = [Number(params.get('start_time')), Number(params.get('end_time'))]
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        exchange: 'binance',
+        symbol: 'BTCUSDT',
+        start_time: start,
+        end_time: end,
+        source_interval: INTERVAL,
+        candles: candles().filter(({ time }) => time >= start && time < end),
+        available_from: null,
+        history_unavailable: false,
+      }),
+    })
+  })
+  await page.addInitScript(() => {
+    if (localStorage.getItem('0xdeck-theme') === null) localStorage.setItem('0xdeck-theme', 'black')
+  })
+  await openChart(page, seed, ['triple-ema', 'rsi', 'rolling-vwap-distance'])
+  await expect.poll(() => profileRequests).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  const black = await chartImage(page)
+
+  await selectTheme(page, 'Cream')
+  await expect(chart(page)).toHaveAttribute('data-candle-rising-color', '#957B60')
+  await expect(chart(page)).toHaveAttribute('data-candle-falling-color', '#4A3A2E')
+  const cream = await chartImage(page)
+  const pale = await countColors(page, cream, { up: '#DBDBDB', line: '#D4D4D4', green: '#22C55E' })
+  // A few antialiased pixels can have any color.
+  for (const [name, count] of Object.entries(pale)) expect(count, name).toBeLessThan(20)
+  const own = await countColors(page, cream, { up: '#957B60', down: '#4A3A2E', line: '#3F3127' })
+  for (const [name, count] of Object.entries(own)) expect(count, name).toBeGreaterThan(20)
+
+  // The mounted chart changes in place to exactly what a fresh load of Cream shows.
+  await page.reload()
+  await waitForChart(page)
+  const reloaded = await chartImage(page)
+  expect(await changedPixels(page, cream, reloaded)).toBe(0)
+
+  await selectTheme(page, 'Black')
+  await expect(chart(page)).toHaveAttribute('data-candle-rising-color', '#FF00CC')
+  expect(await changedPixels(page, black, await chartImage(page))).toBe(0)
 })
