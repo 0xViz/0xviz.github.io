@@ -275,6 +275,8 @@ export function createAggregatedLiquidationsChartOverlay(
    * change never leaves a stale source or status on the pane.
    */
   getLabel: () => PaneStatusLabel,
+  /** Height the user gave the pane; see `indicatorPaneStretchFactor`. */
+  savedHeight: number | null = null,
 ): AggregatedLiquidationsChartOverlay {
   const series = chart.addSeries(
     HistogramSeries,
@@ -347,7 +349,7 @@ export function createAggregatedLiquidationsChartOverlay(
   // candle pane is skipped for the same reason `applyPosition` skips it.
   if (!paneHoldsCandleSeries(chart, series.getPane())) {
     series.priceScale().applyOptions({ autoScale: true })
-    series.getPane().setStretchFactor(indicatorPaneStretchFactor(chart))
+    series.getPane().setStretchFactor(indicatorPaneStretchFactor(chart, savedHeight))
   }
 
   return {

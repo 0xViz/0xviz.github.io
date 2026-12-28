@@ -25,12 +25,9 @@ import {
 import type { ChartSeriesBundle } from './applyChartLiveCandle.ts'
 import { registerChartPaneRoleSeries, unregisterChartPaneRoleSeries } from './chartPaneRoles.ts'
 import {
-  computePaneStretchFactor,
   createLevelAutoscaleInfoProvider,
   LEVEL_PANE_SCALE_MARGINS,
   indicatorPaneStretchFactor,
-  paneHeightShare,
-  sumPaneStretchFactors,
 } from './chartPaneSizing.ts'
 import { lineChartStrokeStyleToChartLineStyle } from './lineChartStroke.ts'
 import { marketStyleColorWithOpacity } from './marketStylePalette.ts'
@@ -228,22 +225,15 @@ function createLevelPriceLine(
 export function createRollingVwapDistanceChartPane(
   chart: IChartApi,
   settings: RollingVwapDistanceSettings,
-  rememberedShare: number | null = null,
+  savedHeight: number | null = null,
   renderContext?: RsiNeutralBandRenderContext,
 ): RollingVwapDistanceChartPaneBundle {
   const sanitized = sanitizeRollingVwapDistanceSettings(settings)
   // Fixed period: labelled immediately. Automatic: `Auto` until the first
   // history pass reports the active interval.
   const windowLabel = rollingVwapDistanceWindowLabel(sanitized, null)
-  // Measure the other panes before adding this one: `chart.addPane()` appends a
-  // pane with the library default factor, which must not count as "other".
-  const otherPanesStretch = sumPaneStretchFactors(chart)
   const pane = chart.addPane()
-  pane.setStretchFactor(
-    rememberedShare === null
-      ? indicatorPaneStretchFactor(chart)
-      : computePaneStretchFactor(otherPanesStretch, rememberedShare),
-  )
+  pane.setStretchFactor(indicatorPaneStretchFactor(chart, savedHeight))
 
   const fills: RollingVwapDistanceFillSeries = {
     above: createThresholdFillSeries(
@@ -630,14 +620,6 @@ export function moveRollingVwapDistancePaneAbove(
   if (bundle.pane.paneIndex() > paneIndex) {
     bundle.pane.moveTo(paneIndex)
   }
-}
-
-/** Share of the plot height the pane occupies right now (for re-add sizing). */
-export function rollingVwapDistancePaneHeightShare(
-  chart: IChartApi,
-  bundle: RollingVwapDistanceChartPaneBundle,
-): number | null {
-  return paneHeightShare(chart, bundle.pane)
 }
 
 /**

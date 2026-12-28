@@ -1,4 +1,5 @@
-import type { AutoscaleInfoProvider, IChartApi, IPaneApi, Time } from 'lightweight-charts'
+import type { AutoscaleInfoProvider, IChartApi } from 'lightweight-charts'
+import { resolveCandlePane } from './candlePane.ts'
 
 /**
  * Shared pane-height sizing for non-candle panes (RSI, Rolling VWAP distance,
@@ -24,12 +25,22 @@ function plotHeight(chart: IChartApi): number {
   return Math.max(1, chart.options().height - TIME_AXIS_HEIGHT_PX)
 }
 
+/** Stretch factor of the candle pane; every indicator pane is measured against it. */
+export function candlePaneStretchFactor(chart: IChartApi): number {
+  const factor = resolveCandlePane(chart)?.getStretchFactor()
+  return factor && factor > 0 ? factor : CANDLE_PANE_BASELINE_STRETCH_FACTOR
+}
+
 /**
- * Factor of a new indicator pane, the same for all of them: about a tenth of the plot
- * with every pane open. A small chart gives it more, so it stays readable.
+ * Factor of a new indicator pane. `savedHeight` is the height the user gave it, relative to
+ * the candle pane. Without one all panes open alike: about a tenth of the plot with every
+ * pane open. A small chart gives it more, so it stays readable.
  */
-export function indicatorPaneStretchFactor(chart: IChartApi): number {
-  return CANDLE_PANE_BASELINE_STRETCH_FACTOR * Math.max(0.13, 35 / plotHeight(chart))
+export function indicatorPaneStretchFactor(
+  chart: IChartApi,
+  savedHeight: number | null = null,
+): number {
+  return candlePaneStretchFactor(chart) * (savedHeight ?? Math.max(0.13, 35 / plotHeight(chart)))
 }
 
 /** Price-scale margins shared by the panes with two level lines. */
@@ -56,48 +67,4 @@ export function createLevelAutoscaleInfoProvider(
       ) || 1
     return { ...base, priceRange: { minValue: center - half, maxValue: center + half } }
   }
-}
-
-/** Keeps a remembered (dragged) share inside a sane, non-degenerate range. */
-export const CHART_PANE_MIN_HEIGHT_SHARE = 0.05
-
-export const CHART_PANE_MAX_HEIGHT_SHARE = 0.8
-
-const FALLBACK_HEIGHT_SHARE = 0.1
-
-function sanitizeChartPaneHeightShare(share: number): number {
-  if (!Number.isFinite(share)) return FALLBACK_HEIGHT_SHARE
-  return Math.min(CHART_PANE_MAX_HEIGHT_SHARE, Math.max(CHART_PANE_MIN_HEIGHT_SHARE, share))
-}
-
-/** Sum of the stretch factors of every pane currently on the chart. */
-export function sumPaneStretchFactors(chart: IChartApi): number {
-  return chart.panes().reduce((total, pane) => total + pane.getStretchFactor(), 0)
-}
-
-/** Stretch factor that gives one pane a remembered `share` of the plot height. */
-export function computePaneStretchFactor(
-  otherPaneStretchTotal: number,
-  share: number,
-): number {
-  const safeShare = sanitizeChartPaneHeightShare(share)
-  const otherTotal =
-    Number.isFinite(otherPaneStretchTotal) && otherPaneStretchTotal > 0
-      ? otherPaneStretchTotal
-      : CANDLE_PANE_BASELINE_STRETCH_FACTOR
-  return (otherTotal * safeShare) / (1 - safeShare)
-}
-
-/**
- * Share of the plot height a pane occupies right now, used to remember a user
- * drag across a remove/re-add cycle. `null` when the chart cannot report a
- * usable total (e.g. a single-pane chart before layout).
- */
-export function paneHeightShare(
-  chart: IChartApi,
-  pane: IPaneApi<Time>,
-): number | null {
-  const total = sumPaneStretchFactors(chart)
-  if (!(total > 0)) return null
-  return pane.getStretchFactor() / total
 }

@@ -16,9 +16,7 @@ import {
   moveRsiPaneAbove,
   removeRsiChartPane,
   RSI_THRESHOLD_FILL_OPACITY_PERCENT,
-  rsiPaneHeightShare,
   setRsiPaneHistoryData,
-  sumPaneStretchFactors,
   updateRsiPaneLiveData,
   type RsiChartPaneBundle,
 } from './rsiChartPane.ts'
@@ -255,13 +253,6 @@ const DEFAULT_IN_BAND_COLOR = rsiNeutralBandLineColor(
   MARKET_STYLE_DEFAULTS.primaryLine.color,
   MARKET_STYLE_DEFAULTS.primaryLine.opacityPercent,
 )
-
-function assertShare(actual: number, expected: number, message?: string): void {
-  assert.ok(
-    Math.abs(actual - expected) < 1e-9,
-    message ?? `expected share ${expected}, got ${actual}`,
-  )
-}
 
 function assertFillOptions(options: unknown, price: number, visible: boolean): void {
   const actual = options as { baseValue?: unknown; visible?: unknown }
@@ -819,11 +810,12 @@ describe('RSI native threshold fill', () => {
 })
 
 describe('RSI pane default height', () => {
-  it('opens with the same factor whichever panes already exist', () => {
+  it('opens at the same height relative to the candles whichever panes exist', () => {
     for (const panes of [[CANDLE_BASELINE], [CANDLE_BASELINE, 0.15], [1.2, 1.06]]) {
       const harness = makeChart(panes)
-      createRsiChartPane(harness.chart, DEFAULTS)
-      assert.deepEqual(harness.stretchFactorCalls(), [`stretchFactor:${DEFAULT_STRETCH_FACTOR}`])
+      const { pane } = createRsiChartPane(harness.chart, DEFAULTS)
+      const expected = (DEFAULT_STRETCH_FACTOR * panes[0]) / CANDLE_BASELINE
+      assert.ok(Math.abs(pane.getStretchFactor() - expected) < 1e-9)
     }
   })
 
@@ -852,31 +844,9 @@ describe('RSI pane default height', () => {
     assert.equal(bundle.pane.getStretchFactor(), 1.5)
   })
 
-  it('restores a user-dragged share when the pane is re-created after a toggle', () => {
-    const harness = makeChart()
-    const firstBundle = createRsiChartPane(harness.chart, DEFAULTS)
-    // Drag the RSI pane taller than the default.
-    const draggedRsiStretch = 1.5
-    harness.dragPaneSeparator(
-      CANDLE_BASELINE + DEFAULT_STRETCH_FACTOR - draggedRsiStretch,
-      draggedRsiStretch,
-    )
-    const draggedShare = rsiPaneHeightShare(harness.chart, firstBundle.pane)
-    assert.ok(draggedShare !== null && draggedShare > 0.13)
-
-    // Indicator toggled off …
-    removeRsiChartPane(harness.chart, firstBundle)
-    harness.paneStates.pop()
-    // … and on again with the remembered share.
-    const secondBundle = createRsiChartPane(harness.chart, DEFAULTS, draggedShare)
-    assertShare(rsiPaneHeightShare(harness.chart, secondBundle.pane) ?? 0, draggedShare)
-    assert.ok(Math.abs(secondBundle.pane.getStretchFactor() - draggedRsiStretch) < 1e-9)
-  })
-
-  it('returns null instead of a bogus share when no stretch total is available', () => {
-    const harness = makeChart([])
-    assert.equal(sumPaneStretchFactors(harness.chart), 0)
-    assert.equal(rsiPaneHeightShare(harness.chart, harness.pane), null)
+  it('opens at the saved height relative to the candles', () => {
+    const { pane } = createRsiChartPane(makeChart([1.2]).chart, DEFAULTS, 0.5)
+    assert.equal(pane.getStretchFactor(), 0.6)
   })
 })
 
