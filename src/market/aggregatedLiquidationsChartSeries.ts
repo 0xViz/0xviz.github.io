@@ -10,13 +10,21 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { LIQUIDATION_LONG_COLOR, LIQUIDATION_SHORT_COLOR } from './aggregatedLiquidationsColors.ts'
+import {
+  LIQUIDATION_BELOW_THRESHOLD_COLOR,
+  LIQUIDATION_LONG_COLOR,
+  LIQUIDATION_SHORT_COLOR,
+} from './aggregatedLiquidationsColors.ts'
 import {
   MARKET_STYLE_PALETTE,
   marketStyleColorWithOpacity,
 } from './marketStylePalette.ts'
 import type { AggregatedLiquidationBucket } from './aggregatedLiquidations.ts'
-import type { AggregatedLiquidationsPosition } from './aggregatedLiquidationsSettings.ts'
+import {
+  DEFAULT_AGGREGATED_LIQUIDATIONS_SETTINGS,
+  type AggregatedLiquidationsPosition,
+  type AggregatedLiquidationsThreshold,
+} from './aggregatedLiquidationsSettings.ts'
 import { paintPaneStatusDot, type PaneStatusLabel } from './paneStatusLabel.ts'
 import { liquidationsPaneStretchFactor } from './chartPaneSizing.ts'
 import {
@@ -25,6 +33,7 @@ import {
 import {
   bucketsWithinTimeRange,
   buildAggregatedLiquidationBarModels,
+  minHighlightedLiquidationUsd,
   type AggregatedLiquidationBarModel,
 } from './aggregatedLiquidationsRenderGeometry.ts'
 import { notifyCandlePaneChange, paneHoldsCandleSeries } from './candlePane.ts'
@@ -35,6 +44,7 @@ import {
 
 type OverlayContext = {
   buckets: readonly AggregatedLiquidationBucket[]
+  threshold?: AggregatedLiquidationsThreshold
   /** Transient overlay-indicator selection (gap G3); never persisted. */
   selected: boolean
   /**
@@ -86,7 +96,9 @@ class AggregatedLiquidationsRenderer implements IPrimitivePaneRenderer {
           const width = Math.max(0, Math.round(bar.width * horizontalPixelRatio))
           const height = Math.max(0, Math.round((bar.bottom - bar.top) * verticalPixelRatio))
           if (width === 0 || height === 0) continue
-          context.fillStyle = color
+          context.fillStyle = bar.belowThreshold
+            ? LIQUIDATION_BELOW_THRESHOLD_COLOR
+            : color
           context.fillRect(x, y, width, height)
         }
       }
@@ -168,6 +180,10 @@ class AggregatedLiquidationsPaneView implements IPrimitivePaneView {
       barSpacing: timeScale.options().barSpacing,
       timeToCoordinate: (time) => timeScale.timeToCoordinate(time as UTCTimestamp),
       valueToCoordinate: (value) => series.priceToCoordinate(value),
+      minHighlightedUsd: minHighlightedLiquidationUsd(
+        visibleBuckets,
+        this._getContext().threshold ?? DEFAULT_AGGREGATED_LIQUIDATIONS_SETTINGS,
+      ),
     })
   }
 
@@ -234,6 +250,8 @@ export class AggregatedLiquidationsSeriesPrimitive implements ISeriesPrimitive<T
 export type AggregatedLiquidationsChartOverlay = {
   setBuckets: (buckets: readonly AggregatedLiquidationBucket[]) => void
   setPosition: (position: AggregatedLiquidationsPosition) => void
+  /** Which bars keep their color; repaints only, never rescales or refetches. */
+  setThreshold: (threshold: AggregatedLiquidationsThreshold) => void
   /** Transient overlay-indicator selection feedback (never persisted). */
   setSelected: (selected: boolean) => void
   /** Pane index the liquidation series currently occupies. */
@@ -362,6 +380,17 @@ export function createAggregatedLiquidationsChartOverlay(
       if (next === currentPosition) return
       currentPosition = next
       applyPosition(next)
+      primitive.requestRedraw()
+    },
+    setThreshold: ({ thresholdMode, thresholdUsd }) => {
+      const current = context.threshold
+      if (
+        current?.thresholdMode === thresholdMode &&
+        current.thresholdUsd === thresholdUsd
+      ) {
+        return
+      }
+      context.threshold = { thresholdMode, thresholdUsd }
       primitive.requestRedraw()
     },
     setSelected: (selected) => {

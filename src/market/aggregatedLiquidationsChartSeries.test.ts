@@ -4,6 +4,10 @@ import {
   AggregatedLiquidationsSeriesPrimitive,
   createAggregatedLiquidationsChartOverlay,
 } from './aggregatedLiquidationsChartSeries.ts'
+import {
+  LIQUIDATION_BELOW_THRESHOLD_COLOR,
+  LIQUIDATION_LONG_COLOR,
+} from './aggregatedLiquidationsColors.ts'
 import { aggregatedLiquidationsPaneLabel } from './aggregatedLiquidationsPaneLabel.ts'
 import { registerCandleChartSeries } from './candlePane.ts'
 import { resolveChartPaneRolePane } from './chartPaneRoles.ts'
@@ -432,6 +436,41 @@ describe('AggregatedLiquidationsPaneView geometry window', () => {
     primitive.detached()
   })
 
+  it('ranks the auto threshold over the visible buckets only', () => {
+    const fills: string[] = []
+    const chart = {
+      timeScale: () => ({
+        options: () => ({ barSpacing: 12 }),
+        getVisibleRange: () => ({ from: 200, to: 300 }),
+        timeToCoordinate: (time: number) => time,
+      }),
+    }
+    const primitive = new AggregatedLiquidationsSeriesPrimitive(() => ({
+      buckets: [
+        { time: 100, long: 90, short: 0 },
+        { time: 200, long: 40, short: 0 },
+        { time: 300, long: 0, short: 10 },
+      ],
+      threshold: { thresholdMode: 'auto', thresholdUsd: 1 },
+      selected: false,
+      label: paneLabel,
+    }))
+    primitive.attached({
+      chart: chart as never,
+      series: { priceToCoordinate: (value: number) => 100 - value } as never,
+      requestUpdate: () => {},
+    })
+    const { target } = fakePaneCanvas(400, 100)
+    target.useBitmapCoordinateSpace(({ context }) => {
+      context.fillRect = function () {
+        fills.push(String(this.fillStyle))
+      }
+    })
+    primitive.paneViews()[0].renderer()?.draw(target as never)
+    assert.deepEqual(fills, [LIQUIDATION_LONG_COLOR, LIQUIDATION_BELOW_THRESHOLD_COLOR])
+    primitive.detached()
+  })
+
   it('falls back to the full array while the chart has no visible range', () => {
     const buckets = [
       { time: 100, long: 10, short: 0 },
@@ -463,6 +502,19 @@ describe('createAggregatedLiquidationsChartOverlay', () => {
       resolveChartPaneRolePane(harness.chart as never, 'aggregated-liquidations'),
       null,
     )
+  })
+
+  it('repaints once per threshold change and rescales nothing', () => {
+    const harness = createHarness()
+    const overlay = createAggregatedLiquidationsChartOverlay(harness.chart as never, 'bottom', paneLabel)
+    const before = harness.requestUpdateCount
+    const dataBefore = harness.setDataCount
+    const threshold = { thresholdMode: 'manual', thresholdUsd: 500_000 } as const
+    overlay.setThreshold(threshold)
+    overlay.setThreshold({ ...threshold })
+    assert.equal(harness.requestUpdateCount, before + 1)
+    assert.equal(harness.setDataCount, dataBefore)
+    overlay.dispose()
   })
 
   it('keeps its volume price format on its own pane scale', () => {

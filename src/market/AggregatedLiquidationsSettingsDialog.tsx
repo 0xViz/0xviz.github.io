@@ -14,14 +14,18 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useSettingsPreview } from '@/hooks/useSettingsPreview'
 import {
   AGGREGATED_LIQUIDATIONS_POSITIONS,
   AGGREGATED_LIQUIDATIONS_SOURCES,
+  AGGREGATED_LIQUIDATIONS_THRESHOLD_MODES,
+  isAggregatedLiquidationsThresholdMode,
   type AggregatedLiquidationsPosition,
   type AggregatedLiquidationsSettings,
   type AggregatedLiquidationsSource,
+  type AggregatedLiquidationsThresholdMode,
 } from '@/market/aggregatedLiquidationsSettings'
 import {
   aggregatedLiquidationsSettingsDraftFrom,
@@ -41,6 +45,18 @@ const SOURCE_LABELS: Record<AggregatedLiquidationsSource, string> = {
   both: 'Both',
 }
 
+const THRESHOLD_MODE_LABELS: Record<AggregatedLiquidationsThresholdMode, string> = {
+  off: 'Off',
+  auto: 'Auto',
+  manual: 'Manual',
+}
+
+const THRESHOLD_MODE_DESCRIPTIONS: Record<AggregatedLiquidationsThresholdMode, string> = {
+  off: 'Every bar is colored.',
+  auto: 'The largest 10% of the bars in view are colored, the rest are faded gray.',
+  manual: 'Bars at or above this value are colored, the rest are faded gray.',
+}
+
 const POSITION_LABELS: Record<AggregatedLiquidationsPosition, string> = {
   bottom: 'Bottom',
   top: 'Top',
@@ -55,8 +71,8 @@ type AggregatedLiquidationsSettingsDialogProps = {
 }
 
 /**
- * Draft-based Aggregated Liquidations settings: source and pane position edit a
- * local draft; `Save` commits the changed fields through the existing settings
+ * Draft-based Aggregated Liquidations settings: source, pane position and highlight
+ * threshold edit a local draft; `Save` commits the changed fields through the existing settings
  * callback (storage + chart), and `Cancel`, `X`, `Esc` and outside click discard
  * the draft without writing storage.
  */
@@ -158,6 +174,52 @@ function AggregatedLiquidationsSettingsDialogBody({
             <FieldDescription>
               Bottom grows bars upward from the pane baseline; Top grows them
               downward.
+            </FieldDescription>
+          </Field>
+
+          <Field>
+            <FieldLabel id="aggregated-liquidations-threshold-label">
+              Highlight threshold
+            </FieldLabel>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              className="grid w-full grid-cols-3"
+              aria-labelledby="aggregated-liquidations-threshold-label"
+              value={draft.thresholdMode}
+              onValueChange={(value) => {
+                if (!isAggregatedLiquidationsThresholdMode(value)) return
+                setDraft((current) => ({ ...current, thresholdMode: value }))
+              }}
+            >
+              {AGGREGATED_LIQUIDATIONS_THRESHOLD_MODES.map((mode) => (
+                <ToggleGroupItem key={mode} value={mode} className="w-full">
+                  {THRESHOLD_MODE_LABELS[mode]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {draft.thresholdMode === 'manual' ? (
+              <Input
+                id="aggregated-liquidations-threshold-usd"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step={100_000}
+                aria-label="Highlight threshold (USD)"
+                className="tabular-nums"
+                value={Number.isFinite(draft.thresholdUsd) ? draft.thresholdUsd : ''}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setDraft((current) => ({
+                    ...current,
+                    thresholdUsd: next.trim() === '' ? Number.NaN : Number(next),
+                  }))
+                }}
+              />
+            ) : null}
+            <FieldDescription>
+              {THRESHOLD_MODE_DESCRIPTIONS[draft.thresholdMode]}
             </FieldDescription>
           </Field>
 
