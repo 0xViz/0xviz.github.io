@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   createDefaultRollingVwapSettings,
   sanitizeRollingVwapSettings,
@@ -32,5 +33,5 @@ export function loadWidgetRollingVwapSettings(panelId: string): RollingVwapSetti
 export function saveWidgetRollingVwapSettings(panelId: string, settings: RollingVwapSettings): void {
   const map = loadWidgetRollingVwapSettingsMap()
   map[panelId] = sanitizeRollingVwapSettings(settings)
-  localStorage.setItem(WIDGET_ROLLING_VWAP_SETTINGS_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(WIDGET_ROLLING_VWAP_SETTINGS_STORAGE_KEY, JSON.stringify(map))
 }

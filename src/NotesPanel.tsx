@@ -30,6 +30,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useWorkspaceScope } from '@/context/workspaceScopeContextValue'
+import { downloadJson } from '@/lib/downloadJson'
 import { parseNotesBackup, serializeNotesBackup } from '@/lib/notesBackup'
 import { createNotesSession, type NotesSession } from '@/lib/notesSession'
 import {
@@ -43,15 +44,6 @@ import {
 
 const markdownClassName =
   'flex flex-col gap-2 text-xs leading-relaxed [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:text-xs [&_h2]:font-semibold [&_h3]:font-medium [&_li]:ml-4 [&_ol]:list-decimal [&_p]:text-muted-foreground [&_strong]:text-foreground dark:[&_strong]:text-foreground/80 [&_table]:w-full [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_thead]:border-b [&_tr]:border-b [&_ul]:list-disc'
-
-function downloadJson(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
 
 export function NotesPanel() {
   // The workspace this panel renders — not whatever `0xdeck-workspace` currently says (another tab
@@ -98,19 +90,12 @@ function WorkspaceNotes({ workspaceId }: { workspaceId: string }) {
 }
 
 function NotesEditor({ session, workspaceId }: { session: NotesSession; workspaceId: string }) {
-  const { workspace, saveFailed } = useSyncExternalStore(session.subscribe, session.getSnapshot)
+  const { workspace } = useSyncExternalStore(session.subscribe, session.getSnapshot)
   const [view, setView] = useState<'edit' | 'preview'>('edit')
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [importMessage, setImportMessage] = useState<string | null>(null)
   const [unreadable, setUnreadable] = useState(() => readUnreadableNotes(workspaceId))
   const importInputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!saveFailed) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [saveFailed])
 
   const openFiles = getOpenFiles(workspace)
   const canCloseTabs = openFiles.length > 1
@@ -265,17 +250,6 @@ function NotesEditor({ session, workspaceId }: { session: NotesSession; workspac
         />
       </div>
 
-      {saveFailed && (
-        <div role="alert" className="flex shrink-0 items-center gap-2 text-xs text-destructive">
-          <span className="min-w-0 flex-1">
-            Not saved: browser storage is full or blocked. Download your notes before you close this
-            panel or tab.
-          </span>
-          <Button type="button" variant="outline" size="xs" onClick={handleBackup}>
-            Download
-          </Button>
-        </div>
-      )}
       {unreadable.length > 0 && (
         <div role="status" className="flex shrink-0 items-center gap-2 text-xs">
           <span className="min-w-0 flex-1">

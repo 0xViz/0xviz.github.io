@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   DEFAULT_AGGREGATED_LIQUIDATIONS_SETTINGS,
   sanitizeAggregatedLiquidationsSettings,
@@ -35,7 +36,7 @@ export function saveWidgetLiquidationsSettings(
 ): void {
   const map = loadWidgetLiquidationsSettingsMap()
   map[panelId] = sanitizeAggregatedLiquidationsSettings(settings)
-  localStorage.setItem(
+  writeStorage(
     WIDGET_LIQUIDATIONS_SETTINGS_STORAGE_KEY,
     JSON.stringify(map),
   )

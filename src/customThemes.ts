@@ -4,6 +4,8 @@
  * A custom theme stores four colors; every other token is derived from them, so any combination
  * keeps the hierarchy of the built-in palettes. `base` is the built-in theme it was copied from.
  */
+import { writeStorageOrThrow } from './lib/browserStorage.ts'
+
 export const CUSTOM_THEMES_STORAGE_KEY = '0xdeck-custom-themes'
 
 export const CUSTOM_THEME_NAME_MAX_LENGTH = 24
@@ -122,12 +124,12 @@ export function saveCustomTheme(theme: CustomTheme): void {
   const index = themes.findIndex(({ id }) => id === theme.id)
   if (index < 0) themes.push(theme)
   else themes[index] = theme
-  localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(themes))
+  writeStorageOrThrow(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(themes))
 }
 
 export function deleteCustomTheme(id: CustomThemeId): void {
   const themes = loadCustomThemes().filter((theme) => theme.id !== id)
-  localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(themes))
+  writeStorageOrThrow(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(themes))
 }
 
 export function createCustomThemeId(): CustomThemeId {

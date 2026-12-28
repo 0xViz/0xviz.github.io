@@ -1,3 +1,4 @@
+import { writeStorage } from './browserStorage.ts'
 import { activeTheme, type Theme } from '../themeStorage.ts'
 
 /**
@@ -218,12 +219,12 @@ export function writeThemedRecord(
   }
   if (JSON.stringify(next) !== JSON.stringify(stored)) {
     map[panelId] = { ...map[panelId], [key]: next }
-    localStorage.setItem(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
+    writeStorage(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
   }
 
   if (record === undefined) delete records[panelId]
   else records[panelId] = record
-  localStorage.setItem(key, JSON.stringify(records))
+  writeStorage(key, JSON.stringify(records))
 }
 
 function updateThemeColors(update: (colors: SettingColors) => void): void {
@@ -232,7 +233,7 @@ function updateThemeColors(update: (colors: SettingColors) => void): void {
     if (!isObject(panel)) continue
     for (const colors of Object.values(panel)) if (isObject(colors)) update(colors as SettingColors)
   }
-  localStorage.setItem(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(THEME_COLORS_STORAGE_KEY, JSON.stringify(map))
 }
 
 /** A copied theme starts with the chart colors of the theme it was copied from. */

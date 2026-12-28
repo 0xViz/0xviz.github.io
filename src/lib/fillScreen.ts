@@ -1,3 +1,4 @@
+import { writeStorageOrThrow } from './browserStorage.ts'
 import type { LayoutItem } from 'react-grid-layout'
 import { ROW_HEIGHT } from '../breakpoints.ts'
 
@@ -78,5 +79,5 @@ export function saveFilledPanel(panelId: string, record: FilledPanel | undefined
   const records = loadFilledPanels()
   if (record) records[panelId] = record
   else delete records[panelId]
-  localStorage.setItem(FILLED_PANELS_STORAGE_KEY, JSON.stringify(records))
+  writeStorageOrThrow(FILLED_PANELS_STORAGE_KEY, JSON.stringify(records))
 }

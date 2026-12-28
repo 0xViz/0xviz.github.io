@@ -1,3 +1,4 @@
+import { writeStorage } from './browserStorage.ts'
 import { onThemeChange } from '../themeStorage.ts'
 import { saveSetting } from './settingsPreview.ts'
 import { readThemedRecord, THEME_COLORS_STORAGE_KEY, writeThemedRecord } from './themeColors.ts'
@@ -109,7 +110,7 @@ export function createPanelSettingStore<T>({
               writeThemedRecord(storageKey, panelId, value, loadStarting())
               return
             }
-            globalThis.localStorage?.setItem(
+            writeStorage(
               storageKey,
               JSON.stringify({ ...readMap(storageKey), [panelId]: value }),
             )

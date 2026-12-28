@@ -36,7 +36,8 @@ import {
   renameWorkspace,
   removePanel,
   saveWorkspaceChangeOrKeepPrevious,
-  saveWorkspaces,
+  reopenPanel,
+  trySaveWorkspaces,
   selectWorkspace,
   updateWorkspaceState,
   type WorkspaceStore,
@@ -44,6 +45,7 @@ import {
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { cn } from '@/lib/utils'
 import { copyPanelSettings } from './lib/clonePanel'
+import { forgetClosedPanel, rememberClosedPanel, type ClosedPanel } from './lib/closedPanels'
 import { createPanelInstance, panelDisplayTitle, resolvePanelInstance } from './panels'
 import {
   getWidgetDefinitionForInstance,
@@ -54,6 +56,8 @@ import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
 import { shellButtonClass } from './shellButtonClass'
 import { AboutMenu } from './AboutMenu'
+import { BackupMenu } from './BackupMenu'
+import { StorageNotice } from './StorageNotice'
 import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
@@ -139,7 +143,7 @@ const PanelWidgetBody = memo(function PanelWidgetBody({
  */
 const MemoPanelHeaderControls = memo(PanelHeaderControls)
 
-function App() {
+function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const { width, containerRef, mounted } = useContainerWidth()
   const [workspaces, setWorkspaces] = useState<WorkspaceStore>(loadWorkspaces)
   const [theme, setTheme] = useState<Theme>(loadTheme)
@@ -381,7 +385,7 @@ function App() {
           layouts: { ...state.layouts, [bp]: layout },
         }))
         if (next === prev) return prev
-        saveWorkspaces(next)
+        trySaveWorkspaces(next)
         return next
       })
     },
@@ -451,12 +455,17 @@ function App() {
         (state) => appendPanel(state, templateId) ?? state,
       )
       if (next === prev) return prev
-      saveWorkspaces(next)
+      trySaveWorkspaces(next)
       return next
     })
   }, [])
 
   const handleRemovePanel = useCallback((panelId: string) => {
+    const store = workspacesRef.current
+    const item = store.workspaces
+      .find((entry) => entry.id === store.activeWorkspaceId)
+      ?.state.layouts.lg?.find((entry) => entry.i === panelId)
+    if (item) rememberClosedPanel(store.activeWorkspaceId, item)
     setWorkspaces((prev) => {
       const next = updateWorkspaceState(
         prev,
@@ -464,9 +473,22 @@ function App() {
         (state) => removePanel(state, panelId) ?? state,
       )
       if (next === prev) return prev
-      saveWorkspaces(next)
+      trySaveWorkspaces(next)
       return next
     })
+  }, [])
+
+  const handleReopenPanel = useCallback(({ workspaceId, item }: ClosedPanel) => {
+    setWorkspaces((prev) => {
+      const next = updateWorkspaceState(
+        prev,
+        workspaceId,
+        (state) => reopenPanel(state, item) ?? state,
+      )
+      if (next !== prev) trySaveWorkspaces(next)
+      return next
+    })
+    forgetClosedPanel(item.i)
   }, [])
 
   /** Clone waiting to be rendered, so it can be scrolled into view. */
@@ -638,9 +660,15 @@ function App() {
 
         <div className="ml-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-4 md:shrink-0">
           <ThemeSelect value={theme} onChange={handleThemeChange} />
-          <WidgetSelect panelCount={visiblePanels.length} onAdd={handleAddPanel} />
+          <WidgetSelect
+            panelCount={visiblePanels.length}
+            workspaceId={activeWorkspaceId}
+            onAdd={handleAddPanel}
+            onReopen={handleReopenPanel}
+          />
         </div>
       </header>
+      <StorageNotice damagedAtStart={damagedAtStart} />
 
       <div className="flex min-h-0 flex-1">
         <main ref={containerRef} className="workspace-scroller min-w-0 flex-1 overflow-auto p-2">
@@ -779,7 +807,10 @@ function App() {
               <TooltipContent side="left">{SCREEN_LOCK_LABELS[screenLock ? 'on' : 'off']}</TooltipContent>
             </Tooltip>
           </ButtonGroup>
-          <AboutMenu />
+          <div className="flex shrink-0 flex-col gap-2">
+            <BackupMenu />
+            <AboutMenu />
+          </div>
         </aside>
       </div>
     </div>

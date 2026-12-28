@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   DEFAULT_POSITION_MARKER_SETTINGS,
   sanitizePositionMarkerSettings,
@@ -53,7 +54,7 @@ export function saveWidgetMarketPositionMarkerSettings(
 ) {
   const map = loadWidgetMarketPositionMarkerSettingsMap()
   map[panelId] = sanitizePositionMarkerSettings(settings)
-  localStorage.setItem(
+  writeStorage(
     WIDGET_MARKET_POSITION_MARKERS_STORAGE_KEY,
     JSON.stringify(map),
   )

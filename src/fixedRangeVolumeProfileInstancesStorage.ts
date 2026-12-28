@@ -3,6 +3,7 @@ import {
   type FixedRangeVolumeProfileInstance,
   type SanitizeFixedRangeVolumeProfileOptions,
 } from './market/fixedRangeVolumeProfileInstances.ts'
+import { rememberInstances, withStoredInstances } from './lib/instanceMerge.ts'
 import { readThemedRecord, writeThemedRecord } from './lib/themeColors.ts'
 
 export const WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY =
@@ -13,8 +14,8 @@ export function loadWidgetFixedRangeVolumeProfileInstances(
   options: SanitizeFixedRangeVolumeProfileOptions = {},
 ): FixedRangeVolumeProfileInstance[] {
   const record = readThemedRecord(WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY, panelId)
-  if (record === undefined) return []
-  return sanitizeFixedRangeVolumeProfileInstances(record, options)
+  if (record === undefined) return rememberInstances(WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY, panelId, [])
+  return rememberInstances(WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY, panelId, sanitizeFixedRangeVolumeProfileInstances(record, options))
 }
 
 export function saveWidgetFixedRangeVolumeProfileInstances(
@@ -24,6 +25,6 @@ export function saveWidgetFixedRangeVolumeProfileInstances(
   writeThemedRecord(
     WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY,
     panelId,
-    sanitizeFixedRangeVolumeProfileInstances(instances),
+    withStoredInstances(WIDGET_FIXED_RANGE_VP_INSTANCES_STORAGE_KEY, panelId, sanitizeFixedRangeVolumeProfileInstances(instances), sanitizeFixedRangeVolumeProfileInstances),
   )
 }

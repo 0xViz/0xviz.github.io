@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   MARKET_EXCHANGE_OPTIONS,
   isMarketExchange,
@@ -37,5 +38,5 @@ export function saveWidgetMarketExchange(
 ) {
   const map = loadWidgetMarketExchangeMap()
   map[panelId] = exchange
-  localStorage.setItem(WIDGET_MARKET_EXCHANGE_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(WIDGET_MARKET_EXCHANGE_STORAGE_KEY, JSON.stringify(map))
 }

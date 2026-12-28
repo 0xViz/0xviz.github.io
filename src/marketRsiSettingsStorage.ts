@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import { createDefaultRsiSettings, sanitizeRsiSettings, type RsiSettings } from './market/rsi.ts'
 
 export const WIDGET_MARKET_RSI_SETTINGS_STORAGE_KEY = '0xdeck-widget-market-rsi-settings'
@@ -23,5 +24,5 @@ export function loadWidgetRsiSettings(panelId: string): RsiSettings {
 export function saveWidgetRsiSettings(panelId: string, settings: RsiSettings): void {
   const map = loadRsiSettingsMap()
   map[panelId] = sanitizeRsiSettings(settings)
-  localStorage.setItem(WIDGET_MARKET_RSI_SETTINGS_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(WIDGET_MARKET_RSI_SETTINGS_STORAGE_KEY, JSON.stringify(map))
 }

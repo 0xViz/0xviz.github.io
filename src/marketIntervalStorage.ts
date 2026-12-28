@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import type { CandleInterval } from './market/types.ts'
 import { CANDLE_INTERVALS, DEFAULT_CANDLE_INTERVAL } from './market/types.ts'
 
@@ -28,7 +29,7 @@ export function loadWidgetMarketInterval(panelId: string): CandleInterval {
 export function saveWidgetMarketInterval(panelId: string, interval: CandleInterval) {
   const map = loadWidgetMarketIntervalMap()
   map[panelId] = interval
-  localStorage.setItem(WIDGET_MARKET_INTERVAL_STORAGE_KEY, JSON.stringify(map))
+  writeStorage(WIDGET_MARKET_INTERVAL_STORAGE_KEY, JSON.stringify(map))
 }
 
 const MARKET_INTERVAL_LABELS: Record<CandleInterval, string> = {

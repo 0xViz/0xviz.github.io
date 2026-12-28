@@ -1,24 +1,37 @@
-import { BlocksIcon, PlusIcon } from 'lucide-react'
+import { useState } from 'react'
+import { BlocksIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { loadClosedPanels, type ClosedPanel } from '@/lib/closedPanels'
+import { resolvePanelInstance } from './panels'
 import { shellButtonClass } from './shellButtonClass'
 import { WIDGET_REGISTRY } from '@/widgets/registry'
 
+const MAX_SHOWN_CLOSED_PANELS = 5
+
 type WidgetSelectProps = {
   panelCount: number
+  workspaceId: string
   onAdd: (templateId: string) => void
+  onReopen: (panel: ClosedPanel) => void
 }
 
-export function WidgetSelect({ panelCount, onAdd }: WidgetSelectProps) {
+export function WidgetSelect({ panelCount, workspaceId, onAdd, onReopen }: WidgetSelectProps) {
+  const [closedPanels, setClosedPanels] = useState<ClosedPanel[]>([])
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) setClosedPanels(loadClosedPanels(workspaceId).slice(0, MAX_SHOWN_CLOSED_PANELS))
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -38,6 +51,17 @@ export function WidgetSelect({ panelCount, onAdd }: WidgetSelectProps) {
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
+        {closedPanels.length > 0 && (
+          <DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            {closedPanels.map((panel) => (
+              <DropdownMenuItem key={panel.item.i} onSelect={() => onReopen(panel)}>
+                <Undo2Icon data-icon="inline-start" />
+                Reopen closed {resolvePanelInstance(panel.item.i)?.title}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

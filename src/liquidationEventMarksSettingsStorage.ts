@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import {
   DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS,
   sanitizeLiquidationEventMarksSettings,
@@ -46,7 +47,7 @@ export function saveWidgetLiquidationEventMarksSettings(
 ): void {
   const map = loadWidgetLiquidationEventMarksSettingsMap()
   map[panelId] = sanitizeLiquidationEventMarksSettings(settings)
-  localStorage.setItem(
+  writeStorage(
     WIDGET_LIQUIDATION_EVENT_MARKS_SETTINGS_STORAGE_KEY,
     JSON.stringify(map),
   )

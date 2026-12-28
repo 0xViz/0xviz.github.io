@@ -1,3 +1,4 @@
+import { writeStorage } from './lib/browserStorage.ts'
 import type { CandleInterval } from './market/types.ts'
 import { CANDLE_INTERVALS } from './market/types.ts'
 import {
@@ -59,5 +60,5 @@ export function saveWidgetMarketChartViewport(
   const existing = sanitizePanelMap(root[panelId])
   existing[interval] = parsed
   root[panelId] = existing
-  localStorage.setItem(WIDGET_MARKET_CHART_VIEWPORT_STORAGE_KEY, JSON.stringify(root))
+  writeStorage(WIDGET_MARKET_CHART_VIEWPORT_STORAGE_KEY, JSON.stringify(root))
 }
