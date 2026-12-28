@@ -11,6 +11,10 @@ import { cn } from '@/lib/utils'
 export const HEADER_CONTROL_TRIGGER_CLASS =
   'h-6 w-[5.25rem] shrink-0 rounded-md border border-input bg-input/20 px-1.5 text-xs dark:bg-input/30'
 
+/** Square icon button of the header; pair it with an `aria-label` and `HeaderIconTooltip`. */
+export const HEADER_ICON_TRIGGER_CLASS =
+  'flex size-6 shrink-0 items-center justify-center rounded-md border border-input bg-input/20 outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30'
+
 type HeaderSelectProps = {
   id: string
   'aria-label': string

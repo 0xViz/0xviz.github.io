@@ -7,6 +7,7 @@ import {
   createWorkspace,
   createWorkspaceStorage,
   needsLegacyColMigration,
+  renameScreen,
   renameWorkspace,
   saveWorkspaceChange,
   selectWorkspace,
@@ -14,7 +15,7 @@ import {
   type PanelGrid,
   type WorkspaceStore,
 } from './workspaceStorage.ts'
-import { WORKSPACE_STORAGE_VERSION } from './workspaceModel.ts'
+import { WORKSPACE_STORAGE_VERSION, sanitizeScreenNames } from './workspaceModel.ts'
 
 /**
  * Storage-level regression tests for the workspace persistence core (#198 follow-up).
@@ -848,6 +849,25 @@ describe('save hot path (no envelope parse when this tab owns the stored payload
 
     // `load` has to parse the payload it just read; the following save does not parse it again.
     assert.equal(parses, 1)
+  })
+
+  it('persists screen names per workspace and drops empty or invalid ones', () => {
+    const stub = createStorageStub(envelopeWithTwoWorkspaces())
+    const core = createCore(stub)
+    const names = () => core.load().workspaces.map((entry) => entry.screenNames)
+
+    let store = renameScreen(core.load(), 'ws-2', 0, '  vwap ')
+    store = renameScreen(store, 'ws-2', 4, 'Liq')
+    assert.equal(renameScreen(store, 'ws-2', 0, 'vwap'), store)
+    core.save(movePanel(store, 'ws-2', 5), new Set(['ws-2']))
+    assert.deepEqual(names(), [undefined, { 0: 'vwap', 4: 'Liq' }])
+
+    store = renameScreen(renameScreen(core.load(), 'ws-2', 0, ' '), 'ws-2', 4, '')
+    core.save(store, new Set(['ws-2']))
+    assert.deepEqual(names(), [undefined, undefined])
+
+    assert.deepEqual(sanitizeScreenNames({ 0: 'a', 9: 'b', x: 'c', 1: 7, 2: ' ' }), { 0: 'a' })
+    assert.equal(sanitizeScreenNames(['a']), undefined)
   })
 
   it('persists a trimmed name, keeps it through layout edits and drops an empty one', () => {

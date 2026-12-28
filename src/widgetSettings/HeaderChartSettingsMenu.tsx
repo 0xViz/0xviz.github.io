@@ -7,11 +7,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { cn } from '@/lib/utils'
 import { candleColorsStore } from '@/market/candleColors'
 import { positionWalletShortLabel, positionWalletStore } from '@/market/positionWallet'
 import { CandleColorsDialog } from '@/widgetSettings/CandleColorsDialog'
-import { HEADER_CONTROL_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
+import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
+import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
 import { PositionWalletDialog } from '@/widgetSettings/PositionWalletDialog'
 
 /** Settings of one BTC Perp panel that are neither an indicator nor a tool. */
@@ -42,17 +42,15 @@ export function HeaderChartSettingsMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          id={triggerId}
-          aria-label="Chart settings"
-          title="Chart settings"
-          className={cn(
-            HEADER_CONTROL_TRIGGER_CLASS,
-            'flex w-6 items-center justify-center px-0 outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-          )}
-        >
-          <SettingsIcon className="size-3.5" />
-        </DropdownMenuTrigger>
+        <HeaderIconTooltip label="Chart settings">
+          <DropdownMenuTrigger
+            id={triggerId}
+            aria-label="Chart settings"
+            className={HEADER_ICON_TRIGGER_CLASS}
+          >
+            <SettingsIcon className="size-3.5" />
+          </DropdownMenuTrigger>
+        </HeaderIconTooltip>
         <DropdownMenuContent
           align="start"
           className="w-auto min-w-40"

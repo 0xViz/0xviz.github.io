@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PanelHeaderControls } from './PanelHeaderControls'
+import { ScreenButton } from './ScreenButton'
 import { BREAKPOINTS, COLS, ROW_HEIGHT, breakpointFromWidth } from './breakpoints'
 import {
   WORKSPACE_STORAGE_KEY,
@@ -31,6 +32,7 @@ import {
   lgLayoutEqual,
   loadWorkspaces,
   reloadWorkspaces,
+  renameScreen,
   renameWorkspace,
   removePanel,
   saveWorkspaceChangeOrKeepPrevious,
@@ -147,10 +149,9 @@ function App() {
 
   const activeWorkspaceId = workspaces.activeWorkspaceId
   // `loadWorkspaces` and every store mutation keep at least one workspace.
-  const workspace = (
+  const { state: workspace, screenNames } =
     workspaces.workspaces.find((entry) => entry.id === activeWorkspaceId) ??
     workspaces.workspaces[0]
-  ).state
 
   // Stacking order is per workspace, so z-index never leaks from one workspace into another.
   const [focusOrderByWorkspace, setFocusOrderByWorkspace] = useState<
@@ -511,6 +512,18 @@ function App() {
     )
   }, [])
 
+  const handleRenameScreen = useCallback(
+    (workspaceId: string, screenIndex: number, name: string) => {
+      setWorkspaces((prev) =>
+        saveWorkspaceChangeOrKeepPrevious(
+          prev,
+          renameScreen(prev, workspaceId, screenIndex, name),
+        ),
+      )
+    },
+    [],
+  )
+
   const handleThemeChange = useCallback((next: Theme) => {
     setTheme(next)
   }, [])
@@ -624,7 +637,7 @@ function App() {
                     key={panel.id}
                     data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full scroll-my-2 gap-0 py-0"
+                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2"
                     style={{ zIndex: panelZIndex(panel.id) }}
                   >
                     <CardHeader
@@ -684,29 +697,18 @@ function App() {
             aria-label="Screen navigation"
             className="shrink-0"
           >
-            {HEADER_SCREEN_INDEXES.map((screenIndex) => {
-              const screenNumber = screenIndex + 1
-              const isActive = activeScreenIndex === screenIndex
-
-              return (
-                <Tooltip key={screenIndex}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant={isActive ? 'secondary' : 'outline'}
-                      aria-label={`Go to Screen ${screenNumber}`}
-                      aria-pressed={isActive}
-                      aria-current={isActive ? 'page' : undefined}
-                      onClick={() => navigateToScreen(screenIndex)}
-                    >
-                      <span aria-hidden="true">{HEADER_SCREEN_NUMERALS[screenIndex]}</span>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">Go to Screen {screenNumber}</TooltipContent>
-                </Tooltip>
-              )
-            })}
+            {HEADER_SCREEN_INDEXES.map((screenIndex) => (
+              <ScreenButton
+                // Remounted per workspace, so an open name field never writes to another one.
+                key={`${activeWorkspaceId}:${screenIndex}`}
+                screenNumber={screenIndex + 1}
+                numeral={HEADER_SCREEN_NUMERALS[screenIndex]}
+                name={screenNames?.[screenIndex]}
+                isActive={activeScreenIndex === screenIndex}
+                onSelect={() => navigateToScreen(screenIndex)}
+                onRename={(name) => handleRenameScreen(activeWorkspaceId, screenIndex, name)}
+              />
+            ))}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

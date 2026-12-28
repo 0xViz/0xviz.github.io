@@ -13,6 +13,7 @@ import {
   adoptExternalWorkspaces,
   createWorkspaceStorage,
   createWorkspace as createWorkspaceInStore,
+  renameScreen as renameScreenInStore,
   renameWorkspace as renameWorkspaceInStore,
   saveWorkspaceChange,
   selectWorkspace as selectWorkspaceInStore,
@@ -51,7 +52,7 @@ const workspaceStorage = createWorkspaceStorage({
  */
 let knownStore: WorkspaceStore | null = null
 
-/** Ids whose state or name this tab changed since it last read/wrote storage. */
+/** Ids whose state or names this tab changed since it last read/wrote storage. */
 function changedWorkspaceIds(
   baseline: WorkspaceStore | null,
   next: WorkspaceStore,
@@ -62,7 +63,13 @@ function changedWorkspaceIds(
   const changed = new Set<string>()
   for (const entry of next.workspaces) {
     const known = baselineEntries.get(entry.id)
-    if (known?.state !== entry.state || known.name !== entry.name) changed.add(entry.id)
+    if (
+      known?.state !== entry.state ||
+      known.name !== entry.name ||
+      known.screenNames !== entry.screenNames
+    ) {
+      changed.add(entry.id)
+    }
   }
   return changed
 }
@@ -137,6 +144,16 @@ export function renameWorkspace(
   name: string,
 ): WorkspaceStore {
   return renameWorkspaceInStore(store, workspaceId, name)
+}
+
+/** Names one screen of one workspace; an empty name restores the default. */
+export function renameScreen(
+  store: WorkspaceStore,
+  workspaceId: string,
+  screenIndex: number,
+  name: string,
+): WorkspaceStore {
+  return renameScreenInStore(store, workspaceId, screenIndex, name)
 }
 
 export function lgLayoutEqual(a: Layout = [], b: Layout = []): boolean {

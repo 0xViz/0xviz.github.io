@@ -7,10 +7,9 @@ import {
   SquareDashedIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { WORKSPACE_NAME_MAX_LENGTH } from './lib/workspaceModel'
+import { NameInput } from './NameInput'
 
 /**
  * Fixed monochrome icon cycle: workspace N always renders the same icon, whatever its id,
@@ -29,37 +28,6 @@ type WorkspaceSwitcherProps = {
   onSelect: (workspaceId: string) => void
   onRename: (workspaceId: string, name: string) => void
   onCreate: () => void
-}
-
-type WorkspaceNameInputProps = {
-  name: string
-  defaultName: string
-  onSubmit: (name: string) => void
-}
-
-/** Enter and leaving the field save, Esc (handled by the popover) discards. */
-function WorkspaceNameInput({ name, defaultName, onSubmit }: WorkspaceNameInputProps) {
-  const [draft, setDraft] = useState(name)
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        onSubmit(draft)
-      }}
-    >
-      <Input
-        autoFocus
-        aria-label="Workspace name"
-        placeholder={defaultName}
-        maxLength={WORKSPACE_NAME_MAX_LENGTH}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onFocus={(event) => event.target.select()}
-        onBlur={() => onSubmit(draft)}
-      />
-    </form>
-  )
 }
 
 /**
@@ -120,7 +88,8 @@ export function WorkspaceSwitcher({
                 <TooltipContent collisionPadding={16}>{label}</TooltipContent>
               </Tooltip>
               <PopoverContent align="start" className="w-48 p-1.5" aria-label="Rename workspace">
-                <WorkspaceNameInput
+                <NameInput
+                  aria-label="Workspace name"
                   name={name ?? ''}
                   defaultName={defaultName}
                   onSubmit={(next) => {

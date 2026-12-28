@@ -23,9 +23,11 @@ import {
   addWorkspace as addWorkspaceToCollection,
   createWorkspaceId,
   parseWorkspaceCollection,
+  sanitizeScreenNames,
   sanitizeWorkspaceName,
   serializeWorkspaceCollection,
   updateWorkspace as updateWorkspaceInCollection,
+  type ScreenNames,
   type WorkspaceCollection,
   type WorkspaceSnapshot,
 } from './workspaceModel.ts'
@@ -72,6 +74,8 @@ export type WorkspaceEntry = {
   id: string
   /** User-given name; absent means the default `Workspace N`. */
   name?: string
+  /** User-given screen names by screen index. */
+  screenNames?: ScreenNames
   state: WorkspaceState
 }
 
@@ -272,6 +276,7 @@ export function storeToStoredCollection(
     workspaces: store.workspaces.map((entry) => ({
       id: entry.id,
       name: entry.name,
+      screenNames: entry.screenNames,
       activePanels: [...entry.state.activePanels],
       // Catalog constraints are re-attached on load, so stored items stay as they were.
       layout: [...(entry.state.layouts.lg ?? []), ...entry.state.preservedLayout],
@@ -297,6 +302,7 @@ function restoreWorkspace(
     entry: {
       id: stored.id,
       name: stored.name,
+      screenNames: stored.screenNames,
       state: patchWorkspaceState(stored.activePanels, prepareStoredLayout(layout, stored.gridVersion), lookup),
     },
     needsPersist:
@@ -543,6 +549,24 @@ export function renameWorkspace(
   const next = sanitizeWorkspaceName(name)
   return updateWorkspaceInCollection(store, workspaceId, (entry) =>
     entry.name === next ? entry : { ...entry, name: next },
+  )
+}
+
+/** Names one screen of one workspace; an empty name restores the default. */
+export function renameScreen(
+  store: WorkspaceStore,
+  workspaceId: string,
+  screenIndex: number,
+  name: string,
+): WorkspaceStore {
+  const next = sanitizeWorkspaceName(name)
+  return updateWorkspaceInCollection(store, workspaceId, (entry) =>
+    entry.screenNames?.[screenIndex] === next
+      ? entry
+      : {
+          ...entry,
+          screenNames: sanitizeScreenNames({ ...entry.screenNames, [screenIndex]: next }),
+        },
   )
 }
 
