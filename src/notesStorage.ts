@@ -46,6 +46,9 @@ export function saveNotesWorkspace(
 
 function normalizeWorkspace(saved: Partial<NotesWorkspace>): NotesWorkspace | null {
   if (!Array.isArray(saved.files) || !saved.contents || !saved.activeId) return null
+  const isNoteFile = (file: NoteFile) =>
+    typeof file?.id === 'string' && typeof file.name === 'string'
+  if (saved.files.length === 0 || !saved.files.every(isNoteFile)) return null
 
   const fileIds = new Set(saved.files.map((file) => file.id))
   const openIds = (
@@ -88,7 +91,7 @@ function slugifyFileName(title: string): string {
   return `${slug || 'untitled'}.md`
 }
 
-function uniqueFileName(files: NoteFile[], fileId: string, desired: string): string {
+export function uniqueFileName(files: NoteFile[], fileId: string, desired: string): string {
   const lower = desired.toLowerCase()
   if (!files.some((file) => file.id !== fileId && file.name.toLowerCase() === lower)) {
     return desired
@@ -178,15 +181,69 @@ export function deleteNoteFile(workspace: NotesWorkspace, fileId: string): Notes
   }
 }
 
-/** Stored notes of one workspace, or `null` when it has none yet (or only an unusable payload). */
-function readStoredNotes(workspaceId: string): NotesWorkspace | null {
+type StoredNotes =
+  | { status: 'ok'; workspace: NotesWorkspace }
+  | { status: 'missing' }
+  /** Something is stored, but it is not a usable note library. */
+  | { status: 'unreadable'; raw: string }
+
+function parseStoredNotes(raw: string): NotesWorkspace | null {
   try {
-    // The legacy `0xdeck-notes` singleton is only read for Workspace 1 (see `readScopedValue`).
-    const raw = readScopedValue(NOTES_STORAGE_KEY, workspaceId)
-    if (!raw) return null
     return normalizeWorkspace(JSON.parse(raw) as Partial<NotesWorkspace>)
   } catch {
     return null
+  }
+}
+
+function readStored(workspaceId: string): StoredNotes {
+  let raw: string | null
+  try {
+    // The legacy `0xdeck-notes` singleton is only read for Workspace 1 (see `readScopedValue`).
+    raw = readScopedValue(NOTES_STORAGE_KEY, workspaceId)
+  } catch {
+    return { status: 'missing' }
+  }
+  if (!raw) return { status: 'missing' }
+  const workspace = parseStoredNotes(raw)
+  return workspace ? { status: 'ok', workspace } : { status: 'unreadable', raw }
+}
+
+/** Stored notes of one workspace, or `null` when it has none yet (or only an unusable payload). */
+export function readStoredNotes(workspaceId: string): NotesWorkspace | null {
+  const stored = readStored(workspaceId)
+  return stored.status === 'ok' ? stored.workspace : null
+}
+
+export const UNREADABLE_NOTES_STORAGE_KEY = '0xdeck-notes-unreadable'
+
+/** Raw payloads that could not be read, kept until the user deletes them. */
+export function readUnreadableNotes(workspaceId: string): string[] {
+  try {
+    const raw = localStorage.getItem(workspaceScopedKey(UNREADABLE_NOTES_STORAGE_KEY, workspaceId))
+    const value: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function deleteUnreadableNotes(workspaceId: string) {
+  localStorage.removeItem(workspaceScopedKey(UNREADABLE_NOTES_STORAGE_KEY, workspaceId))
+}
+
+/** Throws when there is no room for the copy, so the caller never replaces the only original. */
+function keepUnreadableNotes(workspaceId: string, raw: string) {
+  const kept = readUnreadableNotes(workspaceId)
+  if (kept.includes(raw)) return
+  try {
+    localStorage.setItem(
+      workspaceScopedKey(UNREADABLE_NOTES_STORAGE_KEY, workspaceId),
+      JSON.stringify([...kept, raw]),
+    )
+  } catch {
+    throw new Error(
+      'Your saved notes could not be read, and browser storage has no room for a copy. Nothing was changed.',
+    )
   }
 }
 
@@ -224,10 +281,15 @@ export async function loadNotesWorkspace(
 
   // Re-check after the await: notes written for this workspace while the fetches were in flight
   // win over the seed, so a seed never overwrites an existing payload.
-  const raced = readStoredNotes(workspaceId)
-  if (raced) return raced
+  const raced = readStored(workspaceId)
+  if (raced.status === 'ok') return raced.workspace
+  if (raced.status === 'unreadable') keepUnreadableNotes(workspaceId, raced.raw)
 
-  saveNotesWorkspace(workspace, workspaceId)
+  try {
+    saveNotesWorkspace(workspace, workspaceId)
+  } catch {
+    // Nothing of the user is lost: the seed loads again. Their first edit reports a failing save.
+  }
   return workspace
 }
 
