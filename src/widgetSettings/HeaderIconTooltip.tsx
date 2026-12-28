@@ -4,10 +4,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 /** Name of a chart header icon, in the same tooltip as the app header and the right-side bar. */
 export function HeaderIconTooltip({
   label,
+  side,
   children,
 }: {
   /** `null` shows no tooltip. */
   label: string | null
+  side?: 'top' | 'left'
   children: ReactElement
 }) {
   return (
@@ -22,7 +24,7 @@ export function HeaderIconTooltip({
       >
         {children}
       </TooltipTrigger>
-      {label !== null && <TooltipContent collisionPadding={16}>{label}</TooltipContent>}
+      {label !== null && <TooltipContent side={side} collisionPadding={16}>{label}</TooltipContent>}
     </Tooltip>
   )
 }

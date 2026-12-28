@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test'
+
+test('the About button sits at the bottom of the right-side bar and links out', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 850 })
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'About' })
+  const box = (await button.boundingBox())!
+  const bar = (await page.getByRole('group', { name: 'Screen navigation' }).boundingBox())!
+  expect(box.x).toBe(bar.x)
+  expect(box.width).toBe(bar.width)
+  expect(box.y + box.height).toBe(850 - 16)
+
+  await button.click()
+  for (const [name, href] of [
+    ['GitHub', 'https://github.com/0xViz/0xviz.github.io'],
+    ['Dev', 'https://x.com/0xAnre'],
+  ]) {
+    const link = page.getByRole('menuitem', { name, exact: true })
+    await expect(link).toHaveAttribute('href', href)
+    await expect(link).toHaveAttribute('target', '_blank')
+  }
+
+  // A window too short for both groups scrolls instead of covering the screen buttons.
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1300, height: 200 })
+  await button.scrollIntoViewIfNeeded()
+  await expect(button).toBeInViewport({ ratio: 1 })
+})
