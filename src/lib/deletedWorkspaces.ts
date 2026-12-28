@@ -7,11 +7,21 @@ import { parseSnapshot, type WorkspaceSnapshot } from './workspaceModel.ts'
  */
 export const DELETED_WORKSPACES_STORAGE_KEY = '0xdeck-deleted-workspaces'
 
-/** The last deleted one first. */
-export function loadDeletedWorkspaces(): WorkspaceSnapshot[] {
+let lastRaw: string | null = null
+let lastDeleted: readonly WorkspaceSnapshot[] = []
+
+/**
+ * The last deleted one first. Every layout save asks for this list, so an unchanged value is not
+ * parsed again.
+ */
+export function loadDeletedWorkspaces(): readonly WorkspaceSnapshot[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(DELETED_WORKSPACES_STORAGE_KEY) ?? '[]')
-    return Array.isArray(value) ? value.flatMap((entry) => parseSnapshot(entry) ?? []) : []
+    const raw = localStorage.getItem(DELETED_WORKSPACES_STORAGE_KEY)
+    if (raw === lastRaw) return lastDeleted
+    const value: unknown = raw === null ? [] : JSON.parse(raw)
+    lastDeleted = Array.isArray(value) ? value.flatMap((entry) => parseSnapshot(entry) ?? []) : []
+    lastRaw = raw
+    return lastDeleted
   } catch {
     return []
   }
