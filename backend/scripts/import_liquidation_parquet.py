@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Import historical Binance USD-M BTCUSDT liquidation parquet into "
-            "the 0xDeck liquidation store."
+            "the 0xViz liquidation store."
         ),
     )
     parser.add_argument(

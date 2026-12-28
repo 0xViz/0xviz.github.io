@@ -1,14 +1,14 @@
-# 0xDeck
+# 0xViz
 
 A market research workspace canvas for building **reusable** custom trading and research widgets.
 
 Start from a blank canvas. Add built-in panels. Create your own widgets — register once, add many instances, port from other projects.
 
-![0xDeck workspace preview](docs/0xdeck-preview.png)
+![0xViz workspace preview](docs/0xviz-preview.png)
 
 ## Why this exists
 
-Most market tools force a fixed workflow. 0xDeck gives you a surface you can reshape around your own research process.
+Most market tools force a fixed workflow. 0xViz gives you a surface you can reshape around your own research process.
 
 ## What you can build
 
@@ -59,8 +59,8 @@ Use [docs/WIDGET-STANDARD.md](docs/WIDGET-STANDARD.md) for rules, [templates/wid
 ### 1. Frontend
 
 ```bash
-git clone https://github.com/0xAnre/0xDeck.git
-cd 0xDeck
+git clone https://github.com/0xViz/0xviz.github.io.git 0xViz
+cd 0xViz
 npm install
 npm run dev
 ```
@@ -87,7 +87,7 @@ Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Ex
 
 Klines, VWAP context and live candles of both exchanges are fetched directly (`src/market/binanceKlinesDirect.ts`, `src/market/hyperliquidKlinesDirect.ts`, `src/market/directKlineStream.ts`). The fixed-range volume profile (`src/market/volumeProfileKlinesDirect.ts`) and Hyperliquid account fills (`src/market/hyperliquidFillsDirect.ts`) are read directly too. New Binance liquidations come straight from Binance's `forceOrder` stream (`src/market/liquidationsDirect.ts`). Binance has no public liquidation history, so past ones are read from the 0xDeck host, which records them and publishes only `liquidations/history` and `liquidations/buckets` as password-free, read-only routes (`src/market/liquidationsSource.ts`); without that host the chart still shows new liquidations. `VITE_MARKET_DATA_SOURCE=relay` routes all of these reads through the backend again; the Playwright and perf suites use it because they mock `/api` (see [backend/README.md](backend/README.md)). Exchange selection is per widget instance and persisted under `0xdeck-widget-market-exchanges` (default `binance` when unset/invalid).
 
-![0xDeck BTC Perpetual widget preview](docs/0xdeck-btc-perp-widget-preview.png)
+![0xViz Perp Chart preview](docs/0xviz-perp-chart-preview.png)
 
 | Topic | Behavior |
 |-------|----------|
@@ -183,7 +183,7 @@ See `package.json` for the full dependency list. Third-party packages keep their
 
 ## GitHub
 
-Repository: [github.com/0xAnre/0xDeck](https://github.com/0xAnre/0xDeck)
+Repository: [github.com/0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io)
 
 Suggested **description**:
 

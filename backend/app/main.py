@@ -43,7 +43,7 @@ async def lifespan(_app: FastAPI):
         await binance_usdm_liquidations.binance_liquidations_relay.shutdown()
 
 
-app = FastAPI(title="0xDeck API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="0xViz API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

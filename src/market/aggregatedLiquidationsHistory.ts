@@ -1,5 +1,5 @@
 /**
- * Browser → 0xDeck backend client for persisted Binance liquidation history.
+ * Browser → 0xViz backend client for persisted Binance liquidation history.
  *
  * The backend stores normalized `forceOrder` events in SQLite while it runs.
  * This module validates that history payload with the same strict event parser

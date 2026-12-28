@@ -1,6 +1,6 @@
 # Theme Guide
 
-How themes and the terminal shell work in 0xDeck. Widget content rules: [WIDGET-GUIDE.md](./WIDGET-GUIDE.md).
+How themes and the terminal shell work in 0xViz. Widget content rules: [WIDGET-GUIDE.md](./WIDGET-GUIDE.md).
 
 Themes are **color-only palettes** built on [shadcn/ui](https://ui.shadcn.com) CSS variables (OKLCH). Layout, spacing, typography, and component structure stay fixed across themes.
 

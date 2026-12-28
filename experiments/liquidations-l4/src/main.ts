@@ -2,7 +2,7 @@
  * Standalone experiment page: live Hyperliquid BTC open-position liquidation
  * levels from the public, keyless MarketLens L4 stream.
  *
- * Deliberately not part of the 0xDeck workspace app: no registry entry, no
+ * Deliberately not part of the 0xViz workspace app: no registry entry, no
  * panel, no backend route. Built by `vite.liquidations.config.ts` into its own
  * artifact (see docs/MARKETLENS-LIQUIDATIONS-DEMO.md).
  *

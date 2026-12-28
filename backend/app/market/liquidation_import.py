@@ -1,6 +1,6 @@
 """Import historical Binance USD-M BTCUSDT liquidation parquet into the store.
 
-The 0xDeck collector only sees liquidations from the moment it starts; an
+The 0xViz collector only sees liquidations from the moment it starts; an
 earlier recorder (the *Pargalı Ibrahim Library*) persisted the same Binance
 ``forceOrder`` feed as immutable parquet batches. This module turns those
 parquet files into rows of ``backend/.liquidations.sqlite3`` so the existing

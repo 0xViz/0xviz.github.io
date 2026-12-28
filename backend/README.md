@@ -1,4 +1,4 @@
-# 0xDeck API
+# 0xViz API
 
 Local FastAPI + DuckDB service for Parquet folders.
 

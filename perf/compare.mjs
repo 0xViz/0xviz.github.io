@@ -285,7 +285,7 @@ for (const [index, revision] of revisions.entries()) {
 }
 
 const table = [
-  `### 0xDeck issue #200 — ${args.mode === 'dev' ? 'dev server' : 'production build'} — ${args.workload}-workspace payload (median of ${args.repeats} runs)`,
+  `### 0xViz issue #200 — ${args.mode === 'dev' ? 'dev server' : 'production build'} — ${args.workload}-workspace payload (median of ${args.repeats} runs)`,
   '',
   formatTable(columns, ROWS, args.mode === 'dev'),
   '',

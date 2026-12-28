@@ -1,6 +1,6 @@
 # Widget Standard (normative)
 
-Rules for adding a widget to 0xDeck. For step-by-step wiring, see [WIDGET-GUIDE.md](./WIDGET-GUIDE.md). For a copy-paste starting point, see [../templates/widget/README.md](../templates/widget/README.md).
+Rules for adding a widget to 0xViz. For step-by-step wiring, see [WIDGET-GUIDE.md](./WIDGET-GUIDE.md). For a copy-paste starting point, see [../templates/widget/README.md](../templates/widget/README.md).
 
 ---
 

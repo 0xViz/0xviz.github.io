@@ -1,10 +1,10 @@
-# 0xDeck — Agent Guide
+# 0xViz — Agent Guide
 
 Context for AI agents helping users customize this repository.
 
 ## Development workflow (role and runtime independent)
 
-0xDeck's development process is defined by **roles** and GitHub records, not by any one agent application or model.
+0xViz's development process is defined by **roles** and GitHub records, not by any one agent application or model.
 
 - [Development workflow](.agents/WORKFLOW.md) — scope, gates, handoffs, evidence, cancellation and user-only final merge. Its [Gates](.agents/WORKFLOW.md#gates) are normative: every task carries exactly two independent verdicts on one head, a push invalidates both, and no Coder tests or reviews its own PR.
 - [Role contracts](.agents/roles/) — Orchestrator, Coder, Tester, Reviewer and an **on-demand** Principal Engineer. The pipeline is Orchestrator → Coder → **Tester + Reviewer**: the Tester independently runs the required checks at the exact head, the Reviewer independently reviews the same head, and neither substitutes for the other.

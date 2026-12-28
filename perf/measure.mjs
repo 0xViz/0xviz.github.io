@@ -1,5 +1,5 @@
 /**
- * Measures the chart-interaction workload of one 0xDeck build (Issue #200).
+ * Measures the chart-interaction workload of one 0xViz build (Issue #200).
  *
  * Usage: `node perf/measure.mjs --url http://localhost:57431 --label after [--out /tmp/after.json]`
  *
