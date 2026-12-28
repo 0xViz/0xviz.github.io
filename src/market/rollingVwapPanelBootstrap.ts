@@ -48,7 +48,7 @@ export function bootstrapRollingVwapPanelState(panelId: string): RollingVwapPane
     // Persist the migrated instance (and the indicator list) before touching the
     // legacy presentation: if either write throws, the legacy entry still holds
     // the four center-line settings and no half-migrated state is left behind.
-    saveWidgetRollingVwapInstances(panelId, instances)
+    saveWidgetRollingVwapInstances(panelId, instances, instances)
     saveWidgetMarketIndicators(panelId, nextActiveIndicators)
   }
 

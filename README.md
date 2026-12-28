@@ -26,7 +26,7 @@ Most market tools force a fixed workflow. 0xViz gives you a surface you can resh
 | **Widgets** | Notes, Market Times, **BTC Perpetual** (Binance USD-M + Hyperliquid) |
 | **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
 | **Custom widgets** | Add your own panels through `WIDGET_REGISTRY` (`src/widgets/registry/`) |
-| **Themes** | 7 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light) |
+| **Themes** | 7 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light). Each theme remembers its own candle, indicator and drawing colors per chart |
 | **Persistence** | Workspace layout + widget config in `localStorage` (`0xdeck-*` keys) |
 
 **Stack:** Vite · React 19 · TypeScript · Tailwind v4 · shadcn/ui · [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) v2 · FastAPI · DuckDB

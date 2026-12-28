@@ -1,4 +1,6 @@
+import { onThemeChange } from '../themeStorage.ts'
 import { saveSetting } from './settingsPreview.ts'
+import { readThemedRecord, THEME_COLORS_STORAGE_KEY, writeThemedRecord } from './themeColors.ts'
 
 /**
  * One persisted setting per widget panel: `{ [panelId]: record }` under one key.
@@ -34,11 +36,14 @@ function readMap(key: string): Record<string, unknown> {
 export function createPanelSettingStore<T>({
   storageKey,
   sharedKey,
+  themed = false,
   sanitize,
 }: {
   storageKey: string
   /** Record of the former global setting, when there was one. */
   sharedKey?: string
+  /** Every theme has its own colors of this setting; see `themeColors.ts`. */
+  themed?: boolean
   /** Turns anything, including `null`, into a valid value. */
   sanitize: (value: unknown) => T
 }): PanelSettingStore<T> {
@@ -46,31 +51,43 @@ export function createPanelSettingStore<T>({
   const listeners = new Set<() => void>()
   let storageSyncBound = false
 
+  const loadStarting = () => sanitize(sharedKey ? readJson(sharedKey) : null)
+
   const load = (panelId: string): T => {
-    const map = readMap(storageKey)
-    return sanitize(Object.hasOwn(map, panelId) ? map[panelId] : sharedKey ? readJson(sharedKey) : null)
+    const record = themed
+      ? readThemedRecord(storageKey, panelId)
+      : readMap(storageKey)[panelId]
+    return record === undefined ? loadStarting() : sanitize(record)
   }
 
   const notify = () => {
     for (const listener of [...listeners]) listener()
   }
 
-  /** Adopt another tab's write; panels it did not change keep their object. */
+  const watchedKeys = [storageKey, sharedKey, themed ? THEME_COLORS_STORAGE_KEY : undefined]
+
+  /** Read the cached panels again; those that did not change keep their object. */
+  const refresh = () => {
+    let changed = false
+    for (const [panelId, current] of cache) {
+      const next = load(panelId)
+      if (JSON.stringify(next) === JSON.stringify(current)) continue
+      cache.set(panelId, next)
+      changed = true
+    }
+    if (changed) notify()
+  }
+
+  /** Adopt another tab's write. */
   const bindStorageSync = () => {
     if (storageSyncBound) return
     storageSyncBound = true
     globalThis.addEventListener?.('storage', (event) => {
-      if (event.key !== null && event.key !== storageKey && event.key !== sharedKey) return
-      let changed = false
-      for (const [panelId, current] of cache) {
-        const next = load(panelId)
-        if (JSON.stringify(next) === JSON.stringify(current)) continue
-        cache.set(panelId, next)
-        changed = true
-      }
-      if (changed) notify()
+      if (event.key === null || watchedKeys.includes(event.key)) refresh()
     })
   }
+
+  if (themed) onThemeChange(refresh)
 
   return {
     get(panelId) {
@@ -88,6 +105,10 @@ export function createPanelSettingStore<T>({
       saveSetting(
         () => {
           try {
+            if (themed) {
+              writeThemedRecord(storageKey, panelId, value, loadStarting())
+              return
+            }
             globalThis.localStorage?.setItem(
               storageKey,
               JSON.stringify({ ...readMap(storageKey), [panelId]: value }),

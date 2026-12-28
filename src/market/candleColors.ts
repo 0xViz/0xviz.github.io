@@ -195,5 +195,6 @@ export function candleCandlestickSeriesOptions(colors: CandleColors) {
 export const candleColorsStore = createPanelSettingStore<CandleColors>({
   storageKey: CANDLE_COLORS_STORAGE_KEY,
   sharedKey: SHARED_CANDLE_COLORS_STORAGE_KEY,
+  themed: true,
   sanitize: sanitizeCandleColors,
 })

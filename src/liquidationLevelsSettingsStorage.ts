@@ -7,6 +7,7 @@ import {
   PRICE_LEVEL_SETTINGS_STORAGE_KEY,
   type PriceLevelKind,
 } from './market/priceLevelsKind.ts'
+import { readThemedRecord, writeThemedRecord } from './lib/themeColors.ts'
 
 /**
  * Per-panel live liquidation-level profile settings.
@@ -18,20 +19,6 @@ import {
 export const WIDGET_LIQUIDATION_LEVELS_SETTINGS_STORAGE_KEY =
   PRICE_LEVEL_SETTINGS_STORAGE_KEY.liquidation
 
-function loadWidgetPriceLevelsSettingsMap(
-  storageKey: string,
-): Record<string, unknown> {
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object') return {}
-    return parsed as Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
-
 /**
  * Per-panel settings of one price-level profile. Every profile owns its own
  * record, so the liquidation profile's defaults, storage key and persisted
@@ -41,11 +28,11 @@ export function loadWidgetPriceLevelsSettings(
   panelId: string,
   kind: PriceLevelKind,
 ): LiquidationLevelsSettings {
-  const map = loadWidgetPriceLevelsSettingsMap(PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind])
-  if (!Object.hasOwn(map, panelId)) {
+  const record = readThemedRecord(PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind], panelId)
+  if (record === undefined) {
     return { ...DEFAULT_LIQUIDATION_LEVELS_SETTINGS }
   }
-  return sanitizeLiquidationLevelsSettings(map[panelId])
+  return sanitizeLiquidationLevelsSettings(record)
 }
 
 export function saveWidgetPriceLevelsSettings(
@@ -53,10 +40,11 @@ export function saveWidgetPriceLevelsSettings(
   kind: PriceLevelKind,
   settings: LiquidationLevelsSettings,
 ): void {
-  const storageKey = PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind]
-  const map = loadWidgetPriceLevelsSettingsMap(storageKey)
-  map[panelId] = sanitizeLiquidationLevelsSettings(settings)
-  localStorage.setItem(storageKey, JSON.stringify(map))
+  writeThemedRecord(
+    PRICE_LEVEL_SETTINGS_STORAGE_KEY[kind],
+    panelId,
+    sanitizeLiquidationLevelsSettings(settings),
+  )
 }
 
 /** Liquidation-profile aliases (unchanged key and behaviour). */
