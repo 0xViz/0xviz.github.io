@@ -24,10 +24,13 @@ uvicorn app.main:app --reload --port 57342
 
 ## Set the data folder
 
-1. Start backend (`uvicorn` above)
-2. Start frontend (`npm run dev` at http://localhost:57341)
-3. Open **Data source** → set Parquet folder to the absolute path of your data root
-4. Save folder
+The app has no button for this and no built-in widget reads these datasets; the folder serves the dataset endpoints below. With the backend running:
+
+```bash
+curl -X PUT http://localhost:57342/api/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"parquet_folder": "/absolute/path/to/data"}'
+```
 
 ## Dataset layout
 

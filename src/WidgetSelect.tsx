@@ -51,7 +51,7 @@ export function EmptyWorkspaceMenu(menu: Omit<WidgetMenuProps, 'children' | 'ali
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="lg" className={shellButtonClass()}>
           <PlusIcon data-icon="inline-start" />
-          Add a widget
+          Add widget
         </Button>
       </DropdownMenuTrigger>
     </WidgetMenu>

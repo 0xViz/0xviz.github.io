@@ -75,11 +75,11 @@ describe('interval tables stay in sync', () => {
 })
 
 describe('MARKET_INTERVAL_OPTIONS', () => {
-  it('uses 1H and 2H labels in the interval picker', () => {
-    const oneHour = MARKET_INTERVAL_OPTIONS.find((o) => o.value === '1h')
-    const twoHour = MARKET_INTERVAL_OPTIONS.find((o) => o.value === '2h')
-    assert.equal(oneHour?.label, '1H')
-    assert.equal(twoHour?.label, '2H')
+  it('writes minutes in lowercase and longer intervals in uppercase', () => {
+    assert.deepEqual(
+      MARKET_INTERVAL_OPTIONS.map((option) => option.label),
+      ['1m', '5m', '15m', '30m', '1H', '2H', '4H', '1D', '1W'],
+    )
   })
 
   it('lists 15m between 5m and 30m in the interval picker', () => {

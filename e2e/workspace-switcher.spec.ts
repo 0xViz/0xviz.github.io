@@ -120,7 +120,7 @@ function addWorkspaceButton(page: Page) {
 }
 
 function emptyWorkspaceHint(page: Page) {
-  return page.getByRole('button', { name: 'Add a widget' })
+  return page.getByRole('main').getByRole('button', { name: 'Add widget' })
 }
 
 function panelCloseButton(page: Page, title: string) {
@@ -139,7 +139,7 @@ async function rowHeight(page: Page): Promise<number> {
 }
 
 async function addWidget(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: title }).click()
 }
 
@@ -403,7 +403,7 @@ test('many workspaces keep the right-side header controls reachable', async ({ p
   await expect(addWorkspaceButton(page)).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Go to Screen 1' })).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Go to Screen 5' })).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Add widget' })).toBeInViewport()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Add widget' })).toBeInViewport()
   await expect(page.getByRole('button', { name: /Screen Lock/ })).toBeInViewport()
 
   // The icon strip scrolls inside its bounded width; the last workspace stays reachable.
@@ -441,7 +441,7 @@ for (const width of [375, 600]) {
     await expect(workspaceButton(page, 1)).toHaveAttribute('aria-pressed', 'true')
 
     const themeButton = page.getByRole('button', { name: 'Choose theme' })
-    const widgetsButton = page.getByRole('button', { name: 'Add widget' })
+    const widgetsButton = page.getByRole('banner').getByRole('button', { name: 'Add widget' })
     const screenLockButton = page.getByRole('button', { name: /Screen Lock/ })
     const screenButtons = Array.from({ length: 5 }, (_, index) =>
       page.getByRole('button', { name: `Go to Screen ${index + 1}` }),

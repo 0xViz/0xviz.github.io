@@ -153,7 +153,7 @@ describe('rollingVwapInstancePeriodLabel', () => {
     }
   })
 
-  it('formats fixed 1D, 4H, 30min and 0min labels', () => {
+  it('formats fixed 1D, 4H, 30m and 0m labels', () => {
     const oneDay = createRollingVwapInstance({
       id: 'd',
       settings: {
@@ -189,7 +189,7 @@ describe('rollingVwapInstancePeriodLabel', () => {
 
     assert.equal(rollingVwapInstancePeriodLabel(oneDay, '1m'), '1D')
     assert.equal(rollingVwapInstancePeriodLabel(fourHours, '1m'), '4H')
-    assert.equal(rollingVwapInstancePeriodLabel(thirtyMin, '1m'), '30min')
-    assert.equal(rollingVwapInstancePeriodLabel(zero, '1m'), '0min')
+    assert.equal(rollingVwapInstancePeriodLabel(thirtyMin, '1m'), '30m')
+    assert.equal(rollingVwapInstancePeriodLabel(zero, '1m'), '0m')
   })
 })

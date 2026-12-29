@@ -201,9 +201,9 @@ export function rollingVwapInstancePeriodLabel(
     : rollingVwapAutoWindowMs(interval)
 
   if (period.useFixedTimePeriod && timeInMs === 0) {
-    return '0min'
+    return '0m'
   }
 
   const label = formatRollingVwapTimePeriodLabel(timeInMs).trim()
-  return label.length > 0 ? label : '0min'
+  return label.length > 0 ? label : '0m'
 }

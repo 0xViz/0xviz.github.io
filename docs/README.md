@@ -6,6 +6,7 @@ Guides for building and extending the 0xViz market research workspace canvas.
 
 | Guide | What it covers |
 |-------|----------------|
+| [USAGE.md](./USAGE.md) | **Using the app:** panels, chart, backup, shortcuts |
 | [../README.md](../README.md) | Product overview, quick start, custom widget path |
 | [WIDGET-STANDARD.md](./WIDGET-STANDARD.md) | Normative widget rules (registry, data, states, DoD) |
 | [WIDGET-GUIDE.md](./WIDGET-GUIDE.md) | How-to: add widgets, wire data |
@@ -50,10 +51,10 @@ measured values; never widen a Linux tolerance to make another platform pass.
 
 ## Typical workflows
 
-**Build a workspace**
+**Build a workspace** (for users: [USAGE.md](./USAGE.md))
 
 1. Add a widget: Notes, Market Times, Stat Card, **Perp Chart**
-2. Use the dropdowns in the BTC Perp header for exchange, interval, indicators and tools
+2. Use the dropdowns in the Perp Chart header for exchange, interval, indicators and tools
 3. Drag, resize, stack panels — layout persists in `localStorage`
 4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the **Screen Lock** button in the right-side bar to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
 
@@ -71,4 +72,4 @@ measured values; never widen a Linux tolerance to make another platform pass.
 | Notes | localStorage | Markdown edit + preview |
 | Market Times | — | Exchange sessions, open/close countdown |
 | Stat Card | — | BTC price, 24h change and the last hour, read from the exchange |
-| BTC Perp | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |
+| Perp Chart | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |

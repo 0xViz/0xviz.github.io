@@ -1,5 +1,10 @@
 export const CANDLE_INTERVALS = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w'] as const
 
+/** An interval as every text of the app writes it: `15m`, `4H`, `1D`. Stored values stay lowercase. */
+export function candleIntervalLabel(interval: (typeof CANDLE_INTERVALS)[number]): string {
+  return interval.endsWith('m') ? interval : interval.toUpperCase()
+}
+
 export const MARKET_EXCHANGES = ['binance', 'hyperliquid'] as const
 
 export type MarketExchange = (typeof MARKET_EXCHANGES)[number]

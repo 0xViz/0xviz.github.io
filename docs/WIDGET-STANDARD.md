@@ -11,13 +11,13 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 | Field | Requirement |
 |-------|-------------|
 | `id` | Stable template id (kebab-case); used as instance id prefix |
-| `title` | Widgets menu label |
+| `title` | Add widget menu label |
 | `description` | Short hint in catalog / docs |
-| `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Widgets menu and the close button. |
+| `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Add widget menu and the close button. |
 | `component` | React body implementing `WidgetInstanceProps` |
-| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes. |
+| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes and Stat Card. |
 | `grid` | Default position and **minimum** size (`minW`, `minH`) |
-| `openSize` | Optional `{ w, h }` for a panel added from the Widgets menu; without it the minimum size. A new panel takes the first free place from the visible part of the workspace down and is scrolled into view (not while Screen Lock is on) |
+| `openSize` | Optional `{ w, h }` for a panel added from the Add widget menu; without it the minimum size. A new panel takes the first free place from the visible part of the workspace down and is scrolled into view (not while Screen Lock is on) |
 | `headerSettings` | Which header controls this widget supports (see below) |
 | `stateScope` | `'instance'` or `'workspace'` |
 | `data` | Data mode metadata (see below); does not fetch by itself |
@@ -44,15 +44,15 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 
 - **`headerSettings` in the registry is the single source of truth** for which header fields appear.
 - Do not enable a field the body does not support.
-- BTC Perp registers exchange, interval, indicators, and tools via **`useMarketWidgetSettings`**.
-- `PanelHeaderControls` renders the shared header in the order Exchange | Timeframe | Indicators | Tools. BTC Perp sets `hideHeaderTitle` so the static title label is not rendered; the row starts with the Exchange dropdown and the close button stays right-aligned.
+- Perp Chart registers exchange, interval, indicators, and tools via **`useMarketWidgetSettings`**.
+- `PanelHeaderControls` renders the shared header in the order Exchange | Interval | Indicators | Tools | Chart settings | Chart note. Perp Chart sets `hideHeaderTitle` so the static title label is not rendered; the row starts with the Exchange dropdown and the close button stays right-aligned.
 
 | Field | Meaning |
 |-------|---------|
-| `exchange` | Market exchange picker (BTC Perp: Binance, Hyperliquid) |
+| `exchange` | Market exchange picker (Perp Chart: Binance, Hyperliquid) |
 | `interval` | Candle interval (`1m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `1d`, `1w`) for live market widgets |
-| `indicators` | Market indicator multi-select (BTC Perp; availability is interval-specific) |
-| `tools` | Chart tools menu (BTC Perp: FRVP, rectangle/box, line) |
+| `indicators` | Market indicator multi-select (Perp Chart; availability is interval-specific) |
+| `tools` | Chart tools menu (Perp Chart: FRVP, rectangle/box, line, anchored VWAP) |
 
 ---
 
@@ -67,9 +67,9 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 
 **REST query sources** (metadata labels; hooks fetch today via `api/client.ts`):
 
-- `candles` — Binance BTC perpetual klines (`/api/market/binance/usdm/btcusdt/klines`)
+- `candles` — BTC perpetual klines, read from the exchange by default and from `/api/market/…/klines` with `VITE_MARKET_DATA_SOURCE=relay`
 
-**Stream:** `channel` or `channels` must match `/api/ws/{channel}` (see `src/widgets/stream/`). **BTC Perpetual** (`btc-perpetual-chart`) uses `query-and-stream`: REST klines + context endpoints for VWAP, fixed-range volume profile source (`/klines/volume-profile`), and one WebSocket relay channel per interval (`binance.usdm.btcusdt.kline.{interval}`), shared by every instance that renders it (one live connection per channel, never one per panel). Indicator availability is timeframe-specific (see README BTC Perpetual section). Instance interval, indicators, rolling VWAP, and drawing tools persist via the `0xdeck-widget-market-*` and related keys in [AGENTS.md](../AGENTS.md).
+**Stream:** `channel` or `channels` name the feed; they match the backend's `/api/ws/{channel}` (see `src/widgets/stream/`). **Perp Chart** (`btc-perpetual-chart`) uses `query-and-stream`: REST klines + context endpoints for VWAP, fixed-range volume profile source (`/klines/volume-profile`), and one WebSocket relay channel per interval (`binance.usdm.btcusdt.kline.{interval}`), shared by every instance that renders it (one live connection per channel, never one per panel). Indicator availability is interval-specific (see README Perp Chart section). Instance interval, indicators, rolling VWAP, and drawing tools persist via the `0xdeck-widget-market-*` and related keys in [AGENTS.md](../AGENTS.md).
 
 ---
 

@@ -510,7 +510,7 @@ import {
   saveWidgetLiquidationEventMarksSettings,
 } from '@/liquidationEventMarksSettingsStorage'
 import type { CandleInterval, MarketCandle, MarketExchange } from '@/market/types'
-import { marketKlineChannelForInterval } from '@/market/types'
+import { candleIntervalLabel, marketKlineChannelForInterval } from '@/market/types'
 import { isMarketChartSelectionChange } from '@/market/marketChartSelection'
 import {
   marketHistoryLimitNotice,
@@ -5985,7 +5985,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       </div>
 
       <ChartTextSummary
-        description={`BTC perpetual chart, ${EXCHANGE_LABELS[exchange]}, ${interval}`}
+        description={`BTC Perp Chart, ${EXCHANGE_LABELS[exchange]}, ${candleIntervalLabel(interval)}`}
         getLastPrice={getLastPrice}
       />
       <div

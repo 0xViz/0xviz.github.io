@@ -1,6 +1,6 @@
 # Live price levels: liquidation, stop loss and take profit (MarketLens Hyperliquid L4)
 
-Three independent opt-in indicators on the BTC Perpetual chart, drawn with one shared right-anchored,
+Three independent opt-in indicators on the Perp Chart, drawn with one shared right-anchored,
 leftward bar profile on the candle pane:
 
 | Indicator | Source | What a row is |

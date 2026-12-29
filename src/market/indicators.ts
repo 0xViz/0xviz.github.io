@@ -1,4 +1,9 @@
-import { CANDLE_INTERVALS, type CandleInterval, type MarketExchange } from './types.ts'
+import {
+  CANDLE_INTERVALS,
+  candleIntervalLabel,
+  type CandleInterval,
+  type MarketExchange,
+} from './types.ts'
 
 export const MARKET_INDICATOR_IDS = [
   'triple-ema',
@@ -167,7 +172,7 @@ export function isIndicatorSupportedOnInterval(
   return MARKET_INDICATOR_DEFINITIONS[indicatorId].supportedIntervals.includes(interval)
 }
 
-/** Why an indicator is off on this interval, e.g. `only on 4h, 1d`; `null` when it works. */
+/** Why an indicator is off on this interval, e.g. `only on 4H, 1D`; `null` when it works. */
 export function indicatorIntervalReason(
   indicatorId: MarketIndicatorId,
   interval: CandleInterval,
@@ -176,8 +181,8 @@ export function indicatorIntervalReason(
   const { supportedIntervals } = MARKET_INDICATOR_DEFINITIONS[indicatorId]
   const missing = CANDLE_INTERVALS.filter((entry) => !supportedIntervals.includes(entry))
   return missing.length < supportedIntervals.length
-    ? `not on ${missing.join(', ')}`
-    : `only on ${supportedIntervals.join(', ')}`
+    ? `not on ${missing.map(candleIntervalLabel).join(', ')}`
+    : `only on ${supportedIntervals.map(candleIntervalLabel).join(', ')}`
 }
 
 /** Headings of the Indicators menu, in their order there. */

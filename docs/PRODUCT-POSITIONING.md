@@ -26,7 +26,7 @@ Start with a live chart and a note, add built-in widgets, or create your own reu
 **Reusable widget** means three things in this project:
 
 1. **Template** — one `WidgetDefinition` in `src/widgets/registry/definitions.tsx` (`chart`, `market-times`, …)
-2. **Instances** — each add from the Widgets menu creates a unique id (`chart-a1b2c3`) with its own config and layout slot
+2. **Instances** — each add from the Add widget menu creates a unique id (`chart-a1b2c3`) with its own config and layout slot
 3. **Portable** — widget body + libs can be brought from another project; shell and grid stay in `App.tsx`
 
 Messaging hierarchy:
@@ -70,7 +70,7 @@ Support it with:
 
 A market research workspace canvas for building reusable custom trading and research widgets.
 
-The first visit opens with a live BTC chart and a note. Move, resize or close them, and add more panels from the **Widgets** menu. Create your own widgets — register once, add many instances, port from other projects.
+The first visit opens with a live BTC chart and a note. Move, resize or close them, and add more panels from the **Add widget** menu. Create your own widgets — register once, add many instances, port from other projects.
 ```
 
 ### Why this exists
@@ -88,9 +88,10 @@ Most market tools force a fixed workflow.
 
 ### Built-in widgets
 
-- BTC Perp
+- Perp Chart
 - Notes
 - Market Times
+- Stat Card
 
 ### Reusable widget model
 

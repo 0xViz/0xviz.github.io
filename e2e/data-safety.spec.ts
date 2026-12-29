@@ -75,7 +75,7 @@ test('a backup restores an empty browser, and other tabs follow', async ({ page,
   await fresh.getByRole('dialog').getByRole('button', { name: 'Replace' }).click()
 
   for (const tab of [fresh, other]) {
-    await expect(chart(tab).getByRole('button', { name: 'Interval' })).toContainText('4h')
+    await expect(chart(tab).getByRole('button', { name: 'Interval' })).toContainText('4H')
     await expect(tab.locator('html')).toHaveAttribute('data-theme', 'cream')
   }
   expect(await stored(fresh, RECTANGLES)).toContain('rect-1')
@@ -96,12 +96,12 @@ test('a closed chart comes back with its place, settings and drawings', async ({
   await closeChart(page)
   await expect(chart(page)).toHaveCount(0)
   await page.reload()
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: /Reopen closed/ }).click()
-  await expect(chart(page).getByRole('button', { name: 'Interval' })).toContainText('4h')
+  await expect(chart(page).getByRole('button', { name: 'Interval' })).toContainText('4H')
   await expect.poll(() => chart(page).boundingBox()).toEqual(before)
   expect(await stored(page, RECTANGLES)).toContain('rect-1')
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await expect(page.getByRole('menuitem', { name: /Reopen closed/ })).toHaveCount(0)
 })
 
@@ -115,7 +115,7 @@ test('a full storage never breaks the page and the backup has the unsaved change
       throw new DOMException('full', 'QuotaExceededError')
     }
   })
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: 'Market Times' }).click()
   await expect(page.locator('[data-grid-panel^="market-times-"]')).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('Not saved')

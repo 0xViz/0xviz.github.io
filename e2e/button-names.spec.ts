@@ -29,7 +29,7 @@ test('names say what a button acts on and targets are at least 24px', async ({ p
   await page.goto('/')
 
   await expect(page.getByTestId('chart-text-summary')).toHaveText(
-    'BTC perpetual chart, Binance, 1m. No price yet.',
+    'BTC Perp Chart, Binance, 1m. No price yet.',
   )
   await expect(page.getByRole('textbox', { name: 'Note text: Daily log' })).toBeVisible()
 
