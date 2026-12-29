@@ -26,3 +26,17 @@ test('the About button sits at the bottom of the right-side bar and links out', 
   await button.scrollIntoViewIfNeeded()
   await expect(button).toBeInViewport({ ratio: 1 })
 })
+
+test('the About menu lists the shortcuts', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'About' }).click()
+  await page.getByRole('menuitem', { name: 'Shortcuts' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Shortcuts' })
+  for (const text of ['Rename a workspace or screen', 'm, then 1–9', 'Double-click the panel header']) {
+    await expect(dialog.getByText(text)).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'About' }).click()
+  await expect(page.getByRole('menuitem', { name: 'GitHub' })).toBeVisible()
+})

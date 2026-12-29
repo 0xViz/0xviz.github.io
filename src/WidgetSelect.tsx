@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BlocksIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,21 +17,22 @@ import { WIDGET_REGISTRY } from '@/widgets/registry'
 
 const MAX_SHOWN_CLOSED_PANELS = 5
 
-type WidgetSelectProps = {
-  panelCount: number
+type WidgetMenuProps = {
   workspaceId: string
   onAdd: (templateId: string) => void
   onReopen: (panel: ClosedPanel) => void
+  align?: 'center' | 'end'
+  /** The button that opens the menu. */
+  children: ReactNode
 }
 
-export function WidgetSelect({ panelCount, workspaceId, onAdd, onReopen }: WidgetSelectProps) {
-  const [closedPanels, setClosedPanels] = useState<ClosedPanel[]>([])
+/** The Widgets menu of the header. */
+export function WidgetSelect({
+  panelCount,
+  ...menu
+}: Omit<WidgetMenuProps, 'align' | 'children'> & { panelCount: number }) {
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (open) setClosedPanels(loadClosedPanels(workspaceId).slice(0, MAX_SHOWN_CLOSED_PANELS))
-      }}
-    >
+    <WidgetMenu {...menu}>
       <HeaderIconTooltip label={`Add widget (${panelCount} open)`}>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon-sm" className={shellButtonClass()} aria-label="Add widget">
@@ -39,7 +40,34 @@ export function WidgetSelect({ panelCount, workspaceId, onAdd, onReopen }: Widge
           </Button>
         </DropdownMenuTrigger>
       </HeaderIconTooltip>
-      <DropdownMenuContent align="end" className="w-auto min-w-0">
+    </WidgetMenu>
+  )
+}
+
+/** The same menu in the middle of an empty workspace. */
+export function EmptyWorkspaceMenu(menu: Omit<WidgetMenuProps, 'children' | 'align'>) {
+  return (
+    <WidgetMenu {...menu} align="center">
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="lg" className={shellButtonClass()}>
+          <PlusIcon data-icon="inline-start" />
+          Add a widget
+        </Button>
+      </DropdownMenuTrigger>
+    </WidgetMenu>
+  )
+}
+
+function WidgetMenu({ workspaceId, onAdd, onReopen, align = 'end', children }: WidgetMenuProps) {
+  const [closedPanels, setClosedPanels] = useState<ClosedPanel[]>([])
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) setClosedPanels(loadClosedPanels(workspaceId).slice(0, MAX_SHOWN_CLOSED_PANELS))
+      }}
+    >
+      {children}
+      <DropdownMenuContent align={align} className="w-auto min-w-0">
         <DropdownMenuGroup>
           {WIDGET_REGISTRY.map((widget) => (
             <DropdownMenuItem key={widget.id} onSelect={() => onAdd(widget.id)}>

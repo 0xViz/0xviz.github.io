@@ -104,3 +104,15 @@ test('in a narrow window a new widget goes last and comes into view', async ({ p
   expect(place.y).toBe(60)
   await expect(panel).toBeInViewport({ ratio: 1 })
 })
+
+test('the button in an empty workspace adds a widget and then goes away', async ({ page }) => {
+  await open(page, [])
+  const button = page.getByRole('button', { name: 'Add a widget' })
+  await button.click()
+  await page.getByRole('menuitem', { name: 'Market Times' }).click()
+  await expect(page.locator('[data-grid-panel^="market-times-"]')).toBeInViewport({ ratio: 1 })
+  await expect(button).toHaveCount(0)
+  // The closing menu leaves nothing behind that blocks the page.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Notes' })).toBeVisible()
+})
