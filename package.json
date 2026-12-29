@@ -23,7 +23,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/gelasio": "^6.0.1",
     "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/libre-baskerville": "^6.0.1",
+    "@fontsource-variable/lora": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.2",
+    "@fontsource-variable/playfair-display": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.2",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
     "@tailwindcss/vite": "^4.3.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

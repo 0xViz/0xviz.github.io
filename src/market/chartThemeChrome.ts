@@ -4,7 +4,7 @@ import { chartPaneLayoutOptions } from './chartPaneChrome.ts'
 
 /**
  * Label gray used only when the active theme does not define `--muted-foreground`
- * (all seven built-in themes do). It matches the dark themes' muted token so a
+ * (every built-in theme does). It matches the dark themes' muted token so a
  * missing token still renders a mid gray instead of full-strength text.
  */
 export const CHART_LABEL_TEXT_FALLBACK_COLOR = '#a1a1aa'
@@ -16,6 +16,8 @@ export type ChartThemeChromeColors = {
   text: string
   /** Theme label gray (`--muted-foreground`), painted opaque: axis text must reach 4.5:1. */
   labelText: string
+  /** Font of every label on the chart (`chartFontFamily`). */
+  fontFamily: string
 }
 
 /**
@@ -37,6 +39,7 @@ export function chartThemeChromeOptions(
       // Time-axis labels read `layout.textColor` and nothing else, so this single
       // chrome key is what turns the bottom axis labels gray.
       textColor: colors.labelText,
+      fontFamily: colors.fontFamily,
       // Native pane separators paint the pane background, so no boundary line
       // is drawn at an indicator pane edge (#303). The 1 px separator row and
       // its resize hit area stay; `separatorHoverColor` keeps the hover

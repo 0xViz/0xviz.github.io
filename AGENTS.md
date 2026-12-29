@@ -44,7 +44,7 @@ A **market research workspace canvas** with a **reusable widget model** — not 
 - Trade execution UI
 - Bot monitoring and control panels
 
-**Included:** draggable/resizable widget grid, layout persistence, 7 built-in color themes (including `black` and the warm light `cream`), shadcn/ui components, reusable widget model, Notes and Market Times widgets, **Perp Chart** (Binance USD-M `BTCUSDT` and Hyperliquid `BTC` klines read directly by the browser, TradingView Lightweight Charts, indicators and chart tools in `src/market/`), plus a read-only Position Markers wallet per chart (Hyperliquid built-in default, or any Hyperliquid/Lighter address) and automatic Entry/Close markers on the existing candle series.
+**Included:** draggable/resizable widget grid, layout persistence, 17 built-in color themes (including `black`, the warm light `cream` and ten after publications, eight of them light), shadcn/ui components, reusable widget model, Notes and Market Times widgets, **Perp Chart** (Binance USD-M `BTCUSDT` and Hyperliquid `BTC` klines read directly by the browser, TradingView Lightweight Charts, indicators and chart tools in `src/market/`), plus a read-only Position Markers wallet per chart (Hyperliquid built-in default, or any Hyperliquid/Lighter address) and automatic Entry/Close markers on the existing candle series.
 
 **Not included:** auth, generic multi-exchange connectors, trade execution APIs, widgets for local data files. **Perp Chart** is the live market widget (see `src/widgets/stream/`, `/api/ws/{channel}`, `backend/app/market/`).
 
@@ -196,7 +196,17 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | `taupe` | Taupe |
 | `olive` | Olive |
 | `black` | Black (Neutral-derived palette, `#000000` background) |
-| `cream` | Cream (warm light palette; the only light theme — `applyTheme` removes `.dark`) |
+| `cream` | Cream (warm light palette; `applyTheme` removes `.dark` for every light theme) |
+| `salmon` | Salmon (light, salmon paper, serif titles) |
+| `terminal` | Terminal (dark, amber and cyan, IBM Plex Mono everywhere incl. the chart) |
+| `crimson` | Crimson (light, red accent, serif titles) |
+| `slate` | Slate (light, slate blue and coral, serif titles) |
+| `ledger` | Ledger (light, blue and gold, serif titles) |
+| `atlas` | Atlas (light, teal and rose, serif titles) |
+| `forecast` | Forecast (light gray, blue and coral, Archivo titles) |
+| `vivid` | Vivid (dark cards on black, vivid green, red and cyan) |
+| `indigo` | Indigo (light, indigo and navy) |
+| `print` | Print (light cream paper, green and brick, serif titles) |
 
 ## Widgets
 
@@ -221,7 +231,7 @@ Project-local skills for AI agents. Read the relevant `SKILL.md` before working 
 | `0xdeck-theme` | Theme id string — **global**, shared by all workspaces |
 | `0xdeck-custom-themes` | The user's own themes, global: `[{ id: 'custom-…', name, base, colors: { background, card, text, accent } }]`. `src/customThemes.ts` derives every other token; `base` is the built-in theme that supplies the rest |
 | `0xdeck-widget-theme-colors` | Look of candles, indicators and drawings **per theme** (colors, opacities, line widths and styles, visible candle parts; "colors" below): `{ [panelId]: { [settingKey]: { [theme]: colors, '*': colors before the first save, savedIn: theme of the last save, lineLook: true once widths, styles and visibility are included } } }`. `src/lib/themeColors.ts` splits them off on every save and puts the active theme's colors on every read; all other fields stay shared by the themes. A new setting with colors must read and write through `readThemedRecord` / `writeThemedRecord` (or `themed: true` in `createPanelSettingStore`) and be recolored in `applyThemeColors` (`BtcPerpetualChartPanel.tsx`) |
-| `0xdeck-widget-candle-colors` | Per-instance Perp Chart candle appearance. `body`/`border`/`wick` each store `{ visible, rising, falling, opacity }`. Defaults are `#DBDBDB` / `#808080` (light themes: `#957B60` / `#4A3A2E`, see `src/market/themeDefaultColors.ts`), Body and Wick visible, Borders hidden, opacity 100. Missing/invalid fields fall back per field; only the Candle colors dialog's Save writes it, and theme changes never rewrite it; the colors shown come from `0xdeck-widget-theme-colors` |
+| `0xdeck-widget-candle-colors` | Per-instance Perp Chart candle appearance. `body`/`border`/`wick` each store `{ visible, rising, falling, opacity }`. Defaults are `#DBDBDB` / `#808080` (Cream and the publication themes have their own, see `src/market/themeDefaultColors.ts`), Body and Wick visible, Borders hidden, opacity 100. Missing/invalid fields fall back per field; only the Candle colors dialog's Save writes it, and theme changes never rewrite it; the colors shown come from `0xdeck-widget-theme-colors` |
 | `0xdeck-filled-panels` | Panels that fill a screen after a double-click on their header: `{ [panelId]: { before, filled } }` (lg grid places, `src/lib/fillScreen.ts`). A second double-click restores `before`, unless the panel no longer has the place `filled` |
 | `0xdeck-chart-notes` | Per-instance Perp Chart note `{ text, width, height }` (note icon next to the gear). Outside the `0xdeck-widget-` prefix so **Clone chart** does not copy it |
 | `0xdeck-candle-colors` | Former global candle appearance: read-only starting value of every panel without its own record (legacy `rising`/`falling` seeds all three parts); never written |
