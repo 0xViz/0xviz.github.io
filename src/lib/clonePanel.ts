@@ -1,4 +1,5 @@
 import type { Layout, LayoutItem } from 'react-grid-layout'
+import { firstFreePlace } from './placePanel.ts'
 
 /** Every per-panel setting is stored as `{ [panelId]: record }` under a key with this prefix. */
 const PANEL_SETTINGS_KEY_PREFIX = '0xdeck-widget-'
@@ -53,10 +54,6 @@ function parseRecords(raw: string): Record<string, unknown> | null {
   }
 }
 
-function overlaps(a: LayoutItem, b: LayoutItem): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-}
-
 /**
  * Layout item for a clone: the source's size directly below it, or the first free spot further
  * down (the source's own column first, then left to right). It never covers another panel.
@@ -67,15 +64,6 @@ export function placeClone(
   cloneId: string,
   cols: number,
 ): LayoutItem {
-  const lastColumn = Math.max(0, cols - source.w)
-  const columns = [source.x, ...Array.from({ length: lastColumn + 1 }, (_, x) => x)]
-  const bottom = layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
-
-  for (let y = source.y + source.h; y < bottom; y += 1) {
-    for (const x of columns) {
-      const candidate = { ...source, i: cloneId, x, y }
-      if (!layout.some((item) => overlaps(candidate, item))) return candidate
-    }
-  }
-  return { ...source, i: cloneId, y: bottom }
+  const place = firstFreePlace(layout, source, cols, source.y + source.h, source.x)
+  return { ...source, i: cloneId, ...place }
 }
