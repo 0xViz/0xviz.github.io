@@ -63,7 +63,7 @@ export function ChartObjectListRow({
         <DropdownMenuItem
           disabled={disabled || toggleHiddenDisabled}
           className={ROW_ACTION_ITEM_CLASS}
-          aria-label={hidden ? 'Show object' : 'Hide object'}
+          aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`}
           onSelect={(event) => {
             event.preventDefault()
             onToggleHidden()
@@ -76,7 +76,7 @@ export function ChartObjectListRow({
         <DropdownMenuItem
           disabled={disabled}
           className={ROW_ACTION_ITEM_CLASS}
-          aria-label={locked ? 'Unlock object' : 'Lock object'}
+          aria-label={`${locked ? 'Unlock' : 'Lock'} ${label}`}
           onSelect={(event) => {
             event.preventDefault()
             onToggleLocked()

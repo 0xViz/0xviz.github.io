@@ -476,7 +476,7 @@ test('hyperliquid chart: Aggregated Liquidations reads only Binance buckets', as
     .getByText('Aggregated Liquidations · Binance data', { exact: true })
     .locator('xpath=../..')
   await expect(row).toBeVisible()
-  await expect(row.getByRole('menuitem', { name: /Show object|Hide object/ })).toBeEnabled()
+  await expect(row.getByRole('menuitem', { name: /^(Show|Hide) / })).toBeEnabled()
   await page.keyboard.press('Escape')
 
   // One Binance bucket path, no event walk, no Hyperliquid liquidation read and

@@ -375,7 +375,7 @@ test.describe('anchored VWAP real app redraw', () => {
     // Hide / show through the header object list.
     await zeroCounters(page)
     await page.getByRole('button', { name: 'Tools' }).click()
-    await page.getByRole('menuitem', { name: 'Hide object' }).click()
+    await page.getByRole('menuitem', { name: /^Hide / }).click()
     await page.keyboard.press('Escape')
     await expect
       .poll(async () => (await anchoredInstances(page))[0]?.hidden ?? false, { timeout: 15_000 })
@@ -388,7 +388,7 @@ test.describe('anchored VWAP real app redraw', () => {
 
     await zeroCounters(page)
     await page.getByRole('button', { name: 'Tools' }).click()
-    await page.getByRole('menuitem', { name: 'Show object' }).click()
+    await page.getByRole('menuitem', { name: /^Show / }).click()
     await page.keyboard.press('Escape')
     await settle(page)
     const shown = await page.evaluate(() => ({ ...window.__anchoredAppCounters }))

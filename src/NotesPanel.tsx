@@ -137,6 +137,8 @@ function NotesEditor({
   }
 
   const activeContent = workspace.contents[workspace.activeId] ?? ''
+  const activeName =
+    workspace.files.find((file) => file.id === workspace.activeId)?.name ?? 'Untitled'
   const lastDeleted = deletedNotes.at(-1)
 
   const handleDelete = (file: NoteFile) => {
@@ -174,7 +176,7 @@ function NotesEditor({
                     <TabsTrigger
                       key={file.id}
                       value={file.id}
-                      className="group/note h-6 flex-none cursor-pointer gap-0.5 pr-0.5 after:hidden"
+                      className="group/note h-6 flex-none cursor-pointer gap-0.5 pr-1 after:hidden"
                     >
                       <span className="max-w-28 truncate">{title}</span>
                       {canCloseTabs && (
@@ -182,7 +184,8 @@ function NotesEditor({
                           role="button"
                           tabIndex={0}
                           aria-label={`Close ${title}`}
-                          className="pointer-events-none inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover/note:pointer-events-auto group-hover/note:opacity-100 group-data-active/note:pointer-events-auto group-data-active/note:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 [&_svg]:size-3"
+                          // The mark stays 16px; `after` makes the area that takes the click 24px.
+                          className="pointer-events-none relative inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover/note:pointer-events-auto group-hover/note:opacity-100 group-data-active/note:pointer-events-auto group-data-active/note:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 after:absolute after:-inset-1 [&_svg]:size-3"
                           onClick={(event) => {
                             event.stopPropagation()
                             session.closeTab(file.id)
@@ -205,7 +208,7 @@ function NotesEditor({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 className="shrink-0 cursor-pointer text-muted-foreground"
                 aria-label="New note"
                 title="New note"
@@ -218,7 +221,7 @@ function NotesEditor({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 className="cursor-pointer text-muted-foreground"
                 aria-label={view === 'edit' ? 'Preview' : 'Edit'}
                 title={view === 'edit' ? 'Preview' : 'Edit'}
@@ -231,7 +234,7 @@ function NotesEditor({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon-sm"
                     className="cursor-pointer text-muted-foreground"
                     aria-label="Notes menu"
                     title="Notes menu"
@@ -307,7 +310,7 @@ function NotesEditor({
           <Button
             type="button"
             variant="outline"
-            size="xs"
+            size="sm"
             onClick={() => downloadJson(unreadable.join('\n'), '0xviz-notes-unreadable')}
           >
             Download copy
@@ -315,7 +318,7 @@ function NotesEditor({
           <Button
             type="button"
             variant="ghost"
-            size="xs"
+            size="sm"
             onClick={() => {
               deleteUnreadableNotes(workspaceId)
               setUnreadable([])
@@ -330,13 +333,13 @@ function NotesEditor({
           <span className="min-w-0 flex-1 truncate">
             “{getNoteTitle(lastDeleted.content, lastDeleted.file.name)}” deleted.
           </span>
-          <Button type="button" variant="outline" size="xs" onClick={handleUndoDelete}>
+          <Button type="button" variant="outline" size="sm" onClick={handleUndoDelete}>
             Undo
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Dismiss message"
             onClick={() => setDeletedNotes([])}
           >
@@ -350,7 +353,7 @@ function NotesEditor({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Dismiss message"
             onClick={() => setImportMessage(null)}
           >
@@ -361,6 +364,7 @@ function NotesEditor({
 
       {view === 'edit' ? (
         <Textarea
+          aria-label={`Note text: ${getNoteTitle(activeContent, activeName)}`}
           value={activeContent}
           onChange={(event) => session.updateContent(workspace.activeId, event.target.value)}
           className="min-h-24 flex-1 rounded-none border-0 bg-transparent px-1.5 py-1 text-[13px] leading-relaxed focus-visible:ring-0 md:text-[13px]/relaxed dark:bg-transparent"

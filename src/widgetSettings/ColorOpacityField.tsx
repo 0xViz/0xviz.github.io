@@ -358,7 +358,7 @@ export function ColorOpacityField({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                   aria-expanded={customOpen}
                   onClick={() => setCustomOpen((current) => !current)}
                 >
@@ -402,7 +402,7 @@ export function ColorOpacityField({
                         }}
                         onBlur={() => commitCustomInput(customInput)}
                       />
-                      <Button type="submit" variant="secondary" size="xs">
+                      <Button type="submit" variant="secondary" size="sm">
                         Set
                       </Button>
                     </div>

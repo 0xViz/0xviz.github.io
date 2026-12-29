@@ -1103,7 +1103,7 @@ test.describe('Rolling VWAP band primitive interaction', () => {
     const rollingRow = page
       .getByRole('menuitem', { name: 'Rolling VWAP 1 settings' })
       .locator('..')
-    await rollingRow.getByRole('menuitem', { name: 'Hide object' }).click()
+    await rollingRow.getByRole('menuitem', { name: /^Hide / }).click()
     await closeMenu(page)
     await expect.poll(() => pixelCount(page, BAND_RED)).toBe(0)
     await page.mouse.click(red.cssX, red.cssY)
@@ -1118,7 +1118,7 @@ test.describe('Rolling VWAP band primitive interaction', () => {
     await page
       .getByRole('menuitem', { name: 'Rolling VWAP 1 settings' })
       .locator('..')
-      .getByRole('menuitem', { name: 'Show object' })
+      .getByRole('menuitem', { name: /^Show / })
       .click()
     await closeMenu(page)
     await expect.poll(() => pixelCount(page, BAND_RED)).toBeGreaterThan(0)
