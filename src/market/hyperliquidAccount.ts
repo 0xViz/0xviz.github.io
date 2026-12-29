@@ -38,6 +38,8 @@ export type HyperliquidAccountFillsResponse = {
   /** True when the provider response cap prevented a complete window. */
   truncated: boolean
   complete: boolean
+  /** Time (ms) of the last fill read, of any coin, when `truncated`; newer ones were not read. */
+  loaded_until?: number | null
   response_cap?: number
   pages?: number
   requested_start_time?: number | null

@@ -35,7 +35,7 @@ describe('fetchHyperliquidFillsByTimeDirect', () => {
     const { fetchImpl } = fakeFills([fill(1, 10), fill(2, 20, 'ETH'), fill(3, 30)])
     const response = await fetchHyperliquidFillsByTimeDirect(ADDRESS, 1, 100, { fetchImpl })
     assert.deepEqual(response.fills.map((item) => item.tid), [1, 3])
-    assert.equal(response.truncated, false)
+    assert.deepEqual([response.truncated, response.loaded_until], [false, null])
     const parsed = parseHyperliquidFill(response.fills[0])
     assert.deepEqual([parsed?.price, parsed?.startPosition, parsed?.direction], [100, 0, 'Open Long'])
   })
@@ -56,6 +56,9 @@ describe('fetchHyperliquidFillsByTimeDirect', () => {
     const response = await fetchHyperliquidFillsByTimeDirect(ADDRESS, 1, 99_999, { fetchImpl })
     assert.equal(starts.length, HYPERLIQUID_FILLS_MAX_PAGES)
     assert.deepEqual([response.truncated, response.complete], [true, false])
+    // Pages share the fill at their edge, so five of them end four fills earlier.
+    assert.equal(response.loaded_until, 1000 + HYPERLIQUID_FILLS_MAX_PAGES * 2000 - 5)
+    assert.equal(response.fills.at(-1)?.time, response.loaded_until)
   })
 
   it('does not loop on a full page inside one millisecond', async () => {

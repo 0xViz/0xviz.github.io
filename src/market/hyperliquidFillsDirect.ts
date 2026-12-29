@@ -19,7 +19,8 @@ import { HYPERLIQUID_INFO_URL, HYPERLIQUID_WS_URL } from './hyperliquidKlinesDir
 export const HYPERLIQUID_FILLS_RESPONSE_CAP = 2000
 /**
  * Full pages are expensive, and the visitor's request budget is shared with the
- * candles, so a very active wallet stops here and is reported as truncated.
+ * candles, so a very active wallet stops here and is reported as truncated. Pages start at the
+ * oldest fill, so the newer ones are missing, except the recent ones the live stream sends.
  */
 export const HYPERLIQUID_FILLS_MAX_PAGES = 5
 
@@ -74,6 +75,7 @@ export async function fetchHyperliquidFillsByTimeDirect(
     count: fills.length,
     truncated,
     complete: !truncated,
+    loaded_until: truncated ? cursor : null,
     response_cap: HYPERLIQUID_FILLS_RESPONSE_CAP,
     pages,
     requested_start_time: startTime,

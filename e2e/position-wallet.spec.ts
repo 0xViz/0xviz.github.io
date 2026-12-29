@@ -484,6 +484,94 @@ test.describe('position-markers wallet of one chart', () => {
     await expect(popover.getByText(/No open BTC position on this account/)).toBeVisible()
   })
 
+  test('asks for the fills again when loading candles stopped the first request', async ({
+    page,
+  }) => {
+    await page.addInitScript(seedWorkspace(false))
+    await mockBackend(page)
+    // No older candles: a longer range would start a request of its own.
+    await page.route(/\/klines\/history/, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ exchange: 'binance', symbol: 'BTCUSDT', interval: INTERVAL, candles: [] }),
+      }),
+    )
+    // Slow enough that the chart applies its history while the fills are still on their way.
+    await page.route(/\/fills\/by-time/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      await route.fallback().catch(() => {})
+    })
+    await page.goto('/')
+    const notices = page.getByTestId('chart-notices')
+    await expect(notices).toHaveCount(2)
+    await expect(notices.first()).toContainText('no BTC fills in this range')
+  })
+
+  test('says on the chart why markers are missing', async ({ page }) => {
+    await page.addInitScript(seedWorkspace(false))
+    await mockBackend(page)
+    const lighter: LighterState = {
+      accounts: [{ index: 7 }],
+      tradesByAccount: { '7': [] },
+      requests: [],
+    }
+    await mockLighter(page, lighter)
+    const panel = (id: string) => page.locator('.react-grid-item', { has: page.locator(`[data-panel-id="${id}"]`) })
+    const notices = (id: string) => panel(id).getByTestId('chart-notices')
+    const empty = 'Position Markers: no BTC fills in this range'
+
+    // A Hyperliquid wallet with no BTC fill at all, on both charts.
+    await page.goto('/')
+    await expect(notices(PANEL_A)).toContainText(empty)
+    await expect(notices(PANEL_B)).toContainText(empty)
+
+    // A wallet with too many fills: what is missing, not "the most recent 2000".
+    const fill = {
+      coin: 'BTC',
+      price: 80_000,
+      size: 1,
+      side: 'B',
+      time: (NOW_SECONDS - 3600) * 1000,
+      tid: 1,
+    }
+    let fills: object[] = [fill]
+    await page.route(/\/fills\/by-time/, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          address: HYPERLIQUID_ADDRESS,
+          fills,
+          count: fills.length,
+          truncated: true,
+          complete: false,
+          loaded_until: fill.time,
+        }),
+      }),
+    )
+    await page.reload()
+    await expect(notices(PANEL_A)).toContainText(/some can be missing after .*too many fills/)
+    fills = []
+    await page.reload()
+    await expect(notices(PANEL_A)).toContainText(/no BTC fills found, but this wallet has too many/)
+
+    // The same for Lighter, until the wallet trades BTC.
+    await page.evaluate(
+      ([key, id, address]) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify({ [id]: { exchange: 'lighter', address, lighterAccountIndex: null } }),
+        ),
+      [WALLET_STORAGE_KEY, PANEL_A, LIGHTER_ADDRESS],
+    )
+    await page.reload()
+    await expect(notices(PANEL_A)).toContainText(empty)
+    lighter.tradesByAccount['7'] = ['7001']
+    await page.reload()
+    await expect.poll(() => lighter.requests.filter((url) => url.includes('/trades?')).length).toBeGreaterThan(1)
+    await expect(page.locator(`[data-panel-id="${PANEL_A}"]`)).toHaveAttribute('aria-hidden', 'false')
+    await expect(panel(PANEL_A).getByText(/Position Markers:/)).toHaveCount(0)
+  })
+
   test('ignores a delayed BTC-position result for a previously selected account', async ({
     page,
   }) => {

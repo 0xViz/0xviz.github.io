@@ -39,6 +39,8 @@ export type LighterPositionMarkersSnapshot = {
   fills: AccountFill[]
   accounts: LighterAccountSummary[]
   accountIndex: number | null
+  /** The account's whole published history is read; an empty list really is empty. */
+  historyComplete: boolean
   notice: string | null
   error: string | null
 }
@@ -49,6 +51,7 @@ const EMPTY_SNAPSHOT: LighterPositionMarkersSnapshot = {
   fills: [],
   accounts: [],
   accountIndex: null,
+  historyComplete: false,
   notice: null,
   error: null,
 }
@@ -89,6 +92,7 @@ function emitSnapshot(active: LighterSession): void {
     fills: active.fills,
     accounts: active.accounts,
     accountIndex: active.accountIndex,
+    historyComplete: active.pagesLoaded > 0 && active.nextCursor === null,
     notice: active.notice,
     error: active.error,
   }

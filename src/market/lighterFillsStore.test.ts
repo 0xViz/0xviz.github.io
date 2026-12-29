@@ -126,6 +126,7 @@ describe('shared Lighter position-markers session', () => {
     assert.equal(snapshot.fills.length, 2)
     assert.equal(snapshot.error, null)
     assert.equal(snapshot.notice, null)
+    assert.equal(snapshot.historyComplete, true)
     assert.equal(fetchStub.requests.filter((url) => url.includes('/trades?')).length, 1)
 
     unsubscribe()
@@ -206,6 +207,24 @@ describe('shared Lighter position-markers session', () => {
     unsubscribe()
   })
 
+  it('does not call the history complete while older pages are left', async () => {
+    const fetchStub = installFetch((url) => {
+      if (url.includes('/account?by=l1_address')) return jsonResponse(accountsPayload([{ index: 42 }]))
+      if (url.includes('cursor=older')) return jsonResponse(tradesPayload([]))
+      return jsonResponse(tradesPayload([], 'older'))
+    })
+    cleanup = fetchStub.restore
+
+    const seen: boolean[] = []
+    const unsubscribe = trackSubscribe(() => {
+      const snapshot = getLighterPositionMarkersSnapshot(selection)
+      if (snapshot.status === 'ready') seen.push(snapshot.historyComplete)
+    })
+    await waitFor(() => seen.includes(true), 'complete history')
+    assert.equal(seen[0], false)
+    unsubscribe()
+  })
+
   it('treats a wallet without a Lighter account as an empty state', async () => {
     const fetchStub = installFetch((url) => {
       if (url.includes('/account?by=l1_address')) return jsonResponse(accountsPayload([]))
@@ -218,6 +237,7 @@ describe('shared Lighter position-markers session', () => {
     const snapshot = getLighterPositionMarkersSnapshot(selection)
     assert.equal(snapshot.fills.length, 0)
     assert.match(snapshot.notice ?? '', /No Lighter account/)
+    assert.equal(snapshot.historyComplete, false)
     unsubscribe()
   })
 

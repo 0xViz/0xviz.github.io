@@ -66,6 +66,7 @@ export function parseHyperliquidAccountFillsResponse(
     count: typeof record.count === 'number' ? record.count : record.fills.length,
     truncated: record.truncated === true,
     complete: record.complete !== false,
+    loaded_until: typeof record.loaded_until === 'number' ? record.loaded_until : null,
     response_cap:
       typeof record.response_cap === 'number' ? record.response_cap : undefined,
     pages: typeof record.pages === 'number' ? record.pages : undefined,
