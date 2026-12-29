@@ -19,7 +19,10 @@ const GROUPS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[action: string
   },
   {
     title: 'Panels',
-    rows: [['Fill the screen, or go back', 'Double-click the panel header']],
+    rows: [
+      ['Fill the screen, or go back', 'Double-click the panel header'],
+      ['Move or resize without dragging', 'Right-click the panel header'],
+    ],
   },
   {
     title: 'Charts',
