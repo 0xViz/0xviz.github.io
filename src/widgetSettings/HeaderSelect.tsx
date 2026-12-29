@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -48,6 +49,8 @@ export function HeaderSelect({
 }: HeaderSelectProps) {
   const isDisabled = disabled || options.length === 0
   const label = selectedLabel(value, placeholder, options)
+  /** Set by a key on the trigger, used up by the first focus of the menu it opens. */
+  const openedByKeyRef = useRef(false)
 
   return (
     <DropdownMenu>
@@ -60,7 +63,13 @@ export function HeaderSelect({
           'flex items-center justify-between gap-1 whitespace-nowrap outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
-        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={() => {
+          openedByKeyRef.current = true
+        }}
+        onPointerDown={(event) => {
+          openedByKeyRef.current = false
+          event.stopPropagation()
+        }}
         onClick={(event) => event.stopPropagation()}
       >
         <span className="truncate">{label}</span>
@@ -71,6 +80,15 @@ export function HeaderSelect({
         side="bottom"
         sideOffset={4}
         className="z-[200] w-auto min-w-20"
+        onFocus={(event) => {
+          // Radix would focus the first row; the keys should start from the selected one.
+          if (event.target !== event.currentTarget || !openedByKeyRef.current) return
+          openedByKeyRef.current = false
+          const selected = event.currentTarget.querySelector<HTMLElement>('[aria-checked="true"]')
+          if (!selected) return
+          event.preventDefault()
+          selected.focus()
+        }}
       >
         <DropdownMenuRadioGroup
           value={value}

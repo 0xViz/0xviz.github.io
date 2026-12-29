@@ -23,6 +23,7 @@ import {
   sanitizeRsiSettings,
   type RsiSettings,
 } from './rsi.ts'
+import { RsiPaneLabelsPrimitive } from './rsiPaneLabelsSeriesPrimitive.ts'
 import {
   RSI_OVERBOUGHT_LINE_COLOR,
   RSI_OVERSOLD_LINE_COLOR,
@@ -274,7 +275,7 @@ export function createRsiChartPane(
     bottomLineColor: oversoldColor,
     visible: true,
   })
-  return {
+  const bundle: RsiChartPaneBundle = {
     pane,
     series,
     overboughtFillSeries,
@@ -285,6 +286,13 @@ export function createRsiChartPane(
     lineOpacityPercent: lineDefault.opacityPercent,
     renderContext,
   }
+  series.attachPrimitive(
+    new RsiPaneLabelsPrimitive(
+      () => bundle.settings,
+      () => bundle.renderContext?.backgroundColor,
+    ),
+  )
+  return bundle
 }
 
 /**
