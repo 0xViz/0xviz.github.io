@@ -382,9 +382,10 @@ pipeline and every interaction stay exactly as they are.
 
 ## Indicator pane heights (MUST)
 
-The RSI pane names itself: `RSI <period>` in its top-left corner and the overbought and oversold
-numbers at the right end of their lines, or after the name when the pane is too low for them (`src/market/rsiPaneLabelsSeriesPrimitive.ts`). The text
-uses the axis text color and follows the settings; it is not configurable.
+The RSI and Rolling VWAP Distance panes name themselves: `RSI <period>` or `Rolling VWAP Distance`
+in the top-left corner and the two level numbers at the right end of their lines, or after the name
+when the pane is too low for them (`src/market/levelPaneLabelsSeriesPrimitive.ts`). The text uses the
+axis text color and follows the settings; it is not configurable.
 
 RSI, Rolling VWAP distance and Aggregated Liquidations size their pane once, on
 creation, with the one stretch factor from `src/market/chartPaneSizing.ts`, so all
@@ -475,8 +476,9 @@ selection** of any kind.
   the title on the **in-pane last-value plate**: a box inside the right edge of
   the pane immediately left of the price-axis percent label. The two are
   adjacent boxes on the same row, not one plate, and they do not overlap. The
-  level rows keep `axisLabelVisible: false`, so no level text competes with the
-  badge, and there is no DOM overlay outside the chart. Because the title plate
+  level rows keep `axisLabelVisible: false`, the level numbers inside the pane (see
+  [Indicator pane heights](#indicator-pane-heights-must)) stay left of the badge, and there is no
+  DOM overlay outside the chart. Because the title plate
   is painted inside the pane, it can cover the rightmost part of a dashed level
   line when the last distance is within the plate height of that level; the
   level line is otherwise unchanged. A settings edit writes the title in the

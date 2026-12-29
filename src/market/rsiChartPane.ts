@@ -23,7 +23,7 @@ import {
   sanitizeRsiSettings,
   type RsiSettings,
 } from './rsi.ts'
-import { RsiPaneLabelsPrimitive } from './rsiPaneLabelsSeriesPrimitive.ts'
+import { LevelPaneLabelsPrimitive, type LevelPaneLabels } from './levelPaneLabelsSeriesPrimitive.ts'
 import {
   RSI_OVERBOUGHT_LINE_COLOR,
   RSI_OVERSOLD_LINE_COLOR,
@@ -206,6 +206,15 @@ function createLevelPriceLines(
   }
 }
 
+function rsiPaneLabels({ period, overbought, oversold }: RsiSettings): LevelPaneLabels {
+  return {
+    name: `RSI ${period}`,
+    upper: { value: overbought, text: String(overbought) },
+    lower: { value: oversold, text: String(oversold) },
+    range: `${oversold}–${overbought}`,
+  }
+}
+
 /**
  * Create the RSI pane.
  *
@@ -287,8 +296,8 @@ export function createRsiChartPane(
     renderContext,
   }
   series.attachPrimitive(
-    new RsiPaneLabelsPrimitive(
-      () => bundle.settings,
+    new LevelPaneLabelsPrimitive(
+      () => rsiPaneLabels(bundle.settings),
       () => bundle.renderContext?.backgroundColor,
     ),
   )

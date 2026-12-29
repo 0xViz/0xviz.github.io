@@ -2,7 +2,6 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   GridLayout,
   getCompactor,
-  useContainerWidth,
   type Layout,
   type LayoutItem,
 } from 'react-grid-layout'
@@ -46,6 +45,7 @@ import {
 } from './layoutStorage'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { cn } from '@/lib/utils'
+import { useGridWidth } from './lib/useGridWidth'
 import { copyPanelSettings } from './lib/clonePanel'
 import { forgetClosedPanel, rememberClosedPanel, type ClosedPanel } from './lib/closedPanels'
 import { createPanelInstance, panelDisplayTitle, resolvePanelInstance } from './panels'
@@ -172,7 +172,7 @@ const PanelWidgetBody = memo(function PanelWidgetBody({
 const MemoPanelHeaderControls = memo(PanelHeaderControls)
 
 function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
-  const { width, containerRef, mounted } = useContainerWidth()
+  const { width, containerRef } = useGridWidth()
   const breakpoint = breakpointFromWidth(width)
   const [workspaces, setWorkspaces] = useState<WorkspaceStore>(loadWorkspaces)
   const [theme, setTheme] = useState<Theme>(loadTheme)
@@ -787,7 +787,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
             className="workspace-screens"
             style={workspaceExtentHeight > 0 ? { minHeight: workspaceExtentHeight } : undefined}
           >
-            {mounted && width > 0 && visiblePanels.length > 0 && (
+            {width > 0 && visiblePanels.length > 0 && (
               <GridLayout
                 // Remounting per workspace discards in-flight drag/resize state of the previous one.
                 key={activeWorkspaceId}
@@ -907,7 +907,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
               </GridLayout>
             )}
 
-            {mounted && visiblePanels.length === 0 && (
+            {width > 0 && visiblePanels.length === 0 && (
               <div className="my-8 flex justify-center">
                 <EmptyWorkspaceMenu
                   workspaceId={activeWorkspaceId}

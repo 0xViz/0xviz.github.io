@@ -225,6 +225,29 @@ async function countColors(page: Page, image: Buffer, colors: Record<string, str
   )
 }
 
+test('a chart opens at its final width, so its candles stand where they stood before a reload', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const widths = new Set<number>()
+    Object.assign(window, { chartWidths: widths })
+    const read = () => {
+      const width = document.querySelector('[data-panel-id] table')?.clientWidth
+      if (width) widths.add(width)
+      requestAnimationFrame(read)
+    }
+    requestAnimationFrame(read)
+  })
+  await openChart(page)
+  const widths = () =>
+    page.evaluate(() => [...(window as unknown as { chartWidths: Set<number> }).chartWidths])
+  const first = await widths()
+  expect(first).toHaveLength(1)
+  await page.reload()
+  await waitForChart(page)
+  expect(await widths()).toEqual(first)
+})
+
 test('a theme switch shows the colors of that theme on every object', async ({ page }) => {
   const seed: Record<string, unknown> = {
     '0xdeck-widget-theme-colors': {

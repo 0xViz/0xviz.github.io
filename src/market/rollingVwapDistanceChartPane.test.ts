@@ -63,6 +63,7 @@ type FakeSeries = {
   update: (point: FakePoint) => void
   applyOptions: (options: Record<string, unknown>) => void
   createPriceLine: (options: PriceLineOptions) => IPriceLine
+  attachPrimitive: () => void
   data: () => FakePoint[]
 }
 
@@ -118,6 +119,7 @@ function makeSeries(kind: 'baseline' | 'line'): FakeSeries {
       series.applyOptionsCalls.push(options)
       series.options = callableOptions({ ...series.options(), ...options })
     },
+    attachPrimitive: () => {},
     createPriceLine: (options) => {
       const line: FakePriceLine = { options, applyOptionsCalls: [] }
       series.priceLines.push(line)

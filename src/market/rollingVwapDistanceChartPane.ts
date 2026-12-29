@@ -52,6 +52,7 @@ import {
   computeRollingVwapPointsForSettings,
   type RollingVwapSettings,
 } from './rollingVwapSettings.ts'
+import { LevelPaneLabelsPrimitive } from './levelPaneLabelsSeriesPrimitive.ts'
 import type { CandleInterval, MarketCandle } from './types.ts'
 import { withThemeDefaults } from './themeDefaultColors.ts'
 
@@ -287,7 +288,7 @@ export function createRollingVwapDistanceChartPane(
   // identity, because the pane index changes as other panes come and go.
   registerChartPaneRoleSeries(chart, 'rolling-vwap-distance', line)
 
-  return {
+  const bundle: RollingVwapDistanceChartPaneBundle = {
     pane,
     fills,
     line,
@@ -301,6 +302,23 @@ export function createRollingVwapDistanceChartPane(
     windowLabel,
     hasData: false,
   }
+  line.attachPrimitive(
+    new LevelPaneLabelsPrimitive(
+      () => {
+        const { upperLevelPercent: upper, lowerLevelPercent: lower } = bundle.settings
+        return {
+          name: 'Rolling VWAP Distance',
+          upper: { value: upper, text: `${upper}%` },
+          lower: { value: lower, text: `${lower}%` },
+          range: `${lower}% to ${upper}%`,
+          // The window is already on the last-value plate.
+          plate: bundle.hasData ? bundle.windowLabel : undefined,
+        }
+      },
+      () => bundle.renderContext?.backgroundColor,
+    ),
+  )
+  return bundle
 }
 
 /**
