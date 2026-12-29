@@ -170,7 +170,7 @@ async function toggleIndicator(page: Page, panelId: string, label: string) {
   await openIndicators(page, panelId)
   const row = indicatorRow(page, menuLabel(label))
   await expect(row).toBeVisible()
-  await row.getByRole('menuitem', { name: /Show object|Hide object/ }).click()
+  await row.getByRole('menuitem', { name: /^(Show|Hide) / }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
 }
@@ -579,7 +579,7 @@ test.describe('live price-level profiles on the Perp chart', () => {
       const row = indicatorRow(page, menuLabel(label))
       await expect(row).toBeVisible()
       await expect(
-        row.getByRole('menuitem', { name: /Show object|Hide object/ }),
+        row.getByRole('menuitem', { name: /^(Show|Hide) / }),
       ).toBeEnabled()
     }
     await page.keyboard.press('Escape')

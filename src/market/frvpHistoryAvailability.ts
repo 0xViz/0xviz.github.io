@@ -12,7 +12,7 @@
 import type { FixedRangeVolumeProfileRuntimeSnapshot } from './fixedRangeVolumeProfileRuntimeTypes.ts'
 import type { MarketExchange } from './types.ts'
 
-const EXCHANGE_LABELS: Record<MarketExchange, string> = {
+export const EXCHANGE_LABELS: Record<MarketExchange, string> = {
   binance: 'Binance',
   hyperliquid: 'Hyperliquid',
 }

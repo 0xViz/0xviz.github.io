@@ -30,14 +30,14 @@ export function StorageNotice({ damagedAtStart }: { damagedAtStart: boolean }) {
           ? 'Not saved: browser storage is full or blocked. Download a backup before you close this tab.'
           : 'Some saved data could not be read. A copy was kept and is part of the backup.'}
       </span>
-      <Button type="button" variant="outline" size="xs" onClick={downloadAppBackup}>
+      <Button type="button" variant="outline" size="sm" onClick={downloadAppBackup}>
         Download backup
       </Button>
       {!failed && (
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           aria-label="Dismiss message"
           onClick={() => setDamaged(false)}
         >

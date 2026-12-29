@@ -62,7 +62,7 @@ test('enabling 3 EMA after history loads paints immediately without a history re
       (span) => span.textContent?.trim() === '3 EMA',
     )
     const row = label?.closest('div')?.parentElement
-    return row?.querySelector('[aria-label="Show object"]') ?? null
+    return row?.querySelector('[aria-label="Show 3 EMA"]') ?? null
   })
   const element = toggle.asElement()
   expect(element).not.toBeNull()

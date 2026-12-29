@@ -13,6 +13,7 @@ import {
 } from 'lightweight-charts'
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ChartTextSummary } from '@/ChartTextSummary'
 import { useDeletedDrawings } from '@/hooks/useDeletedDrawings'
 import { useMarketWidgetSettings } from '@/hooks/useMarketWidgetSettings'
 import { nextLiveRefreshDelayMs } from '@/lib/liveRefresh'
@@ -515,7 +516,10 @@ import {
   marketHistoryLimitNotice,
   marketSymbolForExchange,
 } from '@/market/marketExchange'
-import { fixedRangeVolumeProfileAvailabilityNotices } from '@/market/frvpHistoryAvailability'
+import {
+  EXCHANGE_LABELS,
+  fixedRangeVolumeProfileAvailabilityNotices,
+} from '@/market/frvpHistoryAvailability'
 import { saveWidgetMarketIndicators } from '@/marketIndicatorStorage'
 import {
   loadWidgetMarketPositionMarkerSettings,
@@ -1717,6 +1721,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   } = useDeletedDrawings()
 
   /** Keeps the shortcuts on this chart after a press on a menu or button that belongs to it. */
+  const getLastPrice = useCallback(() => candlesRef.current.at(-1)?.close, [])
   const keepKeyboardPanel = useCallback(() => {
     if (undoClaimTimerRef.current !== null) window.clearTimeout(undoClaimTimerRef.current)
     // After the press that chose this, which released the claim.
@@ -5960,13 +5965,13 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
             className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-md bg-popover py-1 pr-1 pl-2 text-xs text-popover-foreground ring-2 ring-foreground/10 ring-inset"
           >
             <span className="min-w-0 truncate">{deletedDrawingMessage} deleted.</span>
-            <Button type="button" variant="outline" size="xs" onClick={handleUndoDrawingDelete}>
+            <Button type="button" variant="outline" size="sm" onClick={handleUndoDrawingDelete}>
               Undo
             </Button>
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label="Dismiss message"
               onClick={() => {
                 dismissDeletedDrawingMessage()
@@ -5979,6 +5984,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         )}
       </div>
 
+      <ChartTextSummary
+        description={`BTC perpetual chart, ${EXCHANGE_LABELS[exchange]}, ${interval}`}
+        getLastPrice={getLastPrice}
+      />
       <div
         ref={containerRef}
         data-testid="btc-perp-chart"

@@ -774,14 +774,14 @@ test.describe('Rolling VWAP percentage bands (#282)', () => {
     // Header hide keeps the percentage instance and hides both pairs; show restores it.
     await indicatorsTrigger(page).click()
     const row = page.getByRole('menuitem', { name: 'Rolling VWAP 1 settings' }).locator('..')
-    await row.getByRole('menuitem', { name: 'Hide object' }).click()
+    await row.getByRole('menuitem', { name: /^Hide / }).click()
     await closeIndicatorsMenu(page)
     await expect.poll(async () => (await probeBands(page, { red: BAND_RED })).bands.red.count).toBe(0)
     await indicatorsTrigger(page).click()
     await page
       .getByRole('menuitem', { name: 'Rolling VWAP 1 settings' })
       .locator('..')
-      .getByRole('menuitem', { name: 'Show object' })
+      .getByRole('menuitem', { name: /^Show / })
       .click()
     await closeIndicatorsMenu(page)
     await expect.poll(async () => (await probeBands(page, { red: BAND_RED })).bands.red.count)

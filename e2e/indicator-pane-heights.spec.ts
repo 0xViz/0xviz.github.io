@@ -158,7 +158,7 @@ for (const position of ['top', 'bottom'] as const) {
       for (let press = 0; press < 2; press += 1) {
         await page.getByRole('button', { name: 'Indicators' }).click()
         const row = page.getByRole('menuitem', { name }).locator('..')
-        await row.getByLabel(press === 0 ? 'Hide object' : 'Show object').click()
+        await row.getByLabel(press === 0 ? /^Hide / : /^Show /).click()
         await page.keyboard.press('Escape')
         await page.waitForTimeout(300)
       }
