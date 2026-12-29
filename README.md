@@ -145,6 +145,8 @@ The outer workspace (`main.workspace-scroller` in `App.tsx`) scrolls vertically 
 
 | Guide | Description |
 |-------|-------------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Set up, check and send a change |
+| [SECURITY.md](SECURITY.md) | Report a security problem privately |
 | [docs/README.md](docs/README.md) | Documentation index + typical workflows |
 | [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) | Add widgets, wire live data, formatters |
 | [docs/THEME-GUIDE.md](docs/THEME-GUIDE.md) | Themes, tokens, shell rules |
@@ -185,7 +187,9 @@ docs/                      Guides (see docs/README.md)
 
 See `package.json` for the full dependency list. Third-party packages keep their original licenses.
 
-## GitHub
+## Contributing
+
+Bug reports, ideas and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and how to open a pull request. Report security problems privately, see [SECURITY.md](SECURITY.md).
 
 Repository: [github.com/0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io)
 

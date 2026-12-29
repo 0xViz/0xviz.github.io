@@ -304,6 +304,7 @@ benchmark (mount, drag, 10 drag stops, resize) described in [perf/README.md](per
 ## Extended docs
 
 - [README.md](README.md) — project overview, quick start
+- [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks and pull requests for people from outside; [SECURITY.md](SECURITY.md) — private security reports
 - [docs/README.md](docs/README.md) — documentation index
 - [docs/WIDGET-STANDARD.md](docs/WIDGET-STANDARD.md) — normative widget rules
 - [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) — add/customize widgets
