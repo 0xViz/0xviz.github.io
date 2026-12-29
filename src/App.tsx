@@ -64,6 +64,7 @@ import { ThemeSelect } from './ThemeSelect'
 import { WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
 import {
+  gridRowAt,
   fillScreenRect,
   GRID_MARGIN,
   loadFilledPanel,
@@ -446,18 +447,32 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     [stackOrder],
   )
 
-  const handleAddPanel = useCallback((templateId: string) => {
-    setWorkspaces((prev) => {
-      const next = updateWorkspaceState(
-        prev,
-        prev.activeWorkspaceId,
-        (state) => appendPanel(state, templateId) ?? state,
-      )
-      if (next === prev) return prev
-      trySaveWorkspaces(next)
-      return next
-    })
-  }, [])
+  /** New panel waiting to be rendered, so it can be scrolled into view. */
+  const [openedPanel, setOpenedPanel] = useState<{ id: string } | null>(null)
+
+  const handleAddPanel = useCallback(
+    (templateId: string) => {
+      const instance = createPanelInstance(templateId)
+      if (!instance) return
+      // From the visible part of the workspace down. A narrow window shows a layout of its own,
+      // where new panels go last.
+      const container = containerRef.current
+      const fromY =
+        container && breakpoint === 'lg' ? gridRowAt(container.scrollTop) : undefined
+      setWorkspaces((prev) => {
+        const next = updateWorkspaceState(
+          prev,
+          prev.activeWorkspaceId,
+          (state) => appendPanel(state, instance.id, fromY) ?? state,
+        )
+        if (next === prev) return prev
+        trySaveWorkspaces(next)
+        return next
+      })
+      setOpenedPanel({ id: instance.id })
+    },
+    [breakpoint, containerRef],
+  )
 
   const handleRemovePanel = useCallback((panelId: string) => {
     const store = workspacesRef.current
@@ -488,10 +503,8 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       return next
     })
     forgetClosedPanel(item.i)
+    setOpenedPanel({ id: item.i })
   }, [])
-
-  /** Clone waiting to be rendered, so it can be scrolled into view. */
-  const [clonedPanelId, setClonedPanelId] = useState<string | null>(null)
 
   // Settings are copied before the clone mounts: each panel reads its storage once, on mount.
   const handleClonePanel = useCallback((panelId: string) => {
@@ -509,26 +522,26 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         ),
       ),
     )
-    setClonedPanelId(clone.id)
+    setOpenedPanel({ id: clone.id })
   }, [])
 
-  // A tall chart's clone opens below the fold; show it unless Screen Lock pins the workspace.
+  // A new, reopened or cloned panel can open outside the visible part; show it unless Screen Lock pins the workspace.
   useEffect(() => {
-    if (clonedPanelId === null || screenLock) return
+    if (openedPanel === null || screenLock) return
     // The grid mounts a new item only after it has adopted the new layout, which takes a few frames
     // on a busy machine.
     const deadline = performance.now() + 5_000
     let frame = 0
-    const showClone = () => {
-      const panel = document.querySelector(`[data-grid-panel="${clonedPanelId}"]`)
+    const showPanel = () => {
+      const panel = document.querySelector(`[data-grid-panel="${openedPanel.id}"]`)
       if (panel) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-      else if (performance.now() < deadline) frame = requestAnimationFrame(showClone)
+      else if (performance.now() < deadline) frame = requestAnimationFrame(showPanel)
     }
-    frame = requestAnimationFrame(showClone)
+    frame = requestAnimationFrame(showPanel)
     return () => cancelAnimationFrame(frame)
-    // Only a new clone scrolls; unlocking the screen later must not.
+    // Only an opened panel scrolls; unlocking the screen later must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clonedPanelId])
+  }, [openedPanel])
 
   const handleSelectWorkspace = useCallback((workspaceId: string) => {
     setWorkspaces((prev) =>

@@ -20,6 +20,7 @@ export const WIDGET_REGISTRY = [
     hideHeaderTitle: true,
     headerSlot: true,
     grid: { x: 24, y: 0, w: 12, h: 32, minW: 8, minH: 8 },
+    openSize: { w: 12, h: 18 },
     headerSettings: {
       interval: false,
       indicators: false,
@@ -36,6 +37,7 @@ export const WIDGET_REGISTRY = [
       return <MarketTimesPanel />
     },
     grid: { x: 0, y: 0, w: 10, h: 12, minW: 8, minH: 10 },
+    openSize: { w: 10, h: 18 },
     headerSettings: {
       interval: false,
       indicators: false,
@@ -51,6 +53,8 @@ export const WIDGET_REGISTRY = [
     hideHeaderTitle: true,
     component: BtcPerpetualChartPanel,
     grid: { x: 0, y: 0, w: 24, h: 32, minW: 9, minH: 10 },
+    // Half the width; two rows of them fit on a laptop screen.
+    openSize: { w: 18, h: 18 },
     headerSettings: {
       exchange: true,
       interval: true,

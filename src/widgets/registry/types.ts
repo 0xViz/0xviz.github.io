@@ -45,7 +45,10 @@ export type WidgetDefinition = {
    */
   headerSlot?: boolean
   component: ComponentType<WidgetInstanceProps>
+  /** Place on the first visit and minimum size. */
   grid: WidgetGrid
+  /** Size when added from the Widgets menu; the minimum size when it is missing. */
+  openSize?: Pick<LayoutItem, 'w' | 'h'>
   headerSettings: WidgetSettingsFields
   stateScope: WidgetStateScope
   data: WidgetDataMetadata

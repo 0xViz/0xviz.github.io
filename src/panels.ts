@@ -1,4 +1,6 @@
-import type { LayoutItem } from 'react-grid-layout'
+import type { Layout, LayoutItem } from 'react-grid-layout'
+import { COLS } from '@/breakpoints'
+import { firstFreePlace } from '@/lib/placePanel'
 import {
   WIDGET_REGISTRY,
   getWidgetDefinitionForInstance,
@@ -104,17 +106,18 @@ export function panelDisplayTitle(instance: PanelInstance, activeInstances: Pane
   return `${instance.title} ${index}`
 }
 
-export function createLayoutItem(panel: PanelDef, instanceId: string, y: number): LayoutItem {
-  const { minW = 1, minH = 1, maxW, maxH, x } = panel.grid
-  return {
-    i: instanceId,
-    x,
-    y,
-    w: minW,
-    h: minH,
-    minW,
-    minH,
-    maxW,
-    maxH,
-  }
+/** A new panel in the first free place from row `fromY` down; without it below everything. */
+export function createLayoutItem(
+  instanceId: string,
+  layout: Layout,
+  fromY?: number,
+): LayoutItem | null {
+  const definition = getWidgetDefinitionForInstance(instanceId)
+  if (!definition) return null
+
+  const { minW = 1, minH = 1, maxW, maxH } = definition.grid
+  const { w, h } = definition.openSize ?? { w: minW, h: minH }
+  const bottom = layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
+  const place = firstFreePlace(layout, { w, h }, COLS.lg, fromY ?? bottom)
+  return { i: instanceId, ...place, w, h, minW, minH, maxW, maxH }
 }

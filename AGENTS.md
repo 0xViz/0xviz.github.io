@@ -91,7 +91,7 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on
 
 **Header at narrow widths:** the header is a wrapping flex row (`flex-wrap`, `md:flex-nowrap`): below `768px` the right control group (Theme, Widgets) moves to a second row and wraps internally if it still cannot fit, so every control stays reachable instead of overflowing. From `768px` up it is one row, the workspace icon strip is the only horizontally scrollable part (`max-w-[50vw]`, hidden scrollbar) and `+` sits outside the strip. `e2e/workspace-switcher.spec.ts` asserts every control is fully inside the viewport and clickable at 375px and 600px, and that the header stays a single row at 900px with 16 workspaces.
 
-**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`btc-perpetual-chart-a1b2c3`). Widgets menu **adds** instances; panel **X** closes. Each instance has its own settings in localStorage. A BTC Perp chart's gear menu **clones** it: `src/lib/clonePanel.ts` copies the panel's record under every `0xdeck-widget-*` key, so a new per-panel setting must keep the `{ [panelId]: record }` shape. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
+**Widget instances:** `WIDGET_REGISTRY` defines templates; each open panel gets a unique id (`btc-perpetual-chart-a1b2c3`). Widgets menu **adds** instances in the first free place from the visible part of the workspace down (`src/lib/placePanel.ts`); panel **X** closes. Each instance has its own settings in localStorage. A BTC Perp chart's gear menu **clones** it: `src/lib/clonePanel.ts` copies the panel's record under every `0xdeck-widget-*` key, so a new per-panel setting must keep the `{ [panelId]: record }` shape. **Reusable widget** = one registry entry, add many instances, port bodies from other projects ([WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md)).
 
 ## Common user tasks
 
@@ -111,7 +111,7 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, z-index on
 3. **Shell vs body** — panel chrome in `App.tsx` (Card); widget body from registry `component`
 4. **Registry-first widgets** — add one `WidgetDefinition` entry; no manual kind union or router switch
 5. **Imports at top of file** — no inline imports
-6. **`minW`/`minH` in registry `grid`** = minimum and default open size
+6. **`minW`/`minH` in registry `grid`** = minimum size; `openSize` = size when added from the Widgets menu (default: the minimum)
 7. **Do not start dev servers** unless the user asks — frontend `npm run dev` (57341), backend `uvicorn` (57342)
 8. **Commits** — permitted for the assigned implementation role on its own task branch; see [the development workflow](.agents/WORKFLOW.md)
 9. **Read `.agents/skills/shadcn/SKILL.md`** when working with shadcn components

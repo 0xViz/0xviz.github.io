@@ -17,6 +17,11 @@ const ROW_STEP = ROW_HEIGHT + GRID_MARGIN
 /** Padding of the scroller plus the grid's own: the space around the panels. */
 const EDGE = 2 * GRID_MARGIN
 
+/** Grid row at this scroll offset of the workspace. */
+export function gridRowAt(scrollTop: number): number {
+  return Math.max(0, Math.round(scrollTop / ROW_STEP))
+}
+
 /** Full width and the rows that come closest to a 16px gap above and below on that screen. */
 export function fillScreenRect(
   viewportHeight: number,
@@ -25,7 +30,7 @@ export function fillScreenRect(
   minH = 1,
 ): PanelRect {
   const top = screenIndex * viewportHeight
-  const y = Math.round(top / ROW_STEP)
+  const y = gridRowAt(top)
   const end = Math.round((top + viewportHeight - 2 * EDGE + GRID_MARGIN) / ROW_STEP)
   return { x: 0, y, w: cols, h: Math.max(minH, end - y) }
 }

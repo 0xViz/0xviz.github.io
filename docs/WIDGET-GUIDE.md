@@ -85,7 +85,8 @@ Follow [WIDGET-STANDARD.md](./WIDGET-STANDARD.md), then:
 },
 ```
 
-- `minW` × `minH` — minimum size **and** default open size
+- `minW` × `minH` — minimum size
+- `openSize: { w, h }` (next to `grid`) — size when added from the Widgets menu; without it the minimum size
 - lg grid: 36 columns, `rowHeight` 11px → height ≈ `h × 11px`
 - `data.kind: 'none'` when the widget has no backend queries; use `rest` with `candles` for metadata only
 - Live data: `stream` (`channel`) or `query-and-stream` (`queries` + `channel` / `channels`) — **BTC Perp** (`btc-perpetual-chart`) uses `query-and-stream` with REST candles and per-interval WebSocket channels (see [WIDGET-STANDARD](./WIDGET-STANDARD.md))

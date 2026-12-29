@@ -3,8 +3,6 @@ import type { Layout } from 'react-grid-layout'
 import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
-  createPanelInstance,
-  getPanelTemplate,
   resolvePanelInstance,
 } from './panels'
 import { COLS, type NarrowBreakpoint } from './breakpoints'
@@ -229,28 +227,21 @@ function mapNarrowLayouts(
   return { ...(md && { md: change(md, 'md') }), ...(sm && { sm: change(sm, 'sm') }) }
 }
 
-function appendToLg(layout: Layout, instanceId: string, templateId: string): Layout {
-  const template = getPanelTemplate(templateId)
-  if (!template) return layout
-
-  const bottom = layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
-  return [...layout, createLayoutItem(template, instanceId, bottom)]
-}
-
+/** Adds a new panel in the first free place from row `fromY` down; without it below everything. */
 export function appendPanel(
   state: WorkspaceState,
-  templateId: string,
+  instanceId: string,
+  fromY?: number,
 ): WorkspaceState | null {
-  const instance = createPanelInstance(templateId)
-  if (!instance) return null
-
-  // Preserved (unresolvable) items stay in the payload; the new panel goes below every item.
-  const lg = appendToLg(
-    [...(state.layouts.lg ?? []), ...state.preservedLayout],
-    instance.id,
-    templateId,
+  // Preserved (unresolvable) items stay in the payload and keep their place.
+  const lg = [...(state.layouts.lg ?? []), ...state.preservedLayout]
+  const item = createLayoutItem(instanceId, lg, fromY)
+  if (!item) return null
+  return workspaceStorage.patch(
+    [...state.activePanels, instanceId],
+    [...lg, item],
+    state.narrowLayouts,
   )
-  return workspaceStorage.patch([...state.activePanels, instance.id], lg, state.narrowLayouts)
 }
 
 /** Adds `cloneId` with the size of `panelId`, below it or in the first free spot further down. */
