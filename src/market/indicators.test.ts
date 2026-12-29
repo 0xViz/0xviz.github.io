@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  MARKET_INDICATOR_GROUPS,
+  MARKET_INDICATOR_GROUP,
   buildMarketIndicatorOptions,
+  indicatorIntervalReason,
   DEFAULT_MARKET_INDICATORS,
   indicatorContextLevel,
   indicatorDataSource,
@@ -395,5 +398,21 @@ describe('pane-label data-source tokens (Issue #306)', () => {
     assert.equal(indicatorDataSourceToken('rolling-vwap-distance'), null)
     assert.equal(indicatorDataSourceToken('rsi'), null)
     assert.equal(indicatorDataSourceToken('daily-vwap'), null)
+  })
+})
+
+describe('indicatorIntervalReason', () => {
+  it('names the shorter list of intervals, and nothing when the indicator works', () => {
+    assert.equal(indicatorIntervalReason('monthly-vwap', '1m'), 'only on 4h, 1d')
+    assert.equal(indicatorIntervalReason('yearly-vwap', '4h'), 'only on 1d, 1w')
+    assert.equal(indicatorIntervalReason('daily-vwap', '1w'), 'not on 1w')
+    assert.equal(indicatorIntervalReason('monthly-vwap', '4h'), null)
+  })
+
+  it('has a menu heading for every indicator and no empty heading', () => {
+    assert.deepEqual(
+      new Set(MARKET_INDICATOR_IDS.map((id) => MARKET_INDICATOR_GROUP[id])),
+      new Set(MARKET_INDICATOR_GROUPS),
+    )
   })
 })
