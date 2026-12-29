@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -51,10 +51,21 @@ export function HeaderSelect({
   const label = selectedLabel(value, placeholder, options)
   /** Set by a key on the trigger, used up by the first focus of the menu it opens. */
   const openedByKeyRef = useRef(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  /** The closed menu gave its focus back; true until the user moves on. */
+  const holdsFocusRef = useRef(false)
+
+  // A choice that reloads the panel disables the trigger for a moment, and a disabled button
+  // cannot hold focus. Give it back afterwards, unless the user is somewhere else by then.
+  useEffect(() => {
+    if (isDisabled || !holdsFocusRef.current) return
+    if (document.activeElement === document.body) triggerRef.current?.focus({ preventScroll: true })
+  }, [isDisabled])
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        ref={triggerRef}
         id={id}
         disabled={isDisabled}
         aria-label={ariaLabel}
@@ -63,6 +74,9 @@ export function HeaderSelect({
           'flex items-center justify-between gap-1 whitespace-nowrap outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
+        onBlur={() => {
+          if (!triggerRef.current?.disabled) holdsFocusRef.current = false
+        }}
         onKeyDown={() => {
           openedByKeyRef.current = true
         }}
@@ -80,6 +94,9 @@ export function HeaderSelect({
         side="bottom"
         sideOffset={4}
         className="z-[200] w-auto min-w-20"
+        onCloseAutoFocus={() => {
+          holdsFocusRef.current = true
+        }}
         onFocus={(event) => {
           // Radix would focus the first row; the keys should start from the selected one.
           if (event.target !== event.currentTarget || !openedByKeyRef.current) return
