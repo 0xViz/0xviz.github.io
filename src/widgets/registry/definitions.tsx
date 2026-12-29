@@ -36,7 +36,7 @@ export const WIDGET_REGISTRY = [
       void props
       return <MarketTimesPanel />
     },
-    grid: { x: 0, y: 0, w: 10, h: 12, minW: 8, minH: 10 },
+    grid: { x: 0, y: 0, w: 10, h: 12, minW: 5, minH: 6 },
     openSize: { w: 10, h: 18 },
     headerSettings: {
       interval: false,
