@@ -90,27 +90,31 @@ test('compact header controls expose names, tooltips, active state, and retained
   expect(theme.x + theme.width).toBe(bar.x - 16)
 
   // Workspace icons use the same tooltip as the screen bar, not the browser's own.
-  for (const name of ['Workspace 1', 'Add workspace']) {
+  for (const [name, tooltip] of [
+    ['Workspace 1', 'Workspace 1 Double-click to rename'],
+    ['Add workspace', 'Add workspace'],
+  ]) {
     const button = page.getByRole('button', { name })
     await expect(button).not.toHaveAttribute('title')
     await button.hover()
-    await expectTooltip(page, name)
+    await expectTooltip(page, tooltip)
     await page.mouse.move(400, 500, { steps: 5 })
     await expectTooltipDismissed(page)
   }
 
   for (let screenNumber = 1; screenNumber <= 5; screenNumber += 1) {
     const button = page.getByRole('button', { name: `Go to Screen ${screenNumber}` })
+    const screenTooltip = `Go to Screen ${screenNumber} Press m, then ${screenNumber}. Double-click to rename`
     await expect(button).toHaveText(['I', 'II', 'III', 'IV', 'V'][screenNumber - 1])
     await expect(button).toBeVisible()
     await expect(button).toHaveAttribute('aria-pressed', screenNumber === 1 ? 'true' : 'false')
     await button.focus()
-    await expectTooltip(page, `Go to Screen ${screenNumber}`)
+    await expectTooltip(page, screenTooltip)
     await button.evaluate((element) => element.blur())
     await expectTooltipDismissed(page)
     await page.mouse.move(0, 0)
     await button.hover()
-    await expectTooltip(page, `Go to Screen ${screenNumber}`)
+    await expectTooltip(page, screenTooltip)
     await page.mouse.move(0, 0)
   }
   await expect(page.getByRole('button', { name: 'Go to Screen 1' })).toHaveAttribute(

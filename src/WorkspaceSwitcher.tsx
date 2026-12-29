@@ -102,7 +102,14 @@ export function WorkspaceSwitcher({
                   if (!open) setRenamingId(null)
                 }}
               >
-                <HeaderIconTooltip label={label}>
+                <HeaderIconTooltip
+                  label={label}
+                  hint={
+                    workspaces.length === 1
+                      ? 'Double-click to rename'
+                      : 'Double-click to rename, right-click to delete'
+                  }
+                >
                   <PopoverAnchor asChild>
                     <ContextMenuTrigger asChild>
                       <Button

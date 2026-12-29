@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { CodeXmlIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { CodeXmlIcon, KeyboardIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ShortcutsDialog } from './ShortcutsDialog'
 import { shellButtonClass } from './shellButtonClass'
 import { HeaderIconTooltip } from './widgetSettings/HeaderIconTooltip'
 
@@ -36,33 +37,42 @@ const LINKS: ReadonlyArray<{ label: string; href: string; icon: ReactNode }> = [
   },
 ]
 
-/** Links of the project, at the bottom of the right-side bar. */
+/** Shortcuts and links of the project, at the bottom of the right-side bar. */
 export function AboutMenu() {
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+
   return (
-    <DropdownMenu>
-      <HeaderIconTooltip label="About" side="left">
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className={shellButtonClass()}
-            aria-label="About"
-          >
-            <CodeXmlIcon />
-          </Button>
-        </DropdownMenuTrigger>
-      </HeaderIconTooltip>
-      <DropdownMenuContent side="left" align="end" className="w-auto min-w-0">
-        {LINKS.map(({ label, href, icon }) => (
-          <DropdownMenuItem key={href} asChild>
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {icon}
-              {label}
-            </a>
+    <>
+      <DropdownMenu>
+        <HeaderIconTooltip label="About" side="left">
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className={shellButtonClass()}
+              aria-label="About"
+            >
+              <CodeXmlIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </HeaderIconTooltip>
+        <DropdownMenuContent side="left" align="end" className="w-auto min-w-0">
+          <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+            <KeyboardIcon />
+            Shortcuts
           </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {LINKS.map(({ label, href, icon }) => (
+            <DropdownMenuItem key={href} asChild>
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {icon}
+                {label}
+              </a>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+    </>
   )
 }

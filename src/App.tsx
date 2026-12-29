@@ -61,7 +61,7 @@ import { AboutMenu } from './AboutMenu'
 import { BackupMenu } from './BackupMenu'
 import { StorageNotice } from './StorageNotice'
 import { ThemeSelect } from './ThemeSelect'
-import { WidgetSelect } from './WidgetSelect'
+import { EmptyWorkspaceMenu, WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
 import {
   gridRowAt,
@@ -790,9 +790,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
             )}
 
             {mounted && visiblePanels.length === 0 && (
-              <p className="mx-auto my-8 text-center text-sm text-muted-foreground">
-                Use the Widgets menu above to add a widget
-              </p>
+              <div className="my-8 flex justify-center">
+                <EmptyWorkspaceMenu
+                  workspaceId={activeWorkspaceId}
+                  onAdd={handleAddPanel}
+                  onReopen={handleReopenPanel}
+                />
+              </div>
             )}
           </div>
         </main>

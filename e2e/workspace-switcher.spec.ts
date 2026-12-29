@@ -120,7 +120,7 @@ function addWorkspaceButton(page: Page) {
 }
 
 function emptyWorkspaceHint(page: Page) {
-  return page.getByText('Use the Widgets menu above to add a widget')
+  return page.getByRole('button', { name: 'Add a widget' })
 }
 
 function panelCloseButton(page: Page, title: string) {
@@ -506,7 +506,9 @@ test('a double click renames a workspace: Enter saves, Esc discards, empty resto
   await page.reload()
   await page.mouse.move(400, 500)
   await named.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('Scalp')
+  await expect(page.getByRole('tooltip')).toHaveText(
+    'Scalp Double-click to rename, right-click to delete',
+  )
 
   await named.dblclick()
   await expect(input).toHaveValue('Scalp')
@@ -542,7 +544,9 @@ test('a double click names a screen in the shown workspace only', async ({ page 
   await page.reload()
   await page.mouse.move(400, 500)
   await screen('Go to Screen 3: vwap').hover()
-  await expect(page.getByRole('tooltip')).toHaveText('vwap')
+  await expect(page.getByRole('tooltip')).toHaveText(
+    'vwap Press m, then 3. Double-click to rename',
+  )
 
   await addWorkspaceButton(page).click()
   await expect(screen('Go to Screen 3')).toBeVisible()

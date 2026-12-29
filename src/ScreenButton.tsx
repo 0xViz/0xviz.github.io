@@ -4,6 +4,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NameInput } from './NameInput'
 import { shellButtonClass } from './shellButtonClass'
+import { TooltipHint } from './widgetSettings/TooltipHint'
 
 type ScreenButtonProps = {
   screenNumber: number
@@ -52,7 +53,12 @@ export function ScreenButton({
             </Button>
           </TooltipTrigger>
         </PopoverAnchor>
-        <TooltipContent side="left">{name ?? defaultLabel}</TooltipContent>
+        <TooltipContent side="left">
+          <TooltipHint
+            label={name ?? defaultLabel}
+            hint={`Press m, then ${screenNumber}. Double-click to rename`}
+          />
+        </TooltipContent>
       </Tooltip>
       <PopoverContent
         side="left"
