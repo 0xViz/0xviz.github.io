@@ -1,4 +1,4 @@
-import type { CandleInterval, MarketExchange } from './types.ts'
+import { CANDLE_INTERVALS, type CandleInterval, type MarketExchange } from './types.ts'
 
 export const MARKET_INDICATOR_IDS = [
   'triple-ema',
@@ -165,6 +165,47 @@ export function isIndicatorSupportedOnInterval(
   interval: CandleInterval,
 ): boolean {
   return MARKET_INDICATOR_DEFINITIONS[indicatorId].supportedIntervals.includes(interval)
+}
+
+/** Why an indicator is off on this interval, e.g. `only on 4h, 1d`; `null` when it works. */
+export function indicatorIntervalReason(
+  indicatorId: MarketIndicatorId,
+  interval: CandleInterval,
+): string | null {
+  if (isIndicatorSupportedOnInterval(indicatorId, interval)) return null
+  const { supportedIntervals } = MARKET_INDICATOR_DEFINITIONS[indicatorId]
+  const missing = CANDLE_INTERVALS.filter((entry) => !supportedIntervals.includes(entry))
+  return missing.length < supportedIntervals.length
+    ? `not on ${missing.join(', ')}`
+    : `only on ${supportedIntervals.join(', ')}`
+}
+
+/** Headings of the Indicators menu, in their order there. */
+export const MARKET_INDICATOR_GROUPS = [
+  'EMA and RSI',
+  'VWAP',
+  'Rolling VWAP',
+  'Liquidations and orders',
+] as const
+
+export type MarketIndicatorGroup = (typeof MARKET_INDICATOR_GROUPS)[number]
+
+export const MARKET_INDICATOR_GROUP: Record<MarketIndicatorId, MarketIndicatorGroup> = {
+  'triple-ema': 'EMA and RSI',
+  'dual-ema': 'EMA and RSI',
+  rsi: 'EMA and RSI',
+  'daily-vwap': 'VWAP',
+  'weekly-vwap': 'VWAP',
+  'monthly-vwap': 'VWAP',
+  'quarterly-vwap': 'VWAP',
+  'yearly-vwap': 'VWAP',
+  'rolling-vwap': 'Rolling VWAP',
+  'rolling-vwap-distance': 'Rolling VWAP',
+  'aggregated-liquidations': 'Liquidations and orders',
+  'liquidation-event-marks': 'Liquidations and orders',
+  'liquidation-levels': 'Liquidations and orders',
+  'stop-loss-levels': 'Liquidations and orders',
+  'take-profit-levels': 'Liquidations and orders',
 }
 
 /**

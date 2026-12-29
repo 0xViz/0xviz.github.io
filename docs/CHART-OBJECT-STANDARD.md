@@ -985,6 +985,7 @@ Audit of the current code (base `origin/main` at the time of writing). These are
 | Popover/modal dismissal (outside click, `Esc`, no click-through) | `src/components/ui/popover.tsx`, `src/components/ui/dialog.tsx`, `src/lib/dialogOutsideClick.ts` |
 | Stroke width select | `src/widgetSettings/LineChartStrokeSelectFields.tsx`, `src/market/lineChartStroke.ts` |
 | Object row (hide / lock / settings / delete) | `src/widgetSettings/ChartObjectListRow.tsx` (used by `HeaderIndicatorsMenu.tsx`, `HeaderToolsMenu.tsx`) |
+| Indicators menu headings, reason of a row that is off, arrow for more rows | `MARKET_INDICATOR_GROUP` and `indicatorIntervalReason` in `src/market/indicators.ts`, `src/widgetSettings/MenuMoreBelow.tsx` |
 | Palette + role defaults + opacity folding | `src/market/marketStylePalette.ts` |
 | Hidden / locked flags | `src/market/chartObjectState.ts` |
 | Cross-tool selection & pointer arbitration | `src/market/drawingSelection.ts`, `src/market/drawingPointerArbitration.ts` |

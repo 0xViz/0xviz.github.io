@@ -3,9 +3,16 @@ import { ChartLineIcon, CrosshairIcon, PlusIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { isIndicatorSupportedOnInterval, type MarketIndicatorId } from '@/market/indicators'
+import {
+  MARKET_INDICATOR_GROUP,
+  MARKET_INDICATOR_GROUPS,
+  indicatorIntervalReason,
+  isIndicatorSupportedOnInterval,
+  type MarketIndicatorId,
+} from '@/market/indicators'
 import { rollingVwapInstanceDisplayLabel, type RollingVwapInstance } from '@/market/rollingVwapInstances'
 import {
   rollingVwapSettingsTimeframeCompatibility,
@@ -21,6 +28,10 @@ import {
 } from '@/widgetSettings/headerIndicatorMenuActions'
 import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
 import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
+import { MenuMoreBelow } from '@/widgetSettings/MenuMoreBelow'
+
+const GROUP_HEADING_CLASS =
+  'flex min-h-6 items-center justify-between gap-1 pt-1 pl-1.5 text-xs font-medium text-muted-foreground'
 
 type IndicatorOption = {
   value: MarketIndicatorId
@@ -84,6 +95,75 @@ export function HeaderIndicatorsMenu({
     )
   }
 
+  const renderOption = (option: IndicatorOption) => {
+    const Icon = marketIndicatorIcon(option.value)
+    const isActive = activeSet.has(option.value)
+    return (
+      <ChartObjectListRow
+        key={option.value}
+        icon={Icon}
+        label={option.label}
+        detail={indicatorIntervalReason(option.value, marketInterval) ?? undefined}
+        hidden={!isActive}
+        disabled={disabled || option.disabled === true}
+        onToggleHidden={() =>
+          toggleIndicator(option.value, !isActive, option.disabled === true)
+        }
+        onSettings={
+          onMarketIndicatorSettingsClick
+            ? () =>
+                runIndicatorSettingsGearClick({
+                  indicatorId: option.value,
+                  closeDropdown: () => setMenuOpen(false),
+                  onIndicatorSettingsClick: onMarketIndicatorSettingsClick,
+                })
+            : undefined
+        }
+      />
+    )
+  }
+
+  const renderRollingVwap = (instance: RollingVwapInstance) => {
+    const compatibility = rollingVwapSettingsTimeframeCompatibility(
+      instance.settings.fixedTimePeriod,
+      marketInterval,
+    )
+    const unsupportedReason = rollingVwapTimeframeCompatibilityReason(compatibility)
+    const label = rollingVwapInstanceDisplayLabel(instance)
+    return (
+      <ChartObjectListRow
+        key={instance.id}
+        icon={numberedChartObjectIcon('rolling-vwap')}
+        label={unsupportedReason ? `${label} · ${unsupportedReason}` : label}
+        hidden={!instance.enabled || !compatibility.supported}
+        locked={instance.locked === true}
+        disabled={disabled || !rollingSupported}
+        toggleHiddenDisabled={!compatibility.supported}
+        onToggleHidden={
+          onRollingVwapToggle
+            ? () => onRollingVwapToggle(instance.id, !instance.enabled)
+            : undefined
+        }
+        onToggleLocked={
+          onRollingVwapLockToggle
+            ? () => onRollingVwapLockToggle(instance.id, instance.locked !== true)
+            : undefined
+        }
+        onSettings={
+          onRollingVwapSettingsClick
+            ? () =>
+                runIndicatorSettingsGearClick({
+                  indicatorId: 'rolling-vwap',
+                  closeDropdown: () => setMenuOpen(false),
+                  onIndicatorSettingsClick: () => onRollingVwapSettingsClick(instance.id),
+                })
+            : undefined
+        }
+        onDelete={onRollingVwapDelete ? () => onRollingVwapDelete(instance.id) : undefined}
+      />
+    )
+  }
+
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <HeaderIconTooltip label="Indicators">
@@ -102,119 +182,62 @@ export function HeaderIndicatorsMenu({
         align="start"
         side="bottom"
         sideOffset={4}
-        className="z-[200] max-h-64 w-auto max-w-[22rem] overflow-y-auto"
+        collisionPadding={8}
+        className="z-[200] w-auto max-w-[22rem]"
       >
-        {singletonOptions.map((option) => {
-          const Icon = marketIndicatorIcon(option.value)
-          const isActive = activeSet.has(option.value)
-          return (
+        {MARKET_INDICATOR_GROUPS.map((group) => (
+          <DropdownMenuGroup key={group} aria-label={group}>
+            <div className={GROUP_HEADING_CLASS}>
+              {group}
+              {group === 'Rolling VWAP' && onRollingVwapAdd && (
+                <button
+                  type="button"
+                  aria-label="Add Rolling VWAP"
+                  disabled={disabled || !rollingSupported}
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onRollingVwapAdd()
+                  }}
+                >
+                  <PlusIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
+            {group === 'Rolling VWAP' && rollingVwapInstances.map(renderRollingVwap)}
+            {singletonOptions
+              .filter((option) => MARKET_INDICATOR_GROUP[option.value] === group)
+              .map(renderOption)}
+          </DropdownMenuGroup>
+        ))}
+
+        {onPositionMarkersChange && (
+          <DropdownMenuGroup aria-label="Wallet">
+            <div className={GROUP_HEADING_CLASS}>Wallet</div>
             <ChartObjectListRow
-              key={option.value}
-              icon={Icon}
-              label={option.label}
-              hidden={!isActive}
-              disabled={disabled || option.disabled === true}
+              icon={CrosshairIcon}
+              label="Position Markers"
+              detail={positionMarkersDetail}
+              hidden={!positionMarkersEnabled}
+              disabled={disabled}
               onToggleHidden={() =>
-                toggleIndicator(option.value, !isActive, option.disabled === true)
+                onPositionMarkersChange(!positionMarkersEnabled)
               }
               onSettings={
-                onMarketIndicatorSettingsClick
+                onPositionMarkersSettingsClick
                   ? () =>
-                      runIndicatorSettingsGearClick({
-                        indicatorId: option.value,
+                      runMenuSettingsClick({
                         closeDropdown: () => setMenuOpen(false),
-                        onIndicatorSettingsClick: onMarketIndicatorSettingsClick,
+                        onSettingsClick: onPositionMarkersSettingsClick,
                       })
                   : undefined
               }
             />
-          )
-        })}
-
-        {onPositionMarkersChange && (
-          <ChartObjectListRow
-            icon={CrosshairIcon}
-            label="Position Markers"
-            detail={positionMarkersDetail}
-            hidden={!positionMarkersEnabled}
-            disabled={disabled}
-            onToggleHidden={() =>
-              onPositionMarkersChange(!positionMarkersEnabled)
-            }
-            onSettings={
-              onPositionMarkersSettingsClick
-                ? () =>
-                    runMenuSettingsClick({
-                      closeDropdown: () => setMenuOpen(false),
-                      onSettingsClick: onPositionMarkersSettingsClick,
-                    })
-                : undefined
-            }
-          />
+          </DropdownMenuGroup>
         )}
-
-        <div className="mt-1 border-t border-border pt-1">
-          <div className="flex items-center justify-between gap-1 px-2 py-1">
-            <span className="text-xs font-medium text-foreground">Rolling VWAP</span>
-            {onRollingVwapAdd && (
-              <button
-                type="button"
-                aria-label="Add Rolling VWAP"
-                disabled={disabled || !rollingSupported}
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  onRollingVwapAdd()
-                }}
-              >
-                <PlusIcon className="size-3.5" />
-              </button>
-            )}
-          </div>
-
-          {rollingVwapInstances.map((instance) => {
-            const compatibility = rollingVwapSettingsTimeframeCompatibility(
-              instance.settings.fixedTimePeriod,
-              marketInterval,
-            )
-            const unsupportedReason = rollingVwapTimeframeCompatibilityReason(compatibility)
-            const label = rollingVwapInstanceDisplayLabel(instance)
-            return (
-              <ChartObjectListRow
-                key={instance.id}
-                icon={numberedChartObjectIcon('rolling-vwap')}
-                label={unsupportedReason ? `${label} · ${unsupportedReason}` : label}
-                hidden={!instance.enabled || !compatibility.supported}
-                locked={instance.locked === true}
-                disabled={disabled || !rollingSupported}
-                toggleHiddenDisabled={!compatibility.supported}
-                onToggleHidden={
-                  onRollingVwapToggle
-                    ? () => onRollingVwapToggle(instance.id, !instance.enabled)
-                    : undefined
-                }
-                onToggleLocked={
-                  onRollingVwapLockToggle
-                    ? () => onRollingVwapLockToggle(instance.id, instance.locked !== true)
-                    : undefined
-                }
-                onSettings={
-                  onRollingVwapSettingsClick
-                    ? () =>
-                        runIndicatorSettingsGearClick({
-                          indicatorId: 'rolling-vwap',
-                          closeDropdown: () => setMenuOpen(false),
-                          onIndicatorSettingsClick: () => onRollingVwapSettingsClick(instance.id),
-                        })
-                    : undefined
-                }
-                onDelete={onRollingVwapDelete ? () => onRollingVwapDelete(instance.id) : undefined}
-              />
-            )
-          })}
-        </div>
+        <MenuMoreBelow />
       </DropdownMenuContent>
     </DropdownMenu>
   )

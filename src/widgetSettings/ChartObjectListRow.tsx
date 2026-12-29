@@ -48,7 +48,15 @@ export function ChartObjectListRow({
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 truncate text-xs text-foreground">{label}</span>
         {detail && (
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{detail}</span>
+          <span
+            className={cn(
+              'shrink-0 whitespace-nowrap text-xs text-muted-foreground',
+              // The faded row would make it unreadable.
+              hidden && 'text-foreground',
+            )}
+          >
+            · {detail}
+          </span>
         )}
       </DropdownMenuLabel>
       {onToggleHidden && (
