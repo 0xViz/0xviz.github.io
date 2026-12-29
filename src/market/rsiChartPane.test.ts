@@ -111,6 +111,7 @@ function makeSeries(created: LineSeriesPartialOptions = {}) {
     // the fake only has to accept them, pane sizing is what these tests assert.
     priceScale: () => ({ applyOptions: () => {} }),
     getPane: () => getPane(),
+    attachPrimitive: () => {},
   }
   let getPane = () => ({}) as never
   return {

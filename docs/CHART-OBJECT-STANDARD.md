@@ -382,6 +382,10 @@ pipeline and every interaction stay exactly as they are.
 
 ## Indicator pane heights (MUST)
 
+The RSI pane names itself: `RSI <period>` in its top-left corner and the overbought and oversold
+numbers at the right end of their lines, or after the name when the pane is too low for them (`src/market/rsiPaneLabelsSeriesPrimitive.ts`). The text
+uses the axis text color and follows the settings; it is not configurable.
+
 RSI, Rolling VWAP distance and Aggregated Liquidations size their pane once, on
 creation, with the one stretch factor from `src/market/chartPaneSizing.ts`, so all
 three open equally tall. Never call `pane.setHeight()`: it squeezes panes
