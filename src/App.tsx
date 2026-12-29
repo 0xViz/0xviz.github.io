@@ -6,7 +6,7 @@ import {
   type Layout,
   type LayoutItem,
 } from 'react-grid-layout'
-import { LockIcon, LockOpenIcon, XIcon } from 'lucide-react'
+import { LockIcon, LockOpenIcon, MoveIcon, XIcon } from 'lucide-react'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 import './App.css'
@@ -58,18 +58,28 @@ import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
 import { shellButtonClass } from './shellButtonClass'
 import { AboutMenu } from './AboutMenu'
+import { ArrangePanelBar } from './ArrangePanelBar'
 import { BackupMenu } from './BackupMenu'
+import { PanelHeaderMenu, type PanelHeaderMenuPlace } from './PanelHeaderMenu'
 import { StorageNotice } from './StorageNotice'
 import { ThemeSelect } from './ThemeSelect'
 import { EmptyWorkspaceMenu, WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
 import {
+  arrangePanel,
+  scrollTopToShow,
+  type ArrangeAction,
+  type ArrangeDirection,
+} from './lib/arrangePanel'
+import {
   gridRowAt,
   fillScreenRect,
   GRID_MARGIN,
   loadFilledPanel,
+  samePlace,
   saveFilledPanel,
   toggleFilled,
+  type PanelRect,
 } from './lib/fillScreen'
 import {
   createScreenNavigationSequenceHandler,
@@ -105,6 +115,8 @@ const GRID_CONFIGS = {
   md: gridConfig('md'),
   sm: gridConfig('sm'),
 }
+/** Space the bar of a panel being arranged takes at the bottom of the workspace. */
+const ARRANGE_BAR_HEIGHT = 120
 /** Stable empty fallback so `focusOrder` keeps its identity for a workspace without stacking state. */
 const EMPTY_PANEL_IDS: string[] = []
 
@@ -406,6 +418,69 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     [activeWorkspaceId, workspace.activePanels],
   )
 
+  /** Panel being moved or resized without dragging; stored only when the user is done. */
+  const [arranging, setArranging] = useState<{
+    panelId: string
+    rect: PanelRect
+    workspaceId: string
+    breakpoint: BreakpointKey
+  } | null>(null)
+  const [headerMenu, setHeaderMenu] = useState<PanelHeaderMenuPlace | null>(null)
+
+  // The place belongs to one layout: another workspace or window width, or closing the panel, ends it.
+  if (
+    arranging &&
+    (arranging.workspaceId !== activeWorkspaceId ||
+      arranging.breakpoint !== breakpoint ||
+      !workspace.activePanels.includes(arranging.panelId))
+  ) {
+    setArranging(null)
+  }
+
+  const shownLayout = useMemo(() => {
+    const layout = workspace.layouts[breakpoint]
+    if (!arranging) return layout
+    return layout?.map((item) =>
+      item.i === arranging.panelId ? { ...item, ...arranging.rect } : item,
+    )
+  }, [arranging, breakpoint, workspace.layouts])
+
+  const handleStartArranging = (panelId: string) => {
+    const item = workspace.layouts[breakpoint]?.find((entry) => entry.i === panelId)
+    if (!item) return
+    const { x, y, w, h } = item
+    bringToFront(panelId)
+    setArranging({ panelId, rect: { x, y, w, h }, workspaceId: activeWorkspaceId, breakpoint })
+  }
+
+  const handleArrangeStep = (action: ArrangeAction, direction: ArrangeDirection) => {
+    const item = shownLayout?.find((entry) => entry.i === arranging?.panelId)
+    if (!arranging || !item) return
+    const rect = arrangePanel(arranging.rect, action, direction, COLS[breakpoint], item)
+    setArranging({ ...arranging, rect })
+    const container = containerRef.current
+    if (!container || screenLock) return
+    container.scrollTop = scrollTopToShow(
+      rect,
+      action === 'move' ? 'top' : 'bottom',
+      container.scrollTop,
+      container.clientHeight,
+      ARRANGE_BAR_HEIGHT,
+    )
+  }
+
+  const handleStopArranging = (save: boolean) => {
+    if (!arranging) return
+    const before = workspace.layouts[breakpoint]?.find((item) => item.i === arranging.panelId)
+    if (save && shownLayout && before && !samePlace(before, arranging.rect)) {
+      persistLayoutInteraction(shownLayout, activeWorkspaceId)
+    }
+    setArranging(null)
+    document
+      .querySelector<HTMLElement>(`[data-grid-panel="${arranging.panelId}"] .panel-arrange`)
+      ?.focus({ preventScroll: true })
+  }
+
   const handleDragStart = useCallback(
     (_layout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
       // Capture the workspace at interaction start; only its stop handler may write.
@@ -490,6 +565,21 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       return next
     })
   }, [])
+
+  /** Focuses the next panel, else the one before, else the button of the empty workspace. */
+  const focusAfterClosing = (panelId: string) => {
+    const index = visiblePanels.findIndex((panel) => panel.id === panelId)
+    const neighbor = visiblePanels[index + 1] ?? visiblePanels[index - 1]
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(
+          neighbor
+            ? `[data-grid-panel="${neighbor.id}"] .panel-arrange`
+            : '.workspace-screens [aria-haspopup="menu"]',
+        )
+        ?.focus()
+    })
+  }
 
   const handleReopenPanel = useCallback((closed: ClosedPanel) => {
     const { workspaceId, item } = closed
@@ -636,7 +726,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   /** Double-click on the drag handle: the panel fills the current screen, or goes back. */
   const handleToggleFilled = (panelId: string) => {
     const container = containerRef.current
-    if (!container || container.clientHeight <= 0) return
+    if (arranging || !container || container.clientHeight <= 0) return
     const item = workspace.layouts[breakpoint]?.find((entry) => entry.i === panelId)
     if (!item) return
 
@@ -703,16 +793,17 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                 key={activeWorkspaceId}
                 // Not ResponsiveGridLayout: when the width changes quickly it can report the narrow
                 // layout as the wide one, and the next drag would store it.
-                layout={workspace.layouts[breakpoint]}
+                layout={shownLayout}
                 width={width}
                 gridConfig={GRID_CONFIGS[breakpoint]}
                 compactor={OVERLAP_COMPACTOR}
                 dragConfig={{
-                  enabled: true,
+                  // A panel being arranged by key is not stored yet; a drag would store it.
+                  enabled: arranging === null,
                   handle: '.panel-drag-handle',
                   cancel: '.panel-close, .panel-controls',
                 }}
-                resizeConfig={{ enabled: true, handles: RESIZE_HANDLES }}
+                resizeConfig={{ enabled: arranging === null, handles: RESIZE_HANDLES }}
                 onDragStart={handleDragStart}
                 onDragStop={handleDragStop}
                 onResizeStart={handleResizeStart}
@@ -727,8 +818,19 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                     key={panel.id}
                     data-grid-panel={panel.id}
                     size="sm"
-                    className="group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset dark:text-card-foreground/80"
+                    className={cn(
+                      'group/panel h-full scroll-my-2 gap-0 py-0 ring-2 ring-inset dark:text-card-foreground/80',
+                      arranging?.panelId === panel.id && 'ring-ring',
+                    )}
                     style={{ zIndex: panelZIndex(panel.id) }}
+                    onContextMenu={(event) => {
+                      const target = event.target as Element
+                      if (!event.currentTarget.contains(target)) return
+                      if (!target.closest('.panel-drag-handle, .react-resizable-handle-n')) return
+                      if (target.closest('input')) return
+                      event.preventDefault()
+                      setHeaderMenu({ panelId: panel.id, x: event.clientX, y: event.clientY })
+                    }}
                     onDoubleClick={(event) => {
                       // Only the strip that drags the panel, with the resize edge that covers its
                       // top. Menus and dialogs of the controls bubble up here through the React
@@ -763,14 +865,30 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                           className="flex min-w-0 flex-1 items-center"
                         />
                       )}
-                      <CardAction className="!col-start-auto !row-span-1 !row-start-auto ml-auto shrink-0">
+                      <CardAction className="!col-start-auto !row-span-1 !row-start-auto relative ml-auto shrink-0">
+                        {/* For the keyboard: over its neighbors while focused, so a narrow header
+                            loses no room. The mouse has the header's right-click menu. */}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon-sm"
+                          className="panel-arrange panel-controls pointer-events-none absolute top-0 right-full z-[52] opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                          aria-label={`Move or resize ${panel.title} panel`}
+                          onClick={() => handleStartArranging(panel.id)}
+                        >
+                          <MoveIcon />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           className="panel-close relative z-[51] cursor-pointer shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100 focus-visible:opacity-100"
                           aria-label={`Close ${panel.title} panel`}
-                          onClick={() => handleRemovePanel(panel.id)}
+                          onClick={(event) => {
+                            // By keyboard: the focus goes to a neighbor instead of getting lost.
+                            if (event.detail === 0) focusAfterClosing(panel.id)
+                            handleRemovePanel(panel.id)
+                          }}
                         >
                           <XIcon />
                         </Button>
@@ -843,6 +961,23 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
           </div>
         </aside>
       </div>
+      {headerMenu && (
+        <PanelHeaderMenu
+          place={headerMenu}
+          onClose={() => setHeaderMenu(null)}
+          onArrange={handleStartArranging}
+        />
+      )}
+      {arranging && (
+        <ArrangePanelBar
+          key={arranging.panelId}
+          title={getWidgetDefinitionForInstance(arranging.panelId)?.title ?? 'panel'}
+          rect={arranging.rect}
+          onStep={handleArrangeStep}
+          onDone={() => handleStopArranging(true)}
+          onCancel={() => handleStopArranging(false)}
+        />
+      )}
     </div>
     </WorkspaceScopeProvider>
     </WidgetSettingsProvider>
