@@ -5,7 +5,6 @@ import type {
   SeriesAttachedParameter,
   Time,
 } from 'lightweight-charts'
-import type { RsiSettings } from './rsi.ts'
 
 const FONT_SIZE_PX = 10
 const EDGE_PX = 4
@@ -13,21 +12,34 @@ const EDGE_PX = 4
 const LEVEL_GAP_PX = 2
 const OUTLINE_WIDTH_PX = 3
 
+/** Room around the text of the last-value plate, which the library paints at the right edge. */
+const PLATE_PADDING_PX = 12
+
+export type LevelPaneLabels = {
+  name: string
+  upper: { value: number; text: string }
+  lower: { value: number; text: string }
+  /** Both levels in a few characters, for a pane too low to write them at their lines. */
+  range: string
+  /** Text of the line's last-value plate; the numbers stay left of it. */
+  plate?: string
+}
+
 /**
- * The words of the RSI pane: `RSI 14` in the top-left corner and the two threshold numbers at the
- * right end of their lines, the upper one above its line and the lower one below, so neither
- * stands in the band where the RSI line usually runs. A pane too low for the numbers there gets
- * them after the name: `RSI 14 · 30–70`.
+ * The words of a pane with two level lines (RSI, Rolling VWAP Distance): its name in the top-left
+ * corner and the two levels at the right end of their lines, the upper one above its line and the
+ * lower one below, so neither stands in the band where the line usually runs. A pane too low for
+ * the numbers there gets them after the name: `RSI 14 · 30–70`.
  *
  * Settings, scale and theme are read while the library paints. Everything that changes them also
  * repaints the pane, so the primitive never requests a redraw.
  */
-export class RsiPaneLabelsPrimitive implements ISeriesPrimitive<Time> {
+export class LevelPaneLabelsPrimitive implements ISeriesPrimitive<Time> {
   private _attached: SeriesAttachedParameter<Time> | null = null
   private readonly _views: readonly IPrimitivePaneView[]
 
   constructor(
-    getSettings: () => RsiSettings,
+    getLabels: () => LevelPaneLabels,
     /** What the pane shows behind the chart; the canvas itself is transparent on dark themes. */
     getBackgroundColor: () => string | undefined,
   ) {
@@ -36,10 +48,10 @@ export class RsiPaneLabelsPrimitive implements ISeriesPrimitive<Time> {
         const attached = this._attached
         if (!attached) return
         const { chart, series } = attached
-        const { textColor, fontFamily } = chart.options().layout
-        const { period, overbought, oversold } = getSettings()
-        const upper = series.priceToCoordinate(overbought)
-        const lower = series.priceToCoordinate(oversold)
+        const { textColor, fontFamily, fontSize } = chart.options().layout
+        const { name, upper, lower, range, plate } = getLabels()
+        const upperY = series.priceToCoordinate(upper.value)
+        const lowerY = series.priceToCoordinate(lower.value)
         target.useMediaCoordinateSpace(({ context, mediaSize }) => {
           context.font = `${FONT_SIZE_PX}px ${fontFamily}`
           context.fillStyle = textColor
@@ -53,20 +65,27 @@ export class RsiPaneLabelsPrimitive implements ISeriesPrimitive<Time> {
             context.fillText(text, x, y)
           }
 
-          const upperTop = (upper ?? 0) - LEVEL_GAP_PX - FONT_SIZE_PX
-          const lowerTop = (lower ?? mediaSize.height) + LEVEL_GAP_PX
+          const upperTop = (upperY ?? 0) - LEVEL_GAP_PX - FONT_SIZE_PX
+          const lowerTop = (lowerY ?? mediaSize.height) + LEVEL_GAP_PX
           const numbersFit = upperTop >= 0 && lowerTop + FONT_SIZE_PX <= mediaSize.height
 
           context.textAlign = 'left'
           paint(
-            numbersFit ? `RSI ${period}` : `RSI ${period} · ${oversold}–${overbought}`,
+            numbersFit ? name : `${name} · ${range}`,
             EDGE_PX,
             numbersFit ? EDGE_PX : 0,
           )
           if (!numbersFit) return
           context.textAlign = 'right'
-          paint(String(overbought), mediaSize.width - EDGE_PX, upperTop)
-          paint(String(oversold), mediaSize.width - EDGE_PX, lowerTop)
+          const right =
+            mediaSize.width -
+            EDGE_PX -
+            // Measured in the font of these labels, painted by the library in the chart's own.
+            (plate
+              ? (context.measureText(plate).width * fontSize) / FONT_SIZE_PX + PLATE_PADDING_PX
+              : 0)
+          paint(upper.text, right, upperTop)
+          paint(lower.text, right, lowerTop)
         })
       },
     }
