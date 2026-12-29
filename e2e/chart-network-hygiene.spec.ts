@@ -520,7 +520,19 @@ test('hyperliquid chart: Aggregated Liquidations reads only Binance buckets', as
   expect(barInk.long, 'long-liquidation bar pixels').toBeGreaterThan(20)
   expect(barInk.short, 'short-liquidation bar pixels').toBeGreaterThan(20)
 
-  // A failing bucket read changes no data, so the dot has to turn red on
+  // The pointer over the mark names the status in words.
+  const mark = await page.evaluate(() => {
+    const host = document.querySelector('[data-testid="btc-perp-chart"]')!
+    const panes = [...host.querySelectorAll('tr')].filter((row) => row.querySelector('canvas'))
+    // The second pane; the last row is the time axis.
+    const plot = panes[1].querySelectorAll('td')[1].getBoundingClientRect()
+    return { x: plot.right - 8, y: plot.top + 9 }
+  })
+  await page.mouse.move(mark.x, mark.y, { steps: 3 })
+  const status = page.getByTestId('feed-status-readout')
+  await expect(status).toHaveText('Aggregated Liquidations · live')
+
+  // A failing bucket read changes no data, so the dot has to turn into a red cross on
   // the pane's own repaints instead of claiming a fresh read forever.
   await page.route(/\/liquidations\/buckets/, (route) => route.abort())
   await expect
@@ -529,6 +541,10 @@ test('hyperliquid chart: Aggregated Liquidations reads only Binance buckets', as
       timeout: 40_000,
     })
     .toBe(true)
+  // The pointer did not move: the words follow the feed.
+  await expect(status).toHaveText('Aggregated Liquidations · not up to date')
+  await page.mouse.move(mark.x - 200, mark.y + 30)
+  await expect(status).toHaveCount(0)
 
   console.log(
     `[hyperliquid liquidations] sockets=${sockets.length} ` +

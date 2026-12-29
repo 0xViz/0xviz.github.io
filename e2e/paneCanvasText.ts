@@ -33,6 +33,15 @@ export async function capturePaneCanvasText(page: Page): Promise<PaneCanvasText>
         ? original.call(this, text, x, y)
         : original.call(this, text, x, y, maxWidth)
     }
+    // The stale mark is a cross: two red lines from `centre - 3`.
+    const originalMoveTo = CanvasRenderingContext2D.prototype.moveTo
+    CanvasRenderingContext2D.prototype.moveTo = function (this: CanvasRenderingContext2D, x, y) {
+      if (this.strokeStyle === 'rgba(239, 68, 68, 0.9)') {
+        const value = `cross ${this.strokeStyle} y=${y + 3}`
+        if (!recorded.includes(value) && recorded.length < 200) recorded.push(value)
+      }
+      return originalMoveTo.call(this, x, y)
+    }
     const originalArc = CanvasRenderingContext2D.prototype.arc
     CanvasRenderingContext2D.prototype.arc = function (this: CanvasRenderingContext2D, ...args) {
       const value = `${String(this.fillStyle)} y=${args[1]}`
@@ -48,10 +57,11 @@ export async function capturePaneCanvasText(page: Page): Promise<PaneCanvasText>
   }
 }
 
-/** Dot entry of a live (green) or stale (red) feed on the given stacked row. */
+/** Entry of a live (green dot) or stale (red cross) feed on the given stacked row. */
 export function statusDot(tone: 'live' | 'stale', row = 0): RegExp {
   const color = tone === 'live' ? '34, 197, 94' : '239, 68, 68'
-  return new RegExp(`^rgba\\(${color}, 0\\.9\\) y=${9 + row * 12}$`)
+  const shape = tone === 'live' ? '' : 'cross '
+  return new RegExp(`^${shape}rgba\\(${color}, 0\\.9\\) y=${9 + row * 12}$`)
 }
 
 /** The status wording the charts used to paint. */

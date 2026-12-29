@@ -1,10 +1,11 @@
 /**
  * Shared feed-status dot of the chart panes.
  *
- * A pane with a live feed paints one small dot in its top-right corner: green
- * while the feed is live, grey until its first data, red once it is stale or
- * offline. No text is drawn on the chart; the menu row and the settings dialog
- * name the data source. Every pane uses this one painter.
+ * A pane with a live feed paints one small mark in its top-right corner: a green
+ * dot while the feed is live, a grey ring until its first data, a red cross once
+ * it is stale or offline, so the status does not depend on color alone. No text
+ * is drawn on the chart; the panel names the status while the pointer is over the
+ * mark (`hitTestPaneStatusDot`). Every pane uses this one painter.
  */
 import {
   MARKET_SEMANTIC_NEGATIVE_COLOR,
@@ -18,6 +19,9 @@ import type { MarketSourceToken } from './indicators.ts'
 import { withThemeDefaults } from './themeDefaultColors.ts'
 
 const PANE_STATUS_DOT_RADIUS_CSS = 2.5
+/** Ring and cross: a little larger, so the shape is readable. */
+const PANE_STATUS_OUTLINE_RADIUS_CSS = 3
+const PANE_STATUS_LINE_WIDTH_CSS = 1.5
 /** Vertical step between the dots of several profiles in one pane. */
 const PANE_STATUS_DOT_STEP_CSS = 12
 /** Dot centre, measured from the pane's top and right plot edges. */
@@ -44,10 +48,17 @@ const PANE_STATUS_DOT_COLOR: Record<PaneStatusTone, string> = {
   pending: MARKET_STYLE_PALETTE.medium,
 }
 
+/** The status in words, shown while the pointer is over the mark. */
+export const PANE_STATUS_TONE_TEXT: Record<PaneStatusTone, string> = {
+  live: 'live',
+  pending: 'waiting for data',
+  stale: 'not up to date',
+}
+
 export type PaneStatusLabel = {
   /** Readable status, e.g. `LEV LIQ · HYPERLIQUID · LIVE 2s ago`. Never painted. */
   text: string
-  /** The painted part: the colour of the dot. */
+  /** The painted part: colour and shape of the mark. */
   tone: PaneStatusTone
 }
 
@@ -102,18 +113,45 @@ export function paintPaneStatusDot(params: {
 }): void {
   const { context, horizontalPixelRatio, verticalPixelRatio, bitmapWidth, tone } = params
   if (!(bitmapWidth > 0)) return
-  context.fillStyle = marketStyleColorWithOpacity(
-    withThemeDefaults(PANE_STATUS_DOT_COLOR[tone]),
-    90,
-  )
+  const color = marketStyleColorWithOpacity(withThemeDefaults(PANE_STATUS_DOT_COLOR[tone]), 90)
+  const x = bitmapWidth - PANE_STATUS_DOT_RIGHT_CSS * horizontalPixelRatio
+  const y = paneStatusDotY(params.row ?? 0) * verticalPixelRatio
+  const radius =
+    (tone === 'live' ? PANE_STATUS_DOT_RADIUS_CSS : PANE_STATUS_OUTLINE_RADIUS_CSS) *
+    verticalPixelRatio
+  context.fillStyle = color
+  context.strokeStyle = color
+  context.lineWidth = PANE_STATUS_LINE_WIDTH_CSS * verticalPixelRatio
   context.beginPath()
-  context.arc(
-    bitmapWidth - PANE_STATUS_DOT_RIGHT_CSS * horizontalPixelRatio,
-    (PANE_STATUS_DOT_TOP_CSS + (params.row ?? 0) * PANE_STATUS_DOT_STEP_CSS) *
-      verticalPixelRatio,
-    PANE_STATUS_DOT_RADIUS_CSS * verticalPixelRatio,
-    0,
-    2 * Math.PI,
-  )
-  context.fill()
+  if (tone === 'stale') {
+    context.moveTo(x - radius, y - radius)
+    context.lineTo(x + radius, y + radius)
+    context.moveTo(x + radius, y - radius)
+    context.lineTo(x - radius, y + radius)
+    context.stroke()
+    return
+  }
+  context.arc(x, y, radius, 0, 2 * Math.PI)
+  if (tone === 'live') context.fill()
+  else context.stroke()
+}
+
+/** Centre of the mark on one stacked row, in CSS pixels from the top of the pane. */
+export function paneStatusDotY(row: number): number {
+  return PANE_STATUS_DOT_TOP_CSS + row * PANE_STATUS_DOT_STEP_CSS
+}
+
+/** Stacked row of the mark under a point of the pane (CSS pixels), or `null`. */
+export function hitTestPaneStatusDot(params: {
+  x: number
+  y: number
+  /** Pane plot width (the price scale is excluded). */
+  plotWidth: number
+  /** Rows that hold a mark now. */
+  rows: readonly number[]
+}): number | null {
+  const { x, y, plotWidth, rows } = params
+  if (Math.abs(x - (plotWidth - PANE_STATUS_DOT_RIGHT_CSS)) > PANE_STATUS_DOT_RIGHT_CSS) return null
+  const reach = PANE_STATUS_DOT_STEP_CSS / 2
+  return rows.find((row) => Math.abs(y - paneStatusDotY(row)) <= reach) ?? null
 }
