@@ -17,7 +17,7 @@ import {
   resolveRollingVwapWindowMs,
   type RollingVwapFixedTimePeriod,
 } from './rollingVwap.ts'
-import type { CandleInterval } from './types.ts'
+import { candleIntervalLabel, type CandleInterval } from './types.ts'
 import { CANDLE_INTERVALS } from './types.ts'
 
 export const ROLLING_VWAP_MONTH_MS = MS_IN_DAY * 30.4375
@@ -127,7 +127,9 @@ export function rollingVwapTimeframeCompatibilityReason(
     case 'window-too-long':
       return 'window longer than 1Y'
     case 'interval-too-small':
-      return `needs ${compatibility.minimumInterval ?? 'a larger'} chart timeframe`
+      return compatibility.minimumInterval
+        ? `needs ${candleIntervalLabel(compatibility.minimumInterval)} chart interval`
+        : 'needs a larger chart interval'
     default: {
       const unreachable: never = compatibility.reason
       return unreachable

@@ -1,6 +1,6 @@
 # Chart object performance audit and inventory
 
-Status: **audit + documentation**. This page records what every current BTC Perpetual chart
+Status: **audit + documentation**. This page records what every current Perp Chart
 object costs, where the cost comes from in the source, which numbers are measured and which are
 still unmeasured. It does not change chart code, and it does not promote any measurement into a
 universal budget. The normative rules this audit feeds are in
@@ -16,7 +16,7 @@ universal budget. The normative rules this audit feeds are in
 | Not live | #264 (inactive-indicator/history-application work) and #265 (Box visible-part rendering) are **open and unmerged**. Nothing in this page describes them as shipped; where they change a contract it is marked *planned*. |
 | Audit method | read-only reading of the current source, tests and existing evidence; static counting of calls and complexity. **No benchmark, build, browser run or `npm` command was executed for this page.** |
 | Evidence used | committed `perf/evidence/rolling-vwap-band-2026-11-23T03-29-57-093Z-fbd3dce1d139.json`; the repository tests listed per object; the external research record `/srv/0xdeck-research/box-offscreen-20261123/REPORT.md` (98 raw cells under `raw/`, harness and run script hashes recorded there — not part of this repository) |
-| Out of scope | Widgets other than BTC Perp, backend providers, preview/deploy infrastructure, any colour/layout/setting change, any library upgrade |
+| Out of scope | Widgets other than Perp Chart, backend providers, preview/deploy infrastructure, any colour/layout/setting change, any library upgrade |
 
 Everything below is written against the current code. A claim about *source complexity* is a
 source-level fact; a claim about *time* is only made where an existing record measured it, with its
@@ -264,7 +264,7 @@ availability matrix is what the panel and the notices follow:
 | 3 EMA | 1m–1w (all nine) | 5 × max period bars warmup (175), minimum 35 (`indicatorHistoryRequirements.ts:28-32,176-178`) |
 | 2 EMA | 1m–1w | 5 × 200 bars warmup (1 000), minimum 200 |
 | Daily / Weekly VWAP | 1m–1d | session context; earliest required time is the current UTC period start |
-| Monthly / Quarterly VWAP | 4h, 1d | same, longer context level |
+| Monthly / Quarterly VWAP | 4H, 1D | same, longer context level |
 | Yearly VWAP | 1d, 1w | same, yearly context level |
 | Rolling VWAP | 1m–1w | window bars + `minBars`, per instance |
 | Anchored VWAP | 1m–1w (tool) | anchor bar must be inside loaded history |

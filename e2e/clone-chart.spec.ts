@@ -67,7 +67,7 @@ test('the clone has the settings of the original and is independent of it', asyn
   const copy = page.locator(`[data-grid-panel="${cloneId}"]`)
 
   await expect(copy.getByRole('button', { name: 'Exchange' })).toContainText('HL')
-  await expect(copy.getByRole('button', { name: 'Interval' })).toContainText('4h')
+  await expect(copy.getByRole('button', { name: 'Interval' })).toContainText('4H')
   for (const key of ['0xdeck-widget-market-indicators', '0xdeck-widget-rectangle-instances']) {
     const stored = await records(page, key)
     expect(stored[cloneId]).toEqual(stored[SOURCE])
@@ -81,7 +81,7 @@ test('the clone has the settings of the original and is independent of it', asyn
   expect(box?.height).toBe(original?.height)
 
   await copy.getByRole('button', { name: 'Interval' }).click()
-  await page.getByRole('menuitemradio', { name: '1d' }).click()
+  await page.getByRole('menuitemradio', { name: '1D' }).click()
   await expect
     .poll(() => records(page, '0xdeck-widget-market-intervals'))
     .toEqual({ [SOURCE]: '4h', [cloneId]: '1d' })
@@ -90,7 +90,7 @@ test('the clone has the settings of the original and is independent of it', asyn
   await expect(panels(page)).toHaveCount(2)
   await expect(
     page.locator(`[data-grid-panel="${cloneId}"]`).getByRole('button', { name: 'Interval' }),
-  ).toContainText('1d')
+  ).toContainText('1D')
 
   // Closing the original leaves the clone and its drawing in place.
   await page.locator(`[data-grid-panel="${SOURCE}"]`).hover()

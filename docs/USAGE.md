@@ -1,0 +1,45 @@
+# Using 0xViz
+
+Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everything you set up is saved in this browser.
+
+## Build your workspace
+
+- **Add a panel:** the **Add widget** button at the top right. There are four widgets: **Notes**, **Market Times**, **Stat Card** and **Perp Chart**. Each one can be added as often as you like.
+- **Move or resize:** drag the panel's header or edges. Without dragging: right-click the header and choose **Move or resize**.
+- **Fill the screen:** double-click the header. Double-click again to go back.
+- **Close:** the X in the header. The **Add widget** menu brings it back with **Reopen closed …**, including its settings and drawings.
+- **More workspaces:** `+` at the top left. Double-click a workspace button to name it, right-click it to delete or restore one.
+- **Screens:** a workspace is nine screens tall. Use **I**–**V** on the right, or press `m`, then `1`–`9`. The lock below them keeps the page on one screen.
+- **Colors:** **Choose theme** at the top right. **New theme** makes your own.
+
+## Use the chart
+
+The header of a **Perp Chart** has, from left to right:
+
+| Control | What it does |
+|---------|--------------|
+| **Exchange** | `BN` Binance or `HL` Hyperliquid |
+| **Interval** | `1m`, `5m`, `15m`, `30m`, `1H`, `2H`, `4H`, `1D`, `1W` |
+| **Indicators** | Averages, VWAPs, RSI, liquidations, stop-loss and take-profit levels, Position Markers. A row that is off says which intervals it needs |
+| **Tools** | **Fixed Range Volume Profile**, **Rectangle / Box**, **Line**, **Anchored VWAP**, and a list of what you have drawn |
+| **Chart settings** | **Candle colors**, **Wallet**, **Clone chart** |
+| **Chart note** | A small note for this chart |
+
+- Click an indicator or drawing to select it, double-click it for its settings.
+- `Delete` removes the selected drawing, `⌘Z` or `Ctrl+Z` brings it back.
+- Right-click and drag scales time and price together. Double-click an axis to reset it.
+
+**See your own trades:** enter a public wallet address under **Chart settings** → **Wallet** (Hyperliquid or Lighter), then turn on **Position Markers** under **Indicators**. The app only reads the address. It cannot trade and never asks for a key.
+
+## Keep your work safe
+
+Your workspaces, drawings and notes exist only in this browser. Clearing the browser's data deletes them, and another browser or computer does not have them.
+
+- **Save a copy:** **Backup** at the bottom right → **Download backup**.
+- **Bring it back, or move to another computer:** **Backup** → **Restore from backup…**. It replaces what is in that browser.
+
+A backup contains your notes and wallet addresses, so keep the file private.
+
+## All shortcuts
+
+**About** at the bottom right → **Shortcuts**.

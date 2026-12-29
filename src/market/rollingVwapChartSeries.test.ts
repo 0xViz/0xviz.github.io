@@ -506,7 +506,7 @@ describe('rollingVwap visibility and identity', () => {
     setRollingVwapInstanceSeriesVisibility(bundle, instance, '1h')
     const center = created[0]
     assert.equal(center.options.visible, false)
-    assert.match(String(center.options.title), /needs 4h chart timeframe/)
+    assert.match(String(center.options.title), /needs 4H chart interval/)
   })
 
   it('removes the single centre series and detaches the primitive', () => {

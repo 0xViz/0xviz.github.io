@@ -310,9 +310,7 @@ export function rollingVwapDistanceWindowCompatibility(
 /**
  * Compact label for a window length: `15m`, `30m`, `1H`, `4H`, `1D`, `1W`,
  * the Pine month marker `1M`, and one stable space-separated form for a value
- * that is not a round period (`1D 2H 30m`). Minutes use `m` rather than the
- * overlay label's `min`, matching the chart's timeframe wording; every other
- * unit is the same as the overlay instance's badge.
+ * that is not a round period (`1D 2H 30m`), as on the overlay instance's badge.
  */
 function formatRollingVwapDistanceWindowLabel(timeInMs: number): string {
   const s = Math.trunc(timeInMs / 1000)

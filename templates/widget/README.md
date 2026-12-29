@@ -37,6 +37,6 @@ import { MyWidgetPanel } from '@/MyWidgetPanel'
 
 - **REST** — set `data: { kind: 'rest', queries: ['candles'] }`; wire data loading per [WIDGET-GUIDE.md](../../docs/WIDGET-GUIDE.md); use `WidgetDataStateView` for non-ready states.
 - **Stream** — `data: { kind: 'stream', channel: 'your.channel' }` and `WidgetStreamClient` in [src/widgets/stream/](../../src/widgets/stream/).
-- **REST + live** — `data: { kind: 'query-and-stream', queries: [...], channel | channels }` (see **BTC Perpetual** for a full history + stream example).
+- **REST + live** — `data: { kind: 'query-and-stream', queries: [...], channel | channels }` (see **Perp Chart** for a full history + stream example).
 
 This template does not include REST or WebSocket code.

@@ -30,8 +30,8 @@ test('every row fits a 1440×900 window, under headings', async ({ page }) => {
 test('a row that is off names the intervals it works on', async ({ page }) => {
   const menu = await openMenu(page, { width: 1440, height: 900 })
   const vwap = menu.getByRole('group', { name: 'VWAP', exact: true })
-  await expect(vwap).toContainText('Monthly VWAP· only on 4h, 1d')
-  await expect(vwap).toContainText('Yearly VWAP· only on 1d, 1w')
+  await expect(vwap).toContainText('Monthly VWAP· only on 4H, 1D')
+  await expect(vwap).toContainText('Yearly VWAP· only on 1D, 1W')
   await expect(vwap).not.toContainText('Daily VWAP·')
 })
 

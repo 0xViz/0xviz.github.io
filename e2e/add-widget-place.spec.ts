@@ -25,7 +25,7 @@ async function open(page: Page, layout: Item[]) {
     )
   }, layout)
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Add widget' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Add widget' })).toBeVisible()
 }
 
 async function places(page: Page): Promise<Item[]> {
@@ -38,7 +38,7 @@ async function places(page: Page): Promise<Item[]> {
 /** Adds a widget and returns its panel and its stored place. */
 async function add(page: Page, name: string) {
   const before = new Set((await places(page)).map((item) => item.i))
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name, exact: true }).click()
   await expect.poll(async () => (await places(page)).length).toBe(before.size + 1)
   const item = (await places(page)).find(({ i }) => !before.has(i))!
@@ -107,12 +107,12 @@ test('in a narrow window a new widget goes last and comes into view', async ({ p
 
 test('the button in an empty workspace adds a widget and then goes away', async ({ page }) => {
   await open(page, [])
-  const button = page.getByRole('button', { name: 'Add a widget' })
+  const button = page.getByRole('main').getByRole('button', { name: 'Add widget' })
   await button.click()
   await page.getByRole('menuitem', { name: 'Market Times' }).click()
   await expect(page.locator('[data-grid-panel^="market-times-"]')).toBeInViewport({ ratio: 1 })
   await expect(button).toHaveCount(0)
   // The closing menu leaves nothing behind that blocks the page.
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await expect(page.getByRole('menuitem', { name: 'Notes' })).toBeVisible()
 })

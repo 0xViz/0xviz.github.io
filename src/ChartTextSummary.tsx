@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const REFRESH_MS = 5_000
 
 type ChartTextSummaryProps = {
-  /** What the chart shows, e.g. `BTC perpetual chart, Binance, 15m`. */
+  /** What the chart shows, e.g. `BTC Perp Chart, Binance, 15m`. */
   description: string
   getLastPrice: () => number | undefined
 }

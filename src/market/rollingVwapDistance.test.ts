@@ -467,7 +467,7 @@ describe('rollingVwapDistance own Rolling VWAP window', () => {
     })
     const notice = rollingVwapDistanceWindowNotice(settings, '1m')
     assert.ok(notice)
-    assert.match(notice, /its Rolling VWAP time period needs 4h chart timeframe/)
+    assert.match(notice, /its Rolling VWAP time period needs 4H chart interval/)
     assert.equal(rollingVwapDistanceWindowNotice(settings, '4h'), null)
     // The pane has one calculation and no selectable centre, so nothing in the
     // notice may talk about a source, an instance or a selection.

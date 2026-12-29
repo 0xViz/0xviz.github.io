@@ -116,7 +116,7 @@ describe('Rolling VWAP minimum timeframe table', () => {
     const rejected = rollingVwapSettingsTimeframeCompatibility(fixedWindow(365).fixedTimePeriod, '2h')
     assert.equal(rejected.supported, false)
     assert.equal(rejected.reason, 'interval-too-small')
-    assert.equal(rollingVwapTimeframeCompatibilityReason(rejected), 'needs 4h chart timeframe')
+    assert.equal(rollingVwapTimeframeCompatibilityReason(rejected), 'needs 4H chart interval')
   })
 })
 

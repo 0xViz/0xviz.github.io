@@ -403,9 +403,9 @@ describe('pane-label data-source tokens (Issue #306)', () => {
 
 describe('indicatorIntervalReason', () => {
   it('names the shorter list of intervals, and nothing when the indicator works', () => {
-    assert.equal(indicatorIntervalReason('monthly-vwap', '1m'), 'only on 4h, 1d')
-    assert.equal(indicatorIntervalReason('yearly-vwap', '4h'), 'only on 1d, 1w')
-    assert.equal(indicatorIntervalReason('daily-vwap', '1w'), 'not on 1w')
+    assert.equal(indicatorIntervalReason('monthly-vwap', '1m'), 'only on 4H, 1D')
+    assert.equal(indicatorIntervalReason('yearly-vwap', '4h'), 'only on 1D, 1W')
+    assert.equal(indicatorIntervalReason('daily-vwap', '1w'), 'not on 1W')
     assert.equal(indicatorIntervalReason('monthly-vwap', '4h'), null)
   })
 

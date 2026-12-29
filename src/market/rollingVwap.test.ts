@@ -88,7 +88,7 @@ describe('formatRollingVwapTimePeriodLabel', () => {
 
   it('formats mixed day hour minute spans', () => {
     const ms = MS_IN_DAY + 2 * MS_IN_HOUR + 30 * MS_IN_MIN
-    assert.equal(formatRollingVwapTimePeriodLabel(ms), '1D 2H 30min')
+    assert.equal(formatRollingVwapTimePeriodLabel(ms), '1D 2H 30m')
   })
 })
 

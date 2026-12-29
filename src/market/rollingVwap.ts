@@ -328,7 +328,7 @@ export function formatRollingVwapTimePeriodLabel(timeInMs: number): string {
 
   const dStr = d > 0 ? `${d}D` : ''
   const hStr = th > 0 ? `${th}H` : ''
-  const mStr = tm > 0 ? `${tm}min` : ''
+  const mStr = tm > 0 ? `${tm}m` : ''
   const hasHours = hStr !== ''
   const hasMins = mStr !== ''
   const gapAfterDays = hasHours || hasMins ? ' ' : ''
