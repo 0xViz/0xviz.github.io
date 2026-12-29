@@ -852,7 +852,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                       )}
                     >
                       {!definition.hideHeaderTitle && (
-                        <CardTitle className="min-w-0 max-w-[30%] shrink truncate text-xs font-semibold">
+                        <CardTitle
+                          className={cn(
+                            'min-w-0 shrink truncate text-xs font-semibold',
+                            (widgetHasHeaderControls(definition) || definition.headerSlot) &&
+                              'max-w-[30%]',
+                          )}
+                        >
                           {panelDisplayTitle(panel, visiblePanels)}
                         </CardTitle>
                       )}
