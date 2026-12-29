@@ -2,7 +2,7 @@
 
 How themes and the terminal shell work in 0xViz. Widget content rules: [WIDGET-GUIDE.md](./WIDGET-GUIDE.md).
 
-Themes are **color-only palettes** built on [shadcn/ui](https://ui.shadcn.com) CSS variables (OKLCH). Layout, spacing, typography, and component structure stay fixed across themes.
+Themes are **palettes** built on [shadcn/ui](https://ui.shadcn.com) CSS variables. A theme can also bring its own fonts. Layout, spacing, font sizes and component structure stay fixed across themes.
 
 ---
 
@@ -17,7 +17,7 @@ Themes are **color-only palettes** built on [shadcn/ui](https://ui.shadcn.com) C
 | `components.json` | shadcn project config |
 | `index.html` | Initial `data-theme` on `<html>` |
 
-Theme is applied via `document.documentElement.dataset.theme`. Every built-in palette except `cream` is dark: `applyTheme` also adds the shadcn `.dark` class for them (driving every `dark:` variant) and sets the native `color-scheme` to `dark`. `cream` is light, so it removes `.dark` and sets `color-scheme: light`; switching back re-adds both. Default: `neutral`. Unknown saved theme ids fall back to `neutral`.
+Theme is applied via `document.documentElement.dataset.theme`. For a dark palette `applyTheme` also adds the shadcn `.dark` class (driving every `dark:` variant) and sets the native `color-scheme` to `dark`. For a light one it removes `.dark` and sets `color-scheme: light`. Default: `neutral`. Unknown saved theme ids fall back to `neutral`.
 
 ---
 
@@ -31,7 +31,32 @@ Theme is applied via `document.documentElement.dataset.theme`. Every built-in pa
 | `taupe` | Taupe | `blTaKtCok` |
 | `olive` | Olive | `b6t6ENHec` |
 | `black` | Black | Neutral-derived custom palette (`#000000` background) |
-| `cream` | Cream | Warm light palette; workspace canvas, panel/card shell and chart canvas `#FDF6E3` (only light theme) |
+| `cream` | Cream | Warm light palette; workspace canvas, panel/card shell and chart canvas `#FDF6E3` (light) |
+
+Ten more follow the look of publication charts. Each has its own candle and line colors:
+
+| ID | Label | After | Appearance | Title font |
+|----|-------|-------|------------|------------|
+| `salmon` | Salmon | Financial Times | Light | Libre Baskerville |
+| `terminal` | Terminal | Bloomberg terminal | Dark | IBM Plex Mono (all text, and the chart labels) |
+| `crimson` | Crimson | The Economist | Light | Source Serif 4 |
+| `slate` | Slate | NYT Upshot | Light | Gelasio |
+| `ledger` | Ledger | Wall Street Journal | Light | Newsreader |
+| `atlas` | Atlas | Our World in Data | Light | Playfair Display |
+| `forecast` | Forecast | FiveThirtyEight | Light | Archivo |
+| `vivid` | Vivid | Apple Health | Dark | Inter |
+| `indigo` | Indigo | Stripe | Light | Inter |
+| `print` | Print | Monocle | Light | Lora |
+
+### Fonts
+
+| Variable | Use |
+|----------|-----|
+| `--font-sans` | All text |
+| `--font-title` | Panel and dialog titles and the headings in Notes, through the `font-heading` class; `--font-sans` without it |
+| `--chart-font` | Labels on the chart canvas; the chart library's own font without it (`src/lib/chartFont.ts`) |
+
+Font packages are imported in `src/index.css`. The browser loads a file only once a theme that uses it is shown. Use fonts with an open license.
 
 ### Light vs dark palettes
 
@@ -48,7 +73,7 @@ A theme is either dark or light, and `THEME_APPEARANCES` in `src/themeStorage.ts
 | `--border` / `--input` / `--ring` | Borders and focus |
 | `--bid`, `--ask`, `--up`, `--down`, `--long`, `--short` | Market semantics |
 | `--chart-glow` | Chart placeholder gradient |
-| `--chart-background` | Chart canvas/pane background (`transparent` by default so the card shows through; Cream paints `#FDF6E3`, matching its workspace canvas) |
+| `--chart-background` | Chart canvas/pane background (`transparent` by default so the card shows through; Cream and the publication themes paint the color of their panels) |
 
 Full token blocks: `src/index.css`.
 
@@ -85,7 +110,10 @@ Include market tokens (`--bid`, `--ask`, etc.) and `--chart-glow`.
 ### 3. Register in `src/themeStorage.ts`
 
 ```ts
-export const THEMES = ['neutral', 'stone', 'mauve', 'taupe', 'olive', 'black', 'my-theme'] as const
+export const THEMES = [
+  // ...
+  'my-theme',
+] as const
 
 export const THEME_LABELS: Record<Theme, string> = {
   // ...
@@ -102,11 +130,11 @@ export const THEME_APPEARANCES: Record<Theme, ThemeAppearance> = {
 
 ### 4. Keep shell fixed
 
-Do not change spacing, font sizes, radius, or layout per theme. Themes change color tokens only.
+Do not change spacing, font sizes, radius, or layout per theme. Themes change color tokens and the font variables only.
 
 The colors, opacities, line widths and line styles a user gives to candles, indicators and drawings, and the candle parts that are hidden, are remembered per theme (`src/lib/themeColors.ts`). A theme that was never edited shows the look from before the first edit.
 
-Light themes have default chart colors of their own (`src/market/themeDefaultColors.ts`). A chart made in Black shows the Cream defaults in Cream, and one made in Cream shows the dark defaults in Black; colors the user picked are never translated unless they equal a default.
+Every light theme, and a dark one that wants to, has default chart colors of its own (`src/market/themeDefaultColors.ts`). A chart made in Black shows the Cream defaults in Cream, and one made in Cream shows the dark defaults in Black; colors the user picked are never translated unless they equal a default.
 
 ---
 
@@ -131,5 +159,5 @@ Light themes have default chart colors of their own (`src/market/themeDefaultCol
 
 1. **No hardcoded colors in widgets** — use shadcn/Tailwind semantic tokens (`text-up`, `text-bid`, `bg-card`, …)
 2. **One shell for all widgets** — shadcn `Card` panel chrome in `App.tsx`
-3. **Color palettes only** — no per-theme layout overrides
+3. **Colors and fonts only** — no per-theme layout overrides
 4. **Tabular nums** — trading data stays aligned

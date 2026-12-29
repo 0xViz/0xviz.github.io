@@ -39,7 +39,7 @@ import {
 } from './notesStorage'
 
 const markdownClassName =
-  'flex flex-col gap-2 text-[13px] leading-relaxed [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:font-medium [&_li]:ml-4 [&_ol]:list-decimal [&_p]:text-muted-foreground [&_strong]:text-foreground dark:[&_strong]:text-foreground/80 [&_table]:w-full [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_thead]:border-b [&_tr]:border-b [&_ul]:list-disc'
+  'flex flex-col gap-2 text-[13px] leading-relaxed [&_h1]:font-heading [&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-heading [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:font-heading [&_h3]:font-medium [&_li]:ml-4 [&_ol]:list-decimal [&_p]:text-muted-foreground [&_strong]:text-foreground dark:[&_strong]:text-foreground/80 [&_table]:w-full [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_thead]:border-b [&_tr]:border-b [&_ul]:list-disc'
 
 export function NotesPanel({ panelId }: { panelId: string }) {
   // The workspace this panel renders — not whatever `0xdeck-workspace` currently says (another tab

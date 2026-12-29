@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { oklchCssColorToRgbString } from '../lib/resolveCssColor.ts'
-import { THEMES } from '../themeStorage.ts'
+import { THEME_APPEARANCES, THEMES } from '../themeStorage.ts'
 
 /**
  * The BTC Perpetual chart's scale label text is the theme's existing muted role
@@ -35,6 +35,16 @@ const MEASURED_LABEL_CONTRAST = {
   olive: { onBackdrop: 7.29, againstText: 2.24 },
   black: { onBackdrop: 8.13, againstText: 2.48 },
   cream: { onBackdrop: 6.4, againstText: 2.19 },
+  salmon: { onBackdrop: 6.05, againstText: 2.16 },
+  terminal: { onBackdrop: 6.52, againstText: 2.46 },
+  crimson: { onBackdrop: 8.45, againstText: 2.22 },
+  slate: { onBackdrop: 8.45, againstText: 2.22 },
+  ledger: { onBackdrop: 8.45, againstText: 2.23 },
+  atlas: { onBackdrop: 6.48, againstText: 2.27 },
+  forecast: { onBackdrop: 6.44, againstText: 2.17 },
+  vivid: { onBackdrop: 7.25, againstText: 2.35 },
+  indigo: { onBackdrop: 6.92, againstText: 2.24 },
+  print: { onBackdrop: 7.01, againstText: 2.19 },
 } satisfies Record<string, { onBackdrop: number; againstText: number }>
 
 const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8').replace(
@@ -163,7 +173,7 @@ function round2(value: number): number {
 describe('chart scale label gray per theme', () => {
   it('covers every built-in theme', () => {
     // A new palette must be added to the sweep instead of silently dropping out.
-    assert.equal(THEMES.length, 7)
+    assert.equal(THEMES.length, 17)
     assert.deepEqual([...THEMES].sort(), Object.keys(MEASURED_LABEL_CONTRAST).sort())
   })
 
@@ -186,13 +196,13 @@ describe('chart scale label gray per theme', () => {
 
   it('dark themes use a mid gray below the near-white text and above the backdrop', () => {
     for (const theme of THEMES) {
-      if (theme === 'cream') continue
+      if (THEME_APPEARANCES[theme] === 'light') continue
       const declarations = themeDeclarations(theme)
       const text = resolveColor(requireDeclaration(declarations, '--foreground'))
       const label = resolveColor(requireDeclaration(declarations, '--muted-foreground'))
       const backdrop = backdropColor(declarations)
       // A mid gray is dimmer than the near-white full text, but still clearly above
-      // the near-black chart backdrop (the real values are 6.4:1–8.1:1 on it).
+      // the near-black chart backdrop (the real values are 6.5:1–8.1:1 on it).
       assert.ok(
         luminance(label) < luminance(text),
         `${theme}: expected a mid gray dimmer than the near-white text`,
@@ -204,20 +214,35 @@ describe('chart scale label gray per theme', () => {
     }
   })
 
-  it('cream uses a darker-than-canvas gray that stays lighter than its near-black text', () => {
-    const declarations = themeDeclarations('cream')
-    const text = resolveColor(requireDeclaration(declarations, '--foreground'))
-    const label = resolveColor(requireDeclaration(declarations, '--muted-foreground'))
-    const backdrop = backdropColor(declarations)
-    // On the light palette the gray is a dark tone against the cream canvas, but it
-    // is still lighter than the near-black body text: the inverse of the dark themes.
-    assert.ok(
-      luminance(label) < luminance(backdrop),
-      'cream: expected the label gray to be darker than the cream canvas',
-    )
-    assert.ok(
-      luminance(label) > luminance(text),
-      'cream: expected the label gray to stay lighter than the near-black text',
-    )
+  it('light themes use a darker-than-canvas gray that stays lighter than their near-black text', () => {
+    for (const theme of THEMES) {
+      if (THEME_APPEARANCES[theme] === 'dark') continue
+      const declarations = themeDeclarations(theme)
+      const text = resolveColor(requireDeclaration(declarations, '--foreground'))
+      const label = resolveColor(requireDeclaration(declarations, '--muted-foreground'))
+      const backdrop = backdropColor(declarations)
+      // The inverse of the dark themes.
+      assert.ok(luminance(label) < luminance(backdrop), `${theme}: darker than the canvas`)
+      assert.ok(luminance(label) > luminance(text), `${theme}: lighter than the text`)
+    }
+  })
+
+  it('every theme shows its market colors, accent and buttons readably on its panels', () => {
+    for (const theme of THEMES) {
+      const declarations = themeDeclarations(theme)
+      const color = (name: string) => resolveColor(requireDeclaration(declarations, name))
+      const card = color('--card')
+      for (const name of ['--up', '--down', '--destructive']) {
+        assert.ok(contrast(color(name), card) >= 4.5, `${theme} ${name}`)
+      }
+      // Taupe keeps the darker accent of its shadcn preset.
+      if (theme !== 'taupe') {
+        assert.ok(contrast(color('--primary'), card) >= 3, `${theme} --primary`)
+      }
+      assert.ok(
+        contrast(color('--primary-foreground'), color('--primary')) >= 4.5,
+        `${theme} --primary-foreground`,
+      )
+    }
   })
 })
