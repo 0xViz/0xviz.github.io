@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { THEMES } from '../src/themeStorage.ts'
 
 const ID = 'market-times-size01'
 
@@ -57,4 +58,13 @@ test('Market Times shrinks to 5 columns and 6 rows with every text whole', async
   await page.reload()
   await expect(panel).toContainText('New York [NYSE]')
   expect(await stored()).toEqual([5, 6])
+
+  // Themes bring their own fonts, some wider than the default one.
+  for (const theme of THEMES) {
+    await page.evaluate((id) => localStorage.setItem('0xdeck-theme', id), theme)
+    await page.reload()
+    await expect(panel).toContainText('Opens in tmrw')
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    expect(await cutTexts(), theme).toEqual([])
+  }
 })
