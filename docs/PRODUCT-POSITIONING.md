@@ -19,7 +19,7 @@ The product gives users a blank surface where they can place, arrange, and combi
 
 ## Main Promise
 
-Start from a blank canvas, add built-in widgets, or create your own reusable panels.
+Start with a live chart and a note, add built-in widgets, or create your own reusable panels.
 
 ## Reusable widget model
 
@@ -70,7 +70,7 @@ Support it with:
 
 A market research workspace canvas for building reusable custom trading and research widgets.
 
-Start from a blank canvas. Add built-in panels. Create your own widgets — register once, add many instances, port from other projects.
+The first visit opens with a live BTC chart and a note. Move, resize or close them, and add more panels from the **Widgets** menu. Create your own widgets — register once, add many instances, port from other projects.
 ```
 
 ### Why this exists
