@@ -400,7 +400,13 @@ import {
   type AggregatedLiquidationsSettings,
   type AggregatedLiquidationsSource,
 } from '@/market/aggregatedLiquidationsSettings'
-import { PANE_STATUS_LABEL_REFRESH_MS } from '@/market/paneStatusLabel'
+import {
+  PANE_STATUS_LABEL_REFRESH_MS,
+  PANE_STATUS_TONE_TEXT,
+  hitTestPaneStatusDot,
+  paneStatusDotY,
+  type PaneStatusTone,
+} from '@/market/paneStatusLabel'
 import { AggregatedLiquidationsSettingsDialog } from '@/market/AggregatedLiquidationsSettingsDialog'
 import { LiquidationEventMarksSettingsDialog } from '@/market/LiquidationEventMarksSettingsDialog'
 import { PriceLevelsSettingsDialog } from '@/market/PriceLevelsSettingsDialog'
@@ -1117,6 +1123,12 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const [tpslFeedState, setTpslFeedState] = useState<TpslFeedStatus>(() =>
     tpslLevelsFeed.status(),
   )
+  /** Feed status under the pointer, placed next to its mark. */
+  const [hoveredFeedStatus, setHoveredFeedStatus] = useState<{
+    text: string
+    top: number
+    right: number
+  } | null>(null)
   const [hoveredPriceLevel, setHoveredPriceLevel] = useState<HoveredPriceLevel | null>(null)
   /** Latest liquidation hover read by the primitive at paint time. */
   const hoveredPriceLevelRef = useRef<HoveredPriceLevel | null>(null)
@@ -4518,6 +4530,77 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     }
   }, [chartReady, positionWalletKey])
 
+  /** Names the feed status in words while the pointer is over its mark. */
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart || !chartReady || (!anyPriceLevelSupported && !liquidationsEnabled)) return
+
+    const resolveHovered = ({ point, paneIndex }: MouseEventParams) => {
+      const bundle = seriesRef.current
+      const host = containerRef.current
+      if (!point || paneIndex === undefined || !bundle || !host?.offsetParent) return null
+
+      const inCandlePane = paneIndex === bundle.candle.getPane().paneIndex()
+      const inLiquidationPane = paneIndex === liquidationOverlayRef.current?.getPaneIndex()
+      const kinds = inCandlePane
+        ? PRICE_LEVEL_PAINT_ORDER.filter((kind) => priceLevelSupportedRef.current[kind])
+        : []
+      if (kinds.length === 0 && !inLiquidationPane) return null
+
+      const plotWidth = chart.timeScale().width()
+      const row = hitTestPaneStatusDot({
+        ...point,
+        plotWidth,
+        rows: inCandlePane ? kinds.map((kind) => PRICE_LEVEL_PAINT_ORDER.indexOf(kind)) : [0],
+      })
+      const pane = chart.panes()[paneIndex]?.getHTMLElement()
+      if (row === null || !pane) return null
+
+      const kind = PRICE_LEVEL_PAINT_ORDER[row]
+      const name = inCandlePane ? PRICE_LEVEL_KIND_LABEL[kind] : 'Aggregated Liquidations'
+      const readTone = (): PaneStatusTone =>
+        inCandlePane
+          ? priceLevelLabel(kind).tone
+          : aggregatedLiquidationsPaneLabel({
+              ...liquidationLabelSourceRef.current,
+              nowMs: Date.now(),
+            }).tone
+      const parent = host.offsetParent.getBoundingClientRect()
+      const left = host.getBoundingClientRect().left
+      return {
+        readText: () => `${name} · ${PANE_STATUS_TONE_TEXT[readTone()]}`,
+        top: pane.getBoundingClientRect().top - parent.top + paneStatusDotY(row),
+        right: parent.right - (left + plotWidth) + 18,
+      }
+    }
+
+    let hovered: ReturnType<typeof resolveHovered> = null
+    const show = () => {
+      const next = hovered && { text: hovered.readText(), top: hovered.top, right: hovered.right }
+      setHoveredFeedStatus((current) =>
+        current?.text === next?.text &&
+        current?.top === next?.top &&
+        current?.right === next?.right
+          ? current
+          : next,
+      )
+    }
+    const handleCrosshairMove = (param: MouseEventParams) => {
+      hovered = resolveHovered(param)
+      show()
+    }
+    chart.subscribeCrosshairMove(handleCrosshairMove)
+    // The feed can go stale under a pointer that does not move.
+    const timer = window.setInterval(() => {
+      if (hovered) show()
+    }, PANE_STATUS_LABEL_REFRESH_MS)
+    return () => {
+      chart.unsubscribeCrosshairMove(handleCrosshairMove)
+      window.clearInterval(timer)
+      setHoveredFeedStatus(null)
+    }
+  }, [chartReady, anyPriceLevelSupported, liquidationsEnabled])
+
   /**
    * Hover details for the enabled price-level profiles. The row under the
    * pointer is resolved from the same live geometry the primitives paint, in the
@@ -5637,12 +5720,12 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       {/*
         Over the chart, never beside it: a row in the layout resizes the chart, so the candles
         jumped whenever a connection label came and went. The delay keeps the short connect after
-        a workspace switch silent.
+        a workspace switch silent. It ends before the price scale and the feed status marks.
       */}
       {(streamLabel !== null || historyNotices.length > 0) && (
         <div
           data-testid="chart-notices"
-          className="pointer-events-none absolute top-0 left-0 z-10 flex max-w-[calc(100%-5rem)] animate-in flex-wrap gap-x-2 rounded-md bg-card/80 text-[10px] text-muted-foreground delay-1500 duration-200 fade-in fill-mode-backwards"
+          className="pointer-events-none absolute top-0 left-0 z-10 flex max-w-[calc(100%-6rem)] animate-in flex-wrap gap-x-2 rounded-md bg-card/80 text-[10px] text-muted-foreground delay-1500 duration-200 fade-in fill-mode-backwards"
         >
           {streamLabel !== null && <span>{streamLabel}</span>}
           <div role="status" aria-live="polite" className="contents">
@@ -5694,7 +5777,18 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         </div>
       )}
 
-      {visibleHoveredPriceLevel !== null && (
+      {hoveredFeedStatus !== null && (
+        <div
+          role="status"
+          data-testid="feed-status-readout"
+          style={{ top: hoveredFeedStatus.top, right: hoveredFeedStatus.right }}
+          className="pointer-events-none absolute z-20 -translate-y-1/2 rounded-md border border-border bg-card/95 px-2 py-1 text-[10px] text-foreground shadow-sm"
+        >
+          {hoveredFeedStatus.text}
+        </div>
+      )}
+
+      {visibleHoveredPriceLevel !== null && hoveredFeedStatus === null && (
         <div
           role="status"
           aria-live="polite"

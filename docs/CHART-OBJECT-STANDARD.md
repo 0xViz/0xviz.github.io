@@ -85,12 +85,14 @@ with no cross-exchange fetch and no synthetic values.
 | Take Profit Levels | Binance and Hyperliquid charts | `Take Profit Levels · Hyperliquid data` | yes, candle pane, third | MarketLens Hyperliquid L4 `tpsl/take_profits` |
 | Rolling VWAP Distance | Binance and Hyperliquid charts | `Rolling VWAP Distance` (no suffix) | none — the pane's own window badge only | The chart's own candles |
 
-**Status dot (MUST).** A pane with a live feed paints one small dot in its top-right corner with the
-one shared painter (`paintPaneStatusDot` in `src/market/paneStatusLabel.ts`): green = live, grey =
-waiting for the first data, red = stale or offline. No title, source or age text is painted on the
+**Status dot (MUST).** A pane with a live feed paints one small mark in its top-right corner with the
+one shared painter (`paintPaneStatusDot` in `src/market/paneStatusLabel.ts`): green dot = live, grey
+ring = waiting for the first data, red cross = stale or offline. The shape differs with the color,
+so the status does not depend on color alone. The pointer over the mark shows the indicator's name
+and the status in words (`hitTestPaneStatusDot`). No title, source or age text is painted on the
 chart. The status is resolved **at paint time** from the pane's current inputs, so a polled pane
 repaints once per second while it is shown (`PANE_STATUS_LABEL_REFRESH_MS`) and a failing read, which
-changes no data, still turns the dot red. It is presentation only: no setting, no persistence key and
+changes no data, still turns the dot into the cross. It is presentation only: no setting, no persistence key and
 no data path. The status itself follows the indicator's own feed, **never** the candle exchange.
 
 **No new category (MUST).** A new chart object reuses one of these four categories. If it genuinely needs a fifth (for example a new fixed semantic accent), update this matrix in the same PR and state the reason; do not invent an object type with a partial set of capabilities.

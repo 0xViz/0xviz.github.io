@@ -24,9 +24,10 @@ const paneLabel = () =>
     nowMs: 3_000,
   })
 
-/** Bitmap-space canvas stub that records the status dot it paints. */
+/** Bitmap-space canvas stub that records the status mark it paints: shape and colour. */
 function fakePaneCanvas(plotWidth: number, paneHeight: number) {
-  const dots: Array<{ style: string; x: number; y: number }> = []
+  const marks: string[] = []
+  let path = ''
   const context = {
     fillStyle: '',
     strokeStyle: '',
@@ -37,15 +38,26 @@ function fakePaneCanvas(plotWidth: number, paneHeight: number) {
     textBaseline: '',
     save() {},
     restore() {},
-    beginPath() {},
+    beginPath() {
+      path = ''
+    },
     rect() {},
     clip() {},
     fillRect() {},
     strokeRect() {},
-    arc(x: number, y: number) {
-      dots.push({ style: String(this.fillStyle), x, y })
+    moveTo() {},
+    lineTo() {
+      path = 'cross'
     },
-    fill() {},
+    arc() {
+      path = 'ring'
+    },
+    fill() {
+      marks.push(`dot ${this.fillStyle}`)
+    },
+    stroke() {
+      marks.push(`${path} ${this.strokeStyle}`)
+    },
   }
   const target = {
     useBitmapCoordinateSpace: (
@@ -63,7 +75,7 @@ function fakePaneCanvas(plotWidth: number, paneHeight: number) {
         bitmapSize: { width: plotWidth, height: paneHeight },
       }),
   }
-  return { target, dots }
+  return { target, marks }
 }
 
 /** Pane height the painted-geometry checks use. */
@@ -339,19 +351,19 @@ describe('AggregatedLiquidationsSeriesPrimitive', () => {
   })
 })
 
-const GREEN = 'rgba(34, 197, 94, 0.9)'
-const RED = 'rgba(239, 68, 68, 0.9)'
-const GREY = 'rgba(163, 163, 163, 0.9)'
+const GREEN_DOT = 'dot rgba(34, 197, 94, 0.9)'
+const RED_CROSS = 'cross rgba(239, 68, 68, 0.9)'
+const GREY_RING = 'ring rgba(163, 163, 163, 0.9)'
 
 describe('AggregatedLiquidationsPaneView status dot', () => {
-  /** Paint the current pane view once and return the recorded dot colours. */
+  /** Paint the current pane view once and return the recorded marks. */
   function paint(primitive: AggregatedLiquidationsSeriesPrimitive) {
     primitive.updateAllViews()
     const renderer = primitive.paneViews()[0].renderer()
     assert.ok(renderer)
     const canvas = fakePaneCanvas(220, PANE_HEIGHT_PX)
     renderer.draw(canvas.target as never)
-    return canvas.dots.map((dot) => dot.style)
+    return canvas.marks
   }
 
   it('paints its dot on an empty, unselected pane', () => {
@@ -365,8 +377,8 @@ describe('AggregatedLiquidationsPaneView status dot', () => {
           nowMs: 0,
         }),
     }))
-    // No bars and no selection rim: the pending dot alone still shows, so an empty pane never reads as disabled.
-    assert.deepEqual(paint(primitive), [GREY])
+    // No bars and no selection rim: the pending ring alone still shows, so an empty pane never reads as disabled.
+    assert.deepEqual(paint(primitive), [GREY_RING])
   })
 
   it('reads the label on every paint, so the dot follows the paint clock', () => {
@@ -377,13 +389,13 @@ describe('AggregatedLiquidationsPaneView status dot', () => {
       label: () =>
         aggregatedLiquidationsPaneLabel({ source: 'binance', lastAppliedAt: 1_000, nowMs }),
     }))
-    assert.deepEqual(paint(primitive), [GREEN])
+    assert.deepEqual(paint(primitive), [GREEN_DOT])
     nowMs = 13_000
-    assert.deepEqual(paint(primitive), [GREEN])
+    assert.deepEqual(paint(primitive), [GREEN_DOT])
     // The same applied window, older: the pane stops claiming a fresh read
     // (the frozen-string defect of PR #309 review M1).
     nowMs = 17_000
-    assert.deepEqual(paint(primitive), [RED])
+    assert.deepEqual(paint(primitive), [RED_CROSS])
   })
 })
 
