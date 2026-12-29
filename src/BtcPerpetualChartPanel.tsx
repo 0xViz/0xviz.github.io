@@ -151,6 +151,7 @@ import {
   type SessionVwapSeriesStyleInputs,
 } from '@/market/marketIndicatorSeriesColors'
 import { MarketIndicatorStyleDialog } from '@/widgetSettings/MarketIndicatorStyleDialog'
+import { positionMarkersNotice, type AccountFillsLoad } from '@/market/positionMarkersNotice'
 import { positionWalletSelectionKey, positionWalletStore } from '@/market/positionWallet'
 import {
   getLighterPositionMarkersSnapshot,
@@ -641,7 +642,7 @@ const ACCOUNT_MARKER_COLORS: HyperliquidMarkerColors = {
 type AccountFillState = {
   walletKey: string
   fills: AccountFill[]
-  notice: string | null
+  load: AccountFillsLoad
 }
 
 type HoveredAccountFillState = {
@@ -729,6 +730,7 @@ function priceLevelLabel(kind: PriceLevelKind): LiquidationLevelsStatusLabel {
 }
 
 const NO_ACCOUNT_FILLS: AccountFill[] = []
+const ACCOUNT_FILLS_LOADING: AccountFillsLoad = { status: 'loading' }
 const NO_HOVERED_ACCOUNT_FILLS: BucketedHyperliquidFill[] = []
 
 /**
@@ -931,12 +933,17 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const [accountFillState, setAccountFillState] = useState<AccountFillState>({
     walletKey: '',
     fills: NO_ACCOUNT_FILLS,
-    notice: null,
+    load: ACCOUNT_FILLS_LOADING,
   })
   const accountFills =
     accountFillState.walletKey === positionWalletKey ? accountFillState.fills : NO_ACCOUNT_FILLS
-  const accountFillsNotice =
-    accountFillState.walletKey === positionWalletKey ? accountFillState.notice : null
+  const accountFillsLoad =
+    accountFillState.walletKey === positionWalletKey ? accountFillState.load : ACCOUNT_FILLS_LOADING
+  /** Whether `fills` gave the loaded candles at least one marker. */
+  const [drawnAccountMarkers, setDrawnAccountMarkers] = useState<{
+    fills: AccountFill[]
+    any: boolean
+  } | null>(null)
   const mergeAccountFills = useCallback(
     (incoming: AccountFill[]) => {
       setAccountFillState((current) => {
@@ -944,30 +951,32 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         return {
           walletKey: positionWalletKey,
           fills: mergeHyperliquidFills(fills, incoming),
-          notice: current.walletKey === positionWalletKey ? current.notice : null,
+          load: current.walletKey === positionWalletKey ? current.load : ACCOUNT_FILLS_LOADING,
         }
       })
     },
     [positionWalletKey],
   )
-  const setAccountFillsNotice = useCallback(
-    (notice: string | null) => {
+  const setAccountFillsLoad = useCallback(
+    (load: AccountFillsLoad) => {
       setAccountFillState((current) => ({
         walletKey: positionWalletKey,
         fills: current.walletKey === positionWalletKey ? current.fills : NO_ACCOUNT_FILLS,
-        notice,
+        load,
       }))
     },
     [positionWalletKey],
   )
   const replaceAccountFills = useCallback(
-    (fills: AccountFill[], notice: string | null) => {
-      setAccountFillState({ walletKey: positionWalletKey, fills, notice })
+    (fills: AccountFill[], load: AccountFillsLoad) => {
+      setAccountFillState({ walletKey: positionWalletKey, fills, load })
     },
     [positionWalletKey],
   )
   const clearAccountFills = useCallback(() => {
-    setAccountFillState({ walletKey: positionWalletKey, fills: NO_ACCOUNT_FILLS, notice: null })
+    setAccountFillState({ walletKey: positionWalletKey, fills: NO_ACCOUNT_FILLS,
+      load: ACCOUNT_FILLS_LOADING,
+    })
   }, [positionWalletKey])
   const [positionMarkerSettings, setPositionMarkerSettings] =
     useState<PositionMarkerSettings>(() => loadWidgetMarketPositionMarkerSettings(panelId))
@@ -4336,7 +4345,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     accountFillsRangeRef.current = rangeKey
 
     const controller = new AbortController()
-    setAccountFillsNotice(null)
+    let settled = false
+    setAccountFillsLoad(ACCOUNT_FILLS_LOADING)
     void fetchHyperliquidAccountFillsByTime(
       positionWallet.address,
       startTime,
@@ -4345,29 +4355,37 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     )
       .then((response) => {
         if (controller.signal.aborted) return
+        settled = true
         const parsed = response.fills
           .map(parseHyperliquidFill)
           .filter((fill): fill is AccountFill => fill !== null)
         if (parsed.length > 0) {
           mergeAccountFills(parsed)
         }
-        setAccountFillsNotice(
+        setAccountFillsLoad(
           response.truncated
-            ? `Showing the most recent ${response.response_cap ?? 2000} Hyperliquid fills in the loaded chart range; older fills in this window are not shown.`
-            : null,
+            ? { status: 'partial', loadedUntil: response.loaded_until ?? null }
+            : { status: 'complete' },
         )
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
+        settled = true
         accountFillsRangeRef.current = null
-        setAccountFillsNotice(
-          error instanceof Error
-            ? `Could not load Hyperliquid fills: ${error.message}`
-            : 'Could not load Hyperliquid fills for the loaded chart range',
-        )
+        setAccountFillsLoad({
+          status: 'message',
+          message:
+            error instanceof Error
+              ? `Could not load Hyperliquid fills: ${error.message}`
+              : 'Could not load Hyperliquid fills for the loaded chart range',
+        })
       })
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      // A stopped request loaded nothing, so the same range has to be asked for again.
+      if (!settled && accountFillsRangeRef.current === rangeKey) accountFillsRangeRef.current = null
+    }
   }, [
     candleRangeRevision,
     chartReady,
@@ -4377,7 +4395,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     positionWallet.exchange,
     positionWallet.address,
     positionWalletKey,
-    setAccountFillsNotice,
+    setAccountFillsLoad,
   ])
 
   useEffect(() => {
@@ -4414,7 +4432,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     // account's single history/poll loop, not a request per widget.
     const applySnapshot = () => {
       const snapshot = getLighterPositionMarkersSnapshot(positionWallet)
-      replaceAccountFills(snapshot.fills, snapshot.error ?? snapshot.notice)
+      const message = snapshot.error ?? snapshot.notice
+      replaceAccountFills(
+        snapshot.fills,
+        message !== null
+          ? { status: 'message', message }
+          : snapshot.historyComplete
+            ? { status: 'complete' }
+            : ACCOUNT_FILLS_LOADING,
+      )
     }
     applySnapshot()
     return subscribeLighterPositionMarkers(positionWallet, applySnapshot)
@@ -4448,6 +4474,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       ),
     )
     accountMarkersByBucketRef.current = byBucket
+    setDrawnAccountMarkers({ fills: accountFills, any: visible.length > 0 })
   }, [
     accountFills,
     appearance,
@@ -5548,6 +5575,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const rollingVwapDistanceNotice = activeIndicators.includes('rolling-vwap-distance')
     ? rollingVwapDistanceWindowNotice(rollingVwapDistanceSettings, interval)
     : null
+  // Fills that are not drawn yet say nothing about an empty chart.
+  const accountFillsNotice =
+    positionMarkersEnabled && drawnAccountMarkers?.fills === accountFills
+      ? positionMarkersNotice(accountFillsLoad, drawnAccountMarkers.any)
+      : null
   const historyNotices = [
     ...indicatorHistoryNotices,
     ...(rollingVwapDistanceNotice === null ? [] : [rollingVwapDistanceNotice]),
