@@ -182,7 +182,7 @@ test('cream is a warm light palette with dark readable text and visible edges', 
   // Existing themes stay in the menu, and Cream is a radio item of the same menu.
   await page.getByRole('button', { name: 'Choose theme' }).click()
   const themeItems = page.getByRole('menuitemradio')
-  await expect(themeItems).toHaveCount(7)
+  await expect(themeItems).toHaveCount(17)
   await expect(themeItems).toHaveText([
     'Neutral',
     'Stone',
@@ -191,6 +191,16 @@ test('cream is a warm light palette with dark readable text and visible edges', 
     'Olive',
     'Black',
     'Cream',
+    'Salmon',
+    'Terminal',
+    'Crimson',
+    'Slate',
+    'Ledger',
+    'Atlas',
+    'Forecast',
+    'Vivid',
+    'Indigo',
+    'Print',
   ])
   await page.getByRole('menuitemradio', { name: 'Cream' }).click()
 

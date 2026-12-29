@@ -552,7 +552,8 @@ import type { WidgetInstanceProps } from '@/widgets/registry/types'
 import type { WidgetStreamConnectionState } from '@/widgets/stream/client'
 import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 import type { ServerEventMessage } from '@/widgets/stream/messages'
-import { activeAppearance, onThemeChange } from '@/themeStorage'
+import { chartFontFamily, onChartFontLoaded } from '@/lib/chartFont'
+import { activeBuiltInPalette, onThemeChange } from '@/themeStorage'
 import { withThemeDefaults } from '@/market/themeDefaultColors'
 import { resolveThemeCssColor } from '@/lib/resolveCssColor.ts'
 import {
@@ -599,10 +600,11 @@ function isTransparentResolvedColor(color: string): boolean {
 function readThemeColors() {
   const style = getComputedStyle(document.documentElement)
   // Shared theme token: dark palettes keep the previous transparent canvas (card shows through);
-  // Cream paints a distinctly darker cream chart pane than the page. No per-widget override.
+  // the other themes paint the color of their panels. No per-widget override.
   const background = resolveThemeCssColor(style.getPropertyValue('--chart-background'), 'transparent')
   return {
     background,
+    fontFamily: chartFontFamily(),
     // Full-strength text (`--foreground`) stays the source for the current price line and the
     // pane-separator hover highlight; it is no longer the axis/value label color.
     text: resolveThemeCssColor(style.getPropertyValue('--foreground'), '#d4d4d8'),
@@ -614,8 +616,8 @@ function readThemeColors() {
     ),
     // Actual backdrop behind the pane for the fixed RSI in-band contrast floor: the
     // chart's own `--chart-background` when it paints an opaque colour (Cream), else the
-    // card a transparent canvas shows through (every dark theme). It equals `--card` in
-    // all seven shipped themes, so this reads the real pane token instead of depending
+    // card a transparent canvas shows through. It equals `--card` in
+    // every shipped theme, so this reads the real pane token instead of depending
     // on that coincidence.
     paneBackground: isTransparentResolvedColor(background)
       ? resolveThemeCssColor(
@@ -2890,19 +2892,19 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
   useEffect(() => onThemeChange(applyThemeColors), [applyThemeColors])
 
-  /** Points beyond a level and position markers carry their own color, which a light theme changes. */
-  const appearance = useSyncExternalStore(onThemeChange, activeAppearance)
-  const shownAppearanceRef = useRef(appearance)
+  /** Points beyond a level and position markers carry their own color, which differs between palettes. */
+  const palette = useSyncExternalStore(onThemeChange, activeBuiltInPalette)
+  const shownPaletteRef = useRef(palette)
   useEffect(() => {
-    if (shownAppearanceRef.current === appearance) return
-    shownAppearanceRef.current = appearance
+    if (shownPaletteRef.current === palette) return
+    shownPaletteRef.current = palette
     const { rsi, rollingVwapDistance } = seriesRef.current ?? {}
     if (rsi) setRsiPaneHistoryData(rsi, candlesRef.current)
     if (rollingVwapDistance) {
       applyRollingVwapDistanceSettings(rollingVwapDistance, rollingVwapDistanceSettingsRef.current)
       recolorRollingVwapDistanceLine(rollingVwapDistance)
     }
-  }, [appearance])
+  }, [palette])
 
   const handleIntervalChange = useCallback(
     (next: CandleInterval) => {
@@ -4494,10 +4496,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     setDrawnAccountMarkers({ fills: accountFills, any: visible.length > 0 })
   }, [
     accountFills,
-    appearance,
     candleRangeRevision,
     chartReady,
     interval,
+    palette,
     positionMarkerSettings.size,
     positionMarkersEnabled,
   ])
@@ -5094,6 +5096,18 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       }
     })
   }, [])
+
+  useEffect(
+    () =>
+      onChartFontLoaded(() => {
+        const chart = chartRef.current
+        const fontFamily = chartFontFamily()
+        if (chart && chart.options().layout.fontFamily !== fontFamily) {
+          chart.applyOptions({ layout: { fontFamily } })
+        }
+      }),
+    [],
+  )
 
   useEffect(() => {
     const intervalLeaving = activeIntervalRef.current

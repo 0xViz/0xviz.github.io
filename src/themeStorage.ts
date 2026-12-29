@@ -1,7 +1,25 @@
 import { writeStorage } from './lib/browserStorage.ts'
 import { customThemeAppearance, customThemeTokens, findCustomTheme, type CustomThemeId, type CustomThemePalette } from './customThemes.ts'
 
-export const THEMES = ['neutral', 'stone', 'mauve', 'taupe', 'olive', 'black', 'cream'] as const
+export const THEMES = [
+  'neutral',
+  'stone',
+  'mauve',
+  'taupe',
+  'olive',
+  'black',
+  'cream',
+  'salmon',
+  'terminal',
+  'crimson',
+  'slate',
+  'ledger',
+  'atlas',
+  'forecast',
+  'vivid',
+  'indigo',
+  'print',
+] as const
 
 export type BuiltInTheme = (typeof THEMES)[number]
 
@@ -20,12 +38,22 @@ export const THEME_LABELS: Record<BuiltInTheme, string> = {
   olive: 'Olive',
   black: 'Black',
   cream: 'Cream',
+  salmon: 'Salmon',
+  terminal: 'Terminal',
+  crimson: 'Crimson',
+  slate: 'Slate',
+  ledger: 'Ledger',
+  atlas: 'Atlas',
+  forecast: 'Forecast',
+  vivid: 'Vivid',
+  indigo: 'Indigo',
+  print: 'Print',
 }
 
 /**
- * Every built-in palette except Cream is dark. `applyTheme` uses this to decide the
- * shadcn `.dark` variant class and the browser-native `color-scheme`, so Cream renders
- * shadcn's light component branches instead of dark fragments on a light surface.
+ * `applyTheme` uses this to decide the shadcn `.dark` variant class and the browser-native
+ * `color-scheme`, so a light theme renders shadcn's light component branches instead of dark
+ * fragments on a light surface.
  */
 export const THEME_APPEARANCES: Record<BuiltInTheme, ThemeAppearance> = {
   neutral: 'dark',
@@ -35,6 +63,16 @@ export const THEME_APPEARANCES: Record<BuiltInTheme, ThemeAppearance> = {
   olive: 'dark',
   black: 'dark',
   cream: 'light',
+  salmon: 'light',
+  terminal: 'dark',
+  crimson: 'light',
+  slate: 'light',
+  ledger: 'light',
+  atlas: 'light',
+  forecast: 'light',
+  vivid: 'dark',
+  indigo: 'light',
+  print: 'light',
 }
 
 export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
@@ -44,7 +82,7 @@ export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
 export const THEME_STORAGE_KEY = '0xdeck-theme'
 
 let current: Theme | null = null
-let appearance: ThemeAppearance | null = null
+let palette: BuiltInTheme | null = null
 let painted: string | null = null
 const themeListeners = new Set<() => void>()
 
@@ -53,18 +91,26 @@ export function activeTheme(): Theme {
   return (current ??= loadTheme())
 }
 
-/** Whether the palette on the page is light or dark, also while a custom one is being edited. */
-export function activeAppearance(): ThemeAppearance {
-  if (appearance === null) {
+/**
+ * The built-in theme a palette takes its market colors, chart defaults and fonts from. They must be
+ * readable, so a dark theme that was made light takes them from Cream, and the other way round.
+ */
+function builtInPalette(theme: BuiltInTheme, colors?: CustomThemePalette): BuiltInTheme {
+  if (!colors) return theme
+  const appearance = customThemeAppearance(colors)
+  if (THEME_APPEARANCES[theme] === appearance) return theme
+  return appearance === 'light' ? 'cream' : DEFAULT_THEME
+}
+
+/** The built-in palette on the page, also while a custom one based on it is being edited. */
+export function activeBuiltInPalette(): BuiltInTheme {
+  if (palette === null) {
     const theme = activeTheme()
     const custom = isBuiltInTheme(theme) ? undefined : findCustomTheme(theme)
-    appearance = isBuiltInTheme(theme)
-      ? THEME_APPEARANCES[theme]
-      : custom
-        ? customThemeAppearance(custom.colors)
-        : THEME_APPEARANCES[DEFAULT_THEME]
+    const base = isBuiltInTheme(theme) ? theme : custom?.base
+    palette = builtInPalette(isBuiltInTheme(base) ? base : DEFAULT_THEME, custom?.colors)
   }
-  return appearance
+  return palette
 }
 
 /** Runs after a new palette is on the page: another theme, or an edit of a custom one. */
@@ -76,15 +122,14 @@ export function onThemeChange(listener: () => void): () => void {
 }
 
 /** Puts a palette on the page. A custom one overrides the tokens of a built-in theme. */
-function paint(theme: BuiltInTheme, palette?: CustomThemePalette) {
+function paint(theme: BuiltInTheme, colors?: CustomThemePalette) {
   const root = document.documentElement
-  appearance = palette ? customThemeAppearance(palette) : THEME_APPEARANCES[theme]
+  palette = builtInPalette(theme, colors)
+  const appearance = THEME_APPEARANCES[palette]
 
-  // Market colors, radius and the other tokens that are not derived come from the built-in block.
-  // They must be readable, so a dark theme that was made light takes them from Cream.
-  root.dataset.theme =
-    THEME_APPEARANCES[theme] === appearance ? theme : appearance === 'light' ? 'cream' : DEFAULT_THEME
-  for (const [token, color] of Object.entries(customThemeTokens(palette))) {
+  // Market colors, radius, fonts and the other tokens that are not derived come from this block.
+  root.dataset.theme = palette
+  for (const [token, color] of Object.entries(customThemeTokens(colors))) {
     if (color === null) root.style.removeProperty(token)
     else root.style.setProperty(token, color)
   }
@@ -94,7 +139,7 @@ function paint(theme: BuiltInTheme, palette?: CustomThemePalette) {
   // Native widgets (scrollbars, form controls) follow the active palette too.
   root.style.colorScheme = appearance
 
-  const next = JSON.stringify([theme, palette])
+  const next = JSON.stringify([theme, colors])
   const changed = painted !== next
   painted = next
   return changed

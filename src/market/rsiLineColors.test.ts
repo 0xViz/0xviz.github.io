@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { RsiPoint } from './rsi.ts'
+import { THEME_APPEARANCES, type BuiltInTheme } from '../themeStorage.ts'
 import {
   MARKET_SEMANTIC_NEGATIVE_COLOR,
   MARKET_SEMANTIC_POSITIVE_COLOR,
@@ -42,7 +43,7 @@ const BLACK: RsiNeutralBandRenderContext = {
  * the fixed rule is pinned against the themes the app actually ships.
  */
 const SHIPPED_THEMES: ReadonlyArray<{
-  theme: string
+  theme: BuiltInTheme
   context: RsiNeutralBandRenderContext
 }> = [
   { theme: 'neutral', context: { backgroundColor: 'rgb(23, 23, 23)', foregroundColor: 'rgb(250, 250, 250)' } },
@@ -52,6 +53,16 @@ const SHIPPED_THEMES: ReadonlyArray<{
   { theme: 'olive', context: { backgroundColor: 'rgb(29, 29, 22)', foregroundColor: 'rgb(251, 251, 249)' } },
   { theme: 'black', context: BLACK },
   { theme: 'cream', context: CREAM },
+  { theme: 'salmon', context: { backgroundColor: 'rgb(255, 241, 229)', foregroundColor: 'rgb(38, 42, 43)' } },
+  { theme: 'terminal', context: { backgroundColor: 'rgb(11, 14, 20)', foregroundColor: 'rgb(230, 234, 240)' } },
+  { theme: 'crimson', context: { backgroundColor: 'rgb(255, 255, 255)', foregroundColor: 'rgb(18, 18, 18)' } },
+  { theme: 'slate', context: { backgroundColor: 'rgb(255, 255, 255)', foregroundColor: 'rgb(18, 18, 18)' } },
+  { theme: 'ledger', context: { backgroundColor: 'rgb(255, 255, 255)', foregroundColor: 'rgb(17, 17, 17)' } },
+  { theme: 'atlas', context: { backgroundColor: 'rgb(255, 255, 255)', foregroundColor: 'rgb(34, 41, 47)' } },
+  { theme: 'forecast', context: { backgroundColor: 'rgb(240, 240, 240)', foregroundColor: 'rgb(34, 34, 34)' } },
+  { theme: 'vivid', context: { backgroundColor: 'rgb(28, 28, 30)', foregroundColor: 'rgb(255, 255, 255)' } },
+  { theme: 'indigo', context: { backgroundColor: 'rgb(255, 255, 255)', foregroundColor: 'rgb(10, 37, 64)' } },
+  { theme: 'print', context: { backgroundColor: 'rgb(247, 244, 236)', foregroundColor: 'rgb(29, 29, 27)' } },
 ]
 
 function parseColor(value: string): { rgb: Rgb; alpha: number } {
@@ -166,7 +177,7 @@ describe('rsiNeutralBandLineColor', () => {
 
   it('leaves the dark themes on the plain faded presentation color', () => {
     for (const { theme, context } of SHIPPED_THEMES) {
-      if (theme === 'cream') continue
+      if (THEME_APPEARANCES[theme] === 'light') continue
       assert.equal(
         rsiNeutralBandLineColor('#D4D4D4', 100, context),
         'rgba(212, 212, 212, 0.45)',

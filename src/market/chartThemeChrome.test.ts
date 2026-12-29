@@ -13,6 +13,7 @@ const DARK = {
   background: 'transparent',
   text: 'rgb(250, 250, 250)',
   labelText: 'rgb(161, 161, 161)',
+  fontFamily: 'sans-serif',
 } satisfies ChartThemeChromeColors
 
 /** `--muted-foreground` resolved for the light `cream` theme. */
@@ -20,6 +21,7 @@ const CREAM = {
   background: '#fdf6e3',
   text: 'rgb(47, 36, 28)',
   labelText: 'rgb(103, 87, 75)',
+  fontFamily: 'sans-serif',
 } satisfies ChartThemeChromeColors
 
 /** Every series/plate option that would change a candle, price line or value plate. */

@@ -2,6 +2,17 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/inter';
+/* Fonts of single themes. The browser loads a font file only once a theme that uses it is shown. */
+@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/gelasio';
+@import '@fontsource-variable/libre-baskerville';
+@import '@fontsource-variable/lora';
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/source-serif-4';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -284,7 +295,7 @@ body,
   --font-sans: 'Inter Variable', sans-serif;
 }
 
-/* Warm light cream palette — the only light built-in theme.
+/* Warm light cream palette — the first light built-in theme.
    Literal original reference: workspace/header, panel/card shell and chart canvas are all #FDF6E3. */
 [data-theme='cream'] {
   --background: #fdf6e3;
@@ -330,8 +341,466 @@ body,
   --font-sans: 'Inter Variable', sans-serif;
 }
 
+/* Salmon: after the palette of Financial Times charts. */
+[data-theme='salmon'] {
+  --background: #fff1e5;
+  --foreground: #262a2b;
+  --card: #fff1e5;
+  --card-foreground: #262a2b;
+  --popover: #fff8f2;
+  --popover-foreground: #262a2b;
+  --primary: #990f3d;
+  --primary-foreground: #ffffff;
+  --secondary: #e5d9cf;
+  --secondary-foreground: #262a2b;
+  --muted: #f0e3d8;
+  --muted-foreground: #5c5c5a;
+  --accent: #f0e3d8;
+  --accent-foreground: #262a2b;
+  --border: #262a2b4d;
+  --input: #262a2b61;
+  --ring: #c26980;
+  --chart-background: #fff1e5;
+  --destructive: #c4161c;
+  --chart-1: #33302e;
+  --chart-2: #7d6a5a;
+  --chart-3: #0f5962;
+  --chart-4: #990f3d;
+  --chart-5: #97816f;
+  --radius: 0;
+  --sidebar: #fff1e5;
+  --sidebar-foreground: #262a2b;
+  --sidebar-primary: #990f3d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0e3d8;
+  --sidebar-accent-foreground: #262a2b;
+  --sidebar-border: #262a2b4d;
+  --sidebar-ring: #c26980;
+  --bid: #0f5962;
+  --ask: #5c5c5a;
+  --up: #0f5962;
+  --down: #990f3d;
+  --long: #0f5962;
+  --short: #990f3d;
+  --chart-glow: #990f3d1f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Libre Baskerville Variable', Georgia, serif;
+}
+
+/* Terminal: after the palette of Bloomberg terminal charts. */
+[data-theme='terminal'] {
+  --background: #0b0e14;
+  --foreground: #e6eaf0;
+  --card: #0b0e14;
+  --card-foreground: #e6eaf0;
+  --popover: #181b21;
+  --popover-foreground: #e6eaf0;
+  --primary: #f59e0b;
+  --primary-foreground: #171717;
+  --secondary: #2a2d33;
+  --secondary-foreground: #e6eaf0;
+  --muted: #21242a;
+  --muted-foreground: #93969c;
+  --accent: #21242a;
+  --accent-foreground: #e6eaf0;
+  --border: #e6eaf01a;
+  --input: #e6eaf026;
+  --ring: #97640f;
+  --chart-background: #0b0e14;
+  --destructive: #ff6b6b;
+  --chart-1: #f59e0b;
+  --chart-2: #22d3ee;
+  --chart-3: #35d39a;
+  --chart-4: #ff6b6b;
+  --chart-5: #7c8ba1;
+  --radius: 0;
+  --sidebar: #0b0e14;
+  --sidebar-foreground: #e6eaf0;
+  --sidebar-primary: #f59e0b;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #21242a;
+  --sidebar-accent-foreground: #e6eaf0;
+  --sidebar-border: #e6eaf01a;
+  --sidebar-ring: #97640f;
+  --bid: #35d39a;
+  --ask: #93969c;
+  --up: #35d39a;
+  --down: #ff6b6b;
+  --long: #35d39a;
+  --short: #ff6b6b;
+  --chart-glow: #f59e0b1f;
+  --font-sans: 'IBM Plex Mono', monospace;
+  --chart-font: 'IBM Plex Mono', monospace;
+}
+
+/* Crimson: after the palette of The Economist charts. */
+[data-theme='crimson'] {
+  --background: #ffffff;
+  --foreground: #121212;
+  --card: #ffffff;
+  --card-foreground: #121212;
+  --popover: #ffffff;
+  --popover-foreground: #121212;
+  --primary: #e3120b;
+  --primary-foreground: #ffffff;
+  --secondary: #e3e3e3;
+  --secondary-foreground: #121212;
+  --muted: #eeeeee;
+  --muted-foreground: #4d4d4d;
+  --accent: #eeeeee;
+  --accent-foreground: #121212;
+  --border: #1212124d;
+  --input: #12121261;
+  --ring: #e96f6b;
+  --chart-background: #ffffff;
+  --destructive: #c4161c;
+  --chart-1: #1f2a33;
+  --chart-2: #5e7382;
+  --chart-3: #006ba2;
+  --chart-4: #db444b;
+  --chart-5: #81919c;
+  --radius: 0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #121212;
+  --sidebar-primary: #e3120b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eeeeee;
+  --sidebar-accent-foreground: #121212;
+  --sidebar-border: #1212124d;
+  --sidebar-ring: #e96f6b;
+  --bid: #006ba2;
+  --ask: #4d4d4d;
+  --up: #006ba2;
+  --down: #d24148;
+  --long: #006ba2;
+  --short: #d24148;
+  --chart-glow: #e3120b1f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Source Serif 4 Variable', Georgia, serif;
+}
+
+/* Slate: after the palette of NYT Upshot charts. */
+[data-theme='slate'] {
+  --background: #ffffff;
+  --foreground: #121212;
+  --card: #ffffff;
+  --card-foreground: #121212;
+  --popover: #ffffff;
+  --popover-foreground: #121212;
+  --primary: #4d6f91;
+  --primary-foreground: #ffffff;
+  --secondary: #e3e3e3;
+  --secondary-foreground: #121212;
+  --muted: #eeeeee;
+  --muted-foreground: #4d4d4d;
+  --accent: #eeeeee;
+  --accent-foreground: #121212;
+  --border: #1212124d;
+  --input: #12121261;
+  --ring: #8496a8;
+  --chart-background: #ffffff;
+  --destructive: #c4161c;
+  --chart-1: #2b2b2b;
+  --chart-2: #686868;
+  --chart-3: #4d6f91;
+  --chart-4: #d96550;
+  --chart-5: #8c8c8c;
+  --radius: 0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #121212;
+  --sidebar-primary: #4d6f91;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eeeeee;
+  --sidebar-accent-foreground: #121212;
+  --sidebar-border: #1212124d;
+  --sidebar-ring: #8496a8;
+  --bid: #4d6f91;
+  --ask: #4d4d4d;
+  --up: #4d6f91;
+  --down: #bd5846;
+  --long: #4d6f91;
+  --short: #bd5846;
+  --chart-glow: #4d6f911f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Gelasio Variable', Georgia, serif;
+}
+
+/* Ledger: after the palette of Wall Street Journal charts. */
+[data-theme='ledger'] {
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #0274b6;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e2e2;
+  --secondary-foreground: #111111;
+  --muted: #eeeeee;
+  --muted-foreground: #4d4d4d;
+  --accent: #eeeeee;
+  --accent-foreground: #111111;
+  --border: #1111114d;
+  --input: #11111161;
+  --ring: #5d9bbe;
+  --chart-background: #ffffff;
+  --destructive: #c4161c;
+  --chart-1: #1c2b3a;
+  --chart-2: #757575;
+  --chart-3: #0274b6;
+  --chart-4: #c18b2e;
+  --chart-5: #8e8a80;
+  --radius: 0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #0274b6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eeeeee;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #1111114d;
+  --sidebar-ring: #5d9bbe;
+  --bid: #0274b6;
+  --ask: #4d4d4d;
+  --up: #0274b6;
+  --down: #996f25;
+  --long: #0274b6;
+  --short: #996f25;
+  --chart-glow: #0274b61f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Newsreader Variable', Georgia, serif;
+}
+
+/* Atlas: after the palette of Our World in Data charts. */
+[data-theme='atlas'] {
+  --background: #f8fafc;
+  --foreground: #22292f;
+  --card: #ffffff;
+  --card-foreground: #22292f;
+  --popover: #ffffff;
+  --popover-foreground: #22292f;
+  --primary: #00857c;
+  --primary-foreground: #ffffff;
+  --secondary: #dee1e3;
+  --secondary-foreground: #22292f;
+  --muted: #f0f0f0;
+  --muted-foreground: #595f63;
+  --accent: #f0f0f0;
+  --accent-foreground: #22292f;
+  --border: #22292f4d;
+  --input: #22292f61;
+  --ring: #5aa09b;
+  --chart-background: #ffffff;
+  --destructive: #c4161c;
+  --chart-1: #4c51a5;
+  --chart-2: #c96524;
+  --chart-3: #00857c;
+  --chart-4: #c0446d;
+  --chart-5: #8290a0;
+  --radius: 0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #22292f;
+  --sidebar-primary: #00857c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f0f0;
+  --sidebar-accent-foreground: #22292f;
+  --sidebar-border: #22292f4d;
+  --sidebar-ring: #5aa09b;
+  --bid: #00857c;
+  --ask: #595f63;
+  --up: #00857c;
+  --down: #c0446d;
+  --long: #00857c;
+  --short: #c0446d;
+  --chart-glow: #00857c1f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Playfair Display Variable', Georgia, serif;
+}
+
+/* Forecast: after the palette of FiveThirtyEight charts. */
+[data-theme='forecast'] {
+  --background: #f0f0f0;
+  --foreground: #222222;
+  --card: #f0f0f0;
+  --card-foreground: #222222;
+  --popover: #f8f8f8;
+  --popover-foreground: #222222;
+  --primary: #f74d2f;
+  --primary-foreground: #171717;
+  --secondary: #d7d7d7;
+  --secondary-foreground: #222222;
+  --muted: #e2e2e2;
+  --muted-foreground: #565656;
+  --accent: #e2e2e2;
+  --accent-foreground: #222222;
+  --border: #2222224d;
+  --input: #22222261;
+  --ring: #c67364;
+  --chart-background: #f0f0f0;
+  --destructive: #c4161c;
+  --chart-1: #3c3c3c;
+  --chart-2: #ae842b;
+  --chart-3: #008fd5;
+  --chart-4: #f74d2f;
+  --chart-5: #848484;
+  --radius: 0;
+  --sidebar: #f0f0f0;
+  --sidebar-foreground: #222222;
+  --sidebar-primary: #f74d2f;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #e2e2e2;
+  --sidebar-accent-foreground: #222222;
+  --sidebar-border: #2222224d;
+  --sidebar-ring: #c67364;
+  --bid: #0072aa;
+  --ask: #565656;
+  --up: #0072aa;
+  --down: #c53e25;
+  --long: #0072aa;
+  --short: #c53e25;
+  --chart-glow: #f74d2f1f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Archivo Variable', sans-serif;
+}
+
+/* Vivid: after the palette of Apple Health charts. */
+[data-theme='vivid'] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #1c1c1e;
+  --card-foreground: #ffffff;
+  --popover: #2a2a2c;
+  --popover-foreground: #ffffff;
+  --primary: #00f5ea;
+  --primary-foreground: #171717;
+  --secondary: #242424;
+  --secondary-foreground: #ffffff;
+  --muted: #333335;
+  --muted-foreground: #a9a9aa;
+  --accent: #333335;
+  --accent-foreground: #ffffff;
+  --border: #ffffff1a;
+  --input: #ffffff26;
+  --ring: #0b9e98;
+  --chart-background: #1c1c1e;
+  --destructive: #ff6b6b;
+  --chart-1: #00f5ea;
+  --chart-2: #9a9aa0;
+  --chart-3: #92e82a;
+  --chart-4: #fa114f;
+  --chart-5: #76767c;
+  --radius: 0;
+  --sidebar: #1c1c1e;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #00f5ea;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #333335;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #ffffff1a;
+  --sidebar-ring: #0b9e98;
+  --bid: #92e82a;
+  --ask: #a9a9aa;
+  --up: #92e82a;
+  --down: #fb2961;
+  --long: #92e82a;
+  --short: #fb2961;
+  --chart-glow: #00f5ea1f;
+  --font-sans: 'Inter Variable', sans-serif;
+}
+
+/* Indigo: after the palette of Stripe charts. */
+[data-theme='indigo'] {
+  --background: #f6f9fc;
+  --foreground: #0a2540;
+  --card: #ffffff;
+  --card-foreground: #0a2540;
+  --popover: #ffffff;
+  --popover-foreground: #0a2540;
+  --primary: #635bff;
+  --primary-foreground: #ffffff;
+  --secondary: #dae0e5;
+  --secondary-foreground: #0a2540;
+  --muted: #eef0f2;
+  --muted-foreground: #475c70;
+  --accent: #eef0f2;
+  --accent-foreground: #0a2540;
+  --border: #0a25404d;
+  --input: #0a254061;
+  --ring: #8e8ae0;
+  --chart-background: #ffffff;
+  --destructive: #c4161c;
+  --chart-1: #0a2540;
+  --chart-2: #3ca0bc;
+  --chart-3: #635bff;
+  --chart-4: #8792a2;
+  --chart-5: #9a86e0;
+  --radius: 0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0a2540;
+  --sidebar-primary: #635bff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0f2;
+  --sidebar-accent-foreground: #0a2540;
+  --sidebar-border: #0a25404d;
+  --sidebar-ring: #8e8ae0;
+  --bid: #0e7c4f;
+  --ask: #475c70;
+  --up: #0e7c4f;
+  --down: #c0264a;
+  --long: #0e7c4f;
+  --short: #c0264a;
+  --chart-glow: #635bff1f;
+  --font-sans: 'Inter Variable', sans-serif;
+}
+
+/* Print: after the palette of Monocle charts. */
+[data-theme='print'] {
+  --background: #f7f4ec;
+  --foreground: #1d1d1b;
+  --card: #f7f4ec;
+  --card-foreground: #1d1d1b;
+  --popover: #fbfaf6;
+  --popover-foreground: #1d1d1b;
+  --primary: #b28613;
+  --primary-foreground: #171717;
+  --secondary: #dddad3;
+  --secondary-foreground: #1d1d1b;
+  --muted: #e8e5dd;
+  --muted-foreground: #54534f;
+  --accent: #e8e5dd;
+  --accent-foreground: #1d1d1b;
+  --border: #1d1d1b4d;
+  --input: #1d1d1b61;
+  --ring: #a18b53;
+  --chart-background: #f7f4ec;
+  --destructive: #c4161c;
+  --chart-1: #1e1e1c;
+  --chart-2: #a67c12;
+  --chart-3: #315b49;
+  --chart-4: #b6533b;
+  --chart-5: #8c8676;
+  --radius: 0;
+  --sidebar: #f7f4ec;
+  --sidebar-foreground: #1d1d1b;
+  --sidebar-primary: #b28613;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #e8e5dd;
+  --sidebar-accent-foreground: #1d1d1b;
+  --sidebar-border: #1d1d1b4d;
+  --sidebar-ring: #a18b53;
+  --bid: #315b49;
+  --ask: #54534f;
+  --up: #315b49;
+  --down: #b4523a;
+  --long: #315b49;
+  --short: #b4523a;
+  --chart-glow: #b286131f;
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-title: 'Lora Variable', Georgia, serif;
+}
+
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-title, var(--font-sans));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
