@@ -202,3 +202,31 @@ test('the note controls share the panel header', async ({ page }) => {
   await page.mouse.up()
   await expect.poll(async () => (await panel.boundingBox())!.x).toBeGreaterThan(before.x + 40)
 })
+
+test('a panel narrowed as far as it goes keeps its controls and its width', async ({ page }) => {
+  await openNotes(page)
+  const panel = page.locator('[data-grid-panel]')
+  const storedWidth = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('0xdeck-workspace')!).workspaces[0].layout[0].w,
+    )
+  const box = (await panel.boundingBox())!
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 10 })
+  await page.mouse.up()
+  await expect.poll(storedWidth).toBe(5)
+
+  await page.reload()
+  await expect(textarea(page)).toHaveValue('# Alpha')
+  expect(await storedWidth()).toBe(5)
+  const narrow = (await panel.boundingBox())!
+  expect(narrow.width).toBeLessThan(200)
+  const header = page.locator('.panel-drag-handle')
+  for (const name of ['New note', 'Preview', 'Notes menu']) {
+    const control = (await header.getByRole('button', { name }).boundingBox())!
+    expect(control.x + control.width).toBeLessThanOrEqual(narrow.x + narrow.width)
+  }
+  await chooseInMenu(page, 'Beta')
+  await expect(textarea(page)).toHaveValue('# Beta')
+})
