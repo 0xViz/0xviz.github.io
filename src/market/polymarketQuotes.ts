@@ -14,7 +14,9 @@ const HEARTBEAT_MS = 9_000
 const MAX_SPREAD = 0.1
 
 /** In cents. `trade` only counts while the spread is too wide for a middle price. */
-export type PolymarketQuote = { kind: 'middle' | 'trade' | 'wide'; value: number }
+export type PolymarketQuote =
+  | { kind: 'middle' | 'wide'; value: number; bid: number; ask: number }
+  | { kind: 'trade'; value: number }
 
 export function polymarketQuotesChannel(tokenId: string): string {
   return `${POLYMARKET_QUOTES_PREFIX}${tokenId}`
@@ -62,7 +64,7 @@ export function parseUpMarket(markets: unknown): UpMarket | null {
 function quoteOf(bid: number, ask: number): PolymarketQuote | null {
   if (!(bid >= 0 && ask <= 1 && ask >= bid)) return null
   const kind = ask - bid > MAX_SPREAD ? 'wide' : 'middle'
-  return { kind, value: ((bid + ask) / 2) * 100 }
+  return { kind, value: ((bid + ask) / 2) * 100, bid: bid * 100, ask: ask * 100 }
 }
 
 /** `null` for every message without a price of `tokenId`. */
@@ -116,4 +118,23 @@ export function createPolymarketQuotesStream(
       parse: (data) => parsePolymarketQuote(data, tokenId),
     },
   })
+}
+
+export function parsePolymarketTarget(events: unknown): number | null {
+  const price = Array.isArray(events) ? Number(events[0]?.eventMetadata?.priceToBeat) : 0
+  return price > 0 ? price : null
+}
+
+/** Polymarket's servers keep an answer for 5 minutes, also one without the target. */
+const TARGET_CACHE_MS = 15_000
+
+/**
+ * The Chainlink price at `start`, which Up has to reach; `null` until Polymarket has it, about a
+ * minute into the round. `at` only makes the address new, so that an older answer is not repeated.
+ */
+export async function fetchPolymarketTarget(start: number): Promise<number | null> {
+  const at = Math.floor(Date.now() / TARGET_CACHE_MS)
+  return parsePolymarketTarget(
+    await getJson(`https://gamma-api.polymarket.com/events?slug=btc-updown-15m-${start}&at=${at}`),
+  )
 }

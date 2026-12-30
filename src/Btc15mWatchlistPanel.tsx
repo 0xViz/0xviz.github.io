@@ -1,0 +1,147 @@
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
+import { formatOdds } from '@/lib/polymarketRound'
+import { cn } from '@/lib/utils'
+import {
+  readWatchlist,
+  subscribeWatchlist,
+  WATCHLIST_ROWS,
+  type WatchlistReading,
+  type WatchlistRowId,
+} from '@/market/btc15mWatchlistFeed'
+import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
+import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
+import type { WidgetInstanceProps } from '@/widgets/registry/types'
+
+/** With a wider spread the middle says little. Outfox is often near 10¢, so the limit is above that. */
+const MAX_SPREAD = 20
+
+const MARKET_URLS: Record<WatchlistRowId, (start: number) => string> = {
+  polymarket: (start) => `https://polymarket.com/event/btc-updown-15m-${start}`,
+  lighter: (start) => `https://app.lighter.xyz/binary-options/btc-updown-15m-${start}`,
+  'outfox-chainlink': () => 'https://outfox.trade/',
+  'outfox-perp': () => 'https://outfox.trade/',
+  'outcome-mark': () => 'https://outcome.xyz/markets/crypto/out-btc-15m',
+}
+
+const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+/** The 15-minute BTC markets that are open now, one row each, with the time left in the header. */
+export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
+  const { start, rows } = useSyncExternalStore(subscribeWatchlist, readWatchlist, readWatchlist)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  const findHeaderSlot = useCallback(
+    (body: HTMLDivElement | null) =>
+      setHeaderSlot(body && document.getElementById(panelHeaderSlotId(panelId))),
+    [panelId],
+  )
+
+  const readings = Object.values(rows)
+  const isReady = readings.some(({ quote }) => quote !== null)
+  return (
+    <div ref={findHeaderSlot} className="@container h-full">
+      {headerSlot &&
+        createPortal(
+          <>
+            <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">BTC 15m</div>
+            {start > 0 && <PolymarketRoundCountdown start={start} />}
+          </>,
+          headerSlot,
+        )}
+      {isReady ? (
+        <Table className="text-xs tabular-nums">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent [&>th]:h-5 [&>th]:px-1 [&>th]:text-[11px] [&>th]:font-normal [&>th]:text-muted-foreground">
+              <TableHead>Market</TableHead>
+              <TableHead className="text-right">Up</TableHead>
+              <TableHead className="text-right">Down</TableHead>
+              <TableHead className="hidden text-right @min-[300px]:table-cell">Spread</TableHead>
+              <TableHead className="hidden text-right @min-[240px]:table-cell">Target</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {WATCHLIST_ROWS.map(({ id, name, detail }) => (
+              <WatchlistRow
+                key={id}
+                name={name}
+                detail={detail}
+                url={MARKET_URLS[id](start)}
+                reading={rows[id]}
+              />
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <WidgetDataStateView
+          className="min-h-0 justify-start py-0"
+          state={
+            readings.every(({ isMissing }) => isMissing)
+              ? { status: 'error', message: 'No market can be reached. Trying again…' }
+              : { status: 'loading' }
+          }
+        />
+      )}
+    </div>
+  )
+}
+
+function rowNote({ quote, live, isMissing }: WatchlistReading, hasPrice: boolean) {
+  if (!quote) return isMissing ? 'No open market for this round' : 'Loading'
+  if (!live) return 'Reconnecting'
+  return hasPrice ? undefined : 'Buyers and sellers are too far apart for a price'
+}
+
+function WatchlistRow({
+  name,
+  detail,
+  url,
+  reading,
+}: {
+  name: string
+  detail: string
+  url: string
+  reading: WatchlistReading
+}) {
+  const { quote, target, live } = reading
+  const spread = quote && quote.ask - quote.bid
+  const odds =
+    quote && quote.ask - quote.bid <= MAX_SPREAD ? formatOdds((quote.bid + quote.ask) / 2) : null
+  return (
+    <TableRow
+      title={rowNote(reading, odds !== null)}
+      className={cn('[&>td]:px-1 [&>td]:py-0.5', quote && !live && 'opacity-50')}
+    >
+      <TableCell className="w-full max-w-0">
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          title={`Open ${name} (${detail})`}
+          className="block truncate font-medium hover:underline"
+        >
+          {name}
+          <span className="block truncate text-[10px]/3 font-normal text-muted-foreground">
+            {detail}
+          </span>
+        </a>
+      </TableCell>
+      <TableCell className="text-right font-semibold text-win">{odds?.up ?? '–'}</TableCell>
+      <TableCell className="text-right font-semibold text-down">{odds?.down ?? '–'}</TableCell>
+      <TableCell className="hidden text-right text-muted-foreground @min-[300px]:table-cell">
+        {spread === null ? '–' : `${spread.toFixed(1)}¢`}
+      </TableCell>
+      <TableCell className="hidden text-right text-muted-foreground @min-[240px]:table-cell">
+        {target === null ? '–' : `$${targetFormat.format(target)}`}
+      </TableCell>
+    </TableRow>
+  )
+}

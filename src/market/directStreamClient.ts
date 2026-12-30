@@ -25,8 +25,8 @@ export type DirectStreamHandlers = SharedStreamHandlers<ServerMessage, WidgetStr
 
 export type DirectStreamSource<Payload> = {
   url: string
-  /** Sent once per connection, for exchanges that subscribe by message. */
-  subscribeMessage?: string
+  /** Sent once per connection, for exchanges that subscribe by message; a list is sent in order. */
+  subscribeMessage?: string | readonly string[]
   /**
    * Sent periodically on feeds that can be quiet for long stretches. With a
    * heartbeat any inbound message proves the link is alive; without one only a
@@ -98,7 +98,7 @@ export class DirectStreamClient<Payload>
 
     socket.addEventListener('open', () => {
       if (this.socket !== socket) return
-      if (subscribeMessage) socket.send(subscribeMessage)
+      for (const message of [subscribeMessage ?? []].flat()) socket.send(message)
       if (heartbeatMessage) this.armHeartbeat(socket, heartbeatMessage)
       if (!held || !resume) {
         this.markOpen()

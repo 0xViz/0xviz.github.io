@@ -1,3 +1,4 @@
+import { Btc15mWatchlistPanel } from '@/Btc15mWatchlistPanel'
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
 import { PolymarketOddsCardPanel } from '@/PolymarketOddsCardPanel'
 import { StatCardPanel } from '@/StatCardPanel'
@@ -106,6 +107,23 @@ export const WIDGET_REGISTRY = [
     },
     stateScope: 'instance',
     // Its Polymarket channel changes with every round (`polymarketOddsFeed.ts`).
+    data: { kind: 'none' },
+  },
+  {
+    id: 'btc-15m-watchlist',
+    title: 'BTC 15m Watchlist',
+    description: 'Polymarket, Lighter, Hyperliquid · Up and Down price, target',
+    component: Btc15mWatchlistPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 5, h: 9, minW: 5, minH: 9 },
+    openSize: { w: 10, h: 12 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    // Its channels change with every round (`btc15mWatchlistFeed.ts`).
     data: { kind: 'none' },
   },
 ] as const satisfies readonly WidgetDefinition[]
