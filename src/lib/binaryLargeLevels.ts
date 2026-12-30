@@ -33,13 +33,14 @@ export function nearestLargeLevels(
   })
 }
 
-/** The band reaches this far from the price on each side, as a part of it. */
-export const BAND_REACH = 0.02
+/** The band reaches this far from the price on each side, as a part of it: a round rarely moves further. */
+export const BAND_REACH = 0.01
 const BAND_STEPS = 40
 
 /**
  * How much is liquidated until the price has moved each step of the way to `BAND_REACH`, from 0 to
- * 1 of the larger side's total. It only grows, so the band is strongest at its ends.
+ * 1 of the larger side's total. A level already counts in part on the way to it, so the band gets
+ * stronger towards it instead of starting there. It only grows, so its ends are the strongest.
  */
 export function cumulativeLevels(
   /** Long positions have a positive size. */
@@ -56,10 +57,13 @@ export function cumulativeLevels(
     const step = Math.floor((Math.abs(at / price - 1) / BAND_REACH) * BAND_STEPS)
     if (step < BAND_STEPS) usd[side][step] += Math.abs(size) * at
   }
-  const sum = (values: number[]) => {
-    let total = 0
-    return values.map((value) => (total += value))
-  }
+  const sum = (values: number[]) =>
+    values.map((_, step) =>
+      values.reduce(
+        (total, value, at) => total + value * Math.min(1, (step + 1) / (at + 1)) ** 2,
+        0,
+      ),
+    )
   const totals = { long: sum(usd.long), short: sum(usd.short) }
   const highest = Math.max(1, totals.long[BAND_STEPS - 1], totals.short[BAND_STEPS - 1])
   return {

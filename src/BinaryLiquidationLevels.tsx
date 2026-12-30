@@ -231,9 +231,11 @@ function paintBand(
     const gradient = context.createLinearGradient(0, priceY, 0, end)
     gradient.addColorStop(0, rgbaFromResolvedCssColor(color, 0))
     amounts[side].forEach((amount, index, { length }) => {
-      // The square root keeps smaller amounts visible beside a large one.
-      const opacity = BAND_OPACITY * Math.sqrt(amount)
-      gradient.addColorStop((index + 1) / length, rgbaFromResolvedCssColor(color, opacity))
+      // Almost in proportion: a tenth of the USD has a sixth of the color, and is still seen.
+      gradient.addColorStop(
+        (index + 1) / length,
+        rgbaFromResolvedCssColor(color, BAND_OPACITY * amount ** 0.8),
+      )
     })
     context.fillStyle = gradient
     const left = width - LEVEL_BAND.right - LEVEL_BAND.width
@@ -260,9 +262,7 @@ function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
           isTop ? 'top-1' : 'bottom-1',
         )}
       >
-        {isTop ? '↑' : '↓'}
-        <span className="hidden @lg:inline"> {isTop ? 'Short' : 'Long'} liq</span> $
-        {price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · {signed(percent, 2)}% ·{' '}
+        ${price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · {signed(percent, 2)}% ·{' '}
         {formatLiquidationLevelsCumulativeUsd(usd)}
       </span>
     </div>
