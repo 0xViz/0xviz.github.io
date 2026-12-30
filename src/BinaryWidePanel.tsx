@@ -65,7 +65,7 @@ const MARK_REACH = { x: 12, y: 5 }
 /** Where the badges on the start and end line begin: a part of the chart's height, in pixels. */
 const BADGE_TOP = { part: 0.08, min: 8, max: 36 }
 /** The price and time at the line stand above those badges; a narrower chart has no room for them. */
-const READOUT = { top: 4, height: 18, minWidth: 300 }
+const READOUT = { top: 4, height: 18, minWidth: 300, gap: 6 }
 /** Moves Liveline's own readout out of the chart: it is there only while the pointer is. */
 const NO_TOOLTIP_Y = -100
 /** Between two badges, one above the other. */
@@ -90,6 +90,8 @@ type BinaryView = {
   hasRoundBand?: boolean
   /** The opening price leaves with the start of the round, instead of staying at the left edge. */
   openPriceLeaves?: boolean
+  /** Above the line at the live price stands only the time. */
+  hidesLivePrice?: boolean
   /** Polymarket's price of Yes stands at the live price. */
   hasYesPrice?: boolean
   /** Instead of `RANGE_MARGIN`. */
@@ -115,6 +117,7 @@ const ZOOM_VIEW: BinaryView = {
   hasHeaderRow: true,
   hasRoundBand: true,
   openPriceLeaves: true,
+  hidesLivePrice: true,
   hasYesPrice: true,
   // The line gets a fifth of the height, with 40 % free above and below it.
   rangeMargin: 2,
@@ -274,7 +277,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasBands, openPriceLeaves, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandlePinned, leftGap, hasBands, openPriceLeaves, hidesLivePrice = false, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -364,7 +367,7 @@ function BinaryChart({
   const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
   const formatValue = isWhole ? formatWhole : formatPrice
   const formatTime = past > 5 * 60 ? formatMinute : formatSecond
-  const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime })
+  const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime, hidesLivePrice })
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
     setWidth(next.w)
@@ -381,7 +384,7 @@ function BinaryChart({
   }, [placeBadges])
   useEffect(() => {
     latestStyle.current = style
-    latestReadout.current = { points, formatValue, formatTime }
+    latestReadout.current = { points, formatValue, formatTime, hidesLivePrice }
   })
   useEffect(() => {
     const canvas = area.current?.querySelector<HTMLCanvasElement>('canvas:not([data-levels])')
@@ -622,6 +625,8 @@ type ReadoutSource = {
   points: FeedPoint[]
   formatValue: (value: number) => string
   formatTime: (time: number) => string
+  /** Leaves out the price while the line is at the live one. */
+  hidesLivePrice: boolean
 }
 
 /** Writes the price and time at the line above it, inside the chart. */
@@ -629,7 +634,7 @@ function placeReadout(
   element: HTMLDivElement,
   layout: LivelineLayout,
   crosshair: ChartCrosshair | null,
-  { points, formatValue, formatTime }: ReadoutSource,
+  { points, formatValue, formatTime, hidesLivePrice }: ReadoutSource,
   style: BinaryChartStyle,
 ) {
   const { w, pad } = layout
@@ -638,7 +643,9 @@ function placeReadout(
     element.style.visibility = 'hidden'
     return
   }
-  const texts = [formatValue(value), `  ·  ${formatTime(crosshair.time)}`]
+  const time = formatTime(crosshair.time)
+  const isTimeOnly = crosshair.isLive && hidesLivePrice
+  const texts = isTimeOnly ? ['', time] : [formatValue(value), `  ·  ${time}`]
   texts.forEach((text, index) => {
     const part = element.children[index]
     // Runs every frame: most of them change nothing.
@@ -648,7 +655,12 @@ function placeReadout(
   // Not over a candle that always stands there.
   const candleX = style.isCandlePinned ? candleXAt(layout, style) : null
   const right = candleX === null ? w - pad.right : candleX - CANDLE_REACH - 4
-  const x = Math.max(pad.left + 4, Math.min(right - width, crosshair.x - width / 2))
+  let x = Math.max(pad.left + 4, Math.min(right - width, crosshair.x - width / 2))
+  // The line would run through its digits.
+  if (isTimeOnly) {
+    const beside = crosshair.x + READOUT.gap
+    x = beside + width <= right ? beside : crosshair.x - READOUT.gap - width
+  }
   element.style.visibility = 'visible'
   element.style.transform = `translate(${x}px, ${pad.top + READOUT.top}px)`
 }

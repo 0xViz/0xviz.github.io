@@ -14,10 +14,10 @@ const layout = {
 } as LivelineLayout
 
 test('the line follows the pointer over the past, and is at the live price otherwise', () => {
-  assert.deepEqual(crosshairAt(200, layout, NOW), { x: 200, time: NOW - 300 })
-  assert.deepEqual(crosshairAt(460, layout, NOW), { x: 460, time: NOW - 40 })
+  assert.deepEqual(crosshairAt(200, layout, NOW), { x: 200, time: NOW - 300, isLive: false })
+  assert.deepEqual(crosshairAt(460, layout, NOW), { x: 460, time: NOW - 40, isLive: false })
   for (const x of [null, 5, 498, 600, 990]) {
-    assert.deepEqual(crosshairAt(x, layout, NOW), { x: 500, time: NOW })
+    assert.deepEqual(crosshairAt(x, layout, NOW), { x: 500, time: NOW, isLive: true })
   }
 })
 

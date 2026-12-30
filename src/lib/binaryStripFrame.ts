@@ -5,7 +5,7 @@ import { ROUND_SECONDS } from './polymarketRound.ts'
 import { rgbaFromResolvedCssColor } from './resolveCssColor.ts'
 
 /** The moment whose values are shown. */
-export type ChartCrosshair = { x: number; time: number }
+export type ChartCrosshair = { x: number; time: number; isLive: boolean }
 
 /** Draws a frame from the layout and the top of the chart above. */
 export type StripPainter = (
@@ -30,10 +30,10 @@ export function crosshairAt(
   const liveX = toX(now)
   const isPast = pointerX !== null && pointerX >= pad.left && pointerX < liveX - LIVE_REACH
   if (!isPast || pointerX > right) {
-    return liveX >= pad.left && liveX <= right ? { x: liveX, time: now } : null
+    return liveX >= pad.left && liveX <= right ? { x: liveX, time: now, isLive: true } : null
   }
   const pixelsPerSecond = (liveX - toX(now - ROUND_SECONDS)) / ROUND_SECONDS
-  return { x: pointerX, time: now - (liveX - pointerX) / pixelsPerSecond }
+  return { x: pointerX, time: now - (liveX - pointerX) / pixelsPerSecond, isLive: false }
 }
 
 /** The value of a line at a time, between its points too. */
