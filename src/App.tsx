@@ -94,7 +94,7 @@ import {
   PANEL_STACK_STORAGE_KEY,
   panelsAbove,
   raisePanel,
-  savePanelStack,
+  savePanelStacks,
 } from './lib/panelStack'
 import {
   createScreenNavigationSequenceHandler,
@@ -423,15 +423,12 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
 
   const savePanelOrder = useCallback(
     (order: string[]) => {
-      // Closed panels keep their place as long as they can be reopened.
-      const closed = loadClosedPanels(activeWorkspaceId).map((panel) => panel.item.i)
-      const known = order.filter(
-        (id) => workspace.activePanels.includes(id) || closed.includes(id),
-      )
-      setPanelStacks((prev) => ({ ...prev, [activeWorkspaceId]: known }))
-      savePanelStack(activeWorkspaceId, known)
+      // Not read again: a drag must not parse storage, and other tabs' orders arrive as events.
+      const next = { ...panelStacks, [activeWorkspaceId]: order }
+      setPanelStacks(next)
+      savePanelStacks(next)
     },
-    [activeWorkspaceId, workspace.activePanels],
+    [activeWorkspaceId, panelStacks],
   )
 
   /** On top, or directly below the panels in `above`. */
@@ -566,8 +563,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     const state = store.workspaces.find((entry) => entry.id === store.activeWorkspaceId)?.state
     const item = state?.layouts.lg?.find((entry) => entry.i === panelId)
     if (item) rememberClosedPanel(store.activeWorkspaceId, item, state?.narrowLayouts)
-    // Reopening it finds its place between the others again.
-    savePanelOrder(completeStack(panelStack, workspace.activePanels))
+    // Closed panels keep their place as long as they can be reopened.
+    const closed = loadClosedPanels(activeWorkspaceId).map((panel) => panel.item.i)
+    savePanelOrder(
+      completeStack(panelStack, workspace.activePanels).filter(
+        (id) => workspace.activePanels.includes(id) || closed.includes(id),
+      ),
+    )
     setWorkspaces((prev) => {
       const next = updateWorkspaceState(
         prev,

@@ -6,7 +6,7 @@ import {
   PANEL_STACK_STORAGE_KEY,
   panelsAbove,
   raisePanel,
-  savePanelStack,
+  savePanelStacks,
 } from './panelStack.ts'
 
 describe('panel stack', () => {
@@ -40,9 +40,8 @@ describe('panel stack', () => {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original })
     })
 
-    it('saves each workspace on its own and survives damaged data', () => {
-      savePanelStack('ws-1', ['a', 'b'])
-      savePanelStack('ws-2', ['c'])
+    it('keeps every workspace and survives damaged data', () => {
+      savePanelStacks({ 'ws-1': ['a', 'b'], 'ws-2': ['c'] })
       assert.deepEqual(loadPanelStacks(), { 'ws-1': ['a', 'b'], 'ws-2': ['c'] })
       localStorage.setItem(PANEL_STACK_STORAGE_KEY, '{"ws-1":["a",3,"a"],"ws-2":"x"}')
       assert.deepEqual(loadPanelStacks(), { 'ws-1': ['a'] })

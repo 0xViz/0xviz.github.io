@@ -40,10 +40,6 @@ export function loadPanelStacks(): PanelStacks {
   }
 }
 
-/** Writes one workspace and leaves the others as another tab may have stored them. */
-export function savePanelStack(workspaceId: string, order: string[]): void {
-  writeStorage(
-    PANEL_STACK_STORAGE_KEY,
-    JSON.stringify({ ...loadPanelStacks(), [workspaceId]: order }),
-  )
+export function savePanelStacks(stacks: PanelStacks): void {
+  writeStorage(PANEL_STACK_STORAGE_KEY, JSON.stringify(stacks))
 }
