@@ -13,7 +13,7 @@ import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { candleXAt, paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import { candleXAt, paintBinaryChart, PINNED_GAP, type BinaryChartStyle } from '@/lib/binaryChartPaint'
 import {
   currentReference,
   fillGaps,
@@ -68,7 +68,7 @@ type BinaryView = {
   /** Seconds before and after the live price. */
   past: number
   ahead: number
-  /** The candle of the round stands near the right edge, not on the end line. */
+  /** The candle of the round stands near the right edge, not on the end line; as much is free at the left. */
   isCandlePinned: boolean
   /** The nearest liquidation level on each side stands at the chart's edge while it is out of view. */
   hasEdgeLevels: boolean
@@ -82,7 +82,8 @@ function wideView(windowSecs: number): BinaryView {
 }
 
 const ZOOM_VIEW: BinaryView = {
-  past: 2.5 * 60,
+  // The free tenth at the left stands for another 30 seconds, so the live price is in the middle.
+  past: 2 * 60,
   ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
@@ -227,6 +228,8 @@ function BinaryChart({
     // A strip that is off keeps the height it had.
     if (isDone) chartPaneHeightsStore.set(panelId, { ...savedHeights, ...next })
   }
+  /** Of the chart with its price axis. */
+  const [width, setWidth] = useState(0)
   const area = useRef<HTMLDivElement>(null)
   const dotBadge = useRef<HTMLDivElement>(null)
   const openBadge = useRef<HTMLDivElement>(null)
@@ -273,7 +276,7 @@ function BinaryChart({
       const open = openBadge.current
       if (open) {
         const x = toX(latestStyle.current.roundStart)
-        if (x < 0) place(open, 'none', 0)
+        if (x < pad.left) place(open, 'none', 0)
         // Outside the round, unless the panel ends there.
         else place(open, x < open.offsetWidth ? 'right' : 'left', x)
       }
@@ -303,6 +306,7 @@ function BinaryChart({
   const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime })
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
+    setWidth(next.w)
     placeBadges(next)
     const crosshair = crosshairAt(pointerX.current, next)
     if (line.current) {
@@ -427,7 +431,10 @@ function BinaryChart({
           data={points}
           value={price}
           window={past + ahead}
-          padding={{ right: axisWidth }}
+          padding={{
+            right: axisWidth,
+            ...(isCandlePinned && width > 0 && { left: PINNED_GAP * (width - axisWidth) }),
+          }}
           tailSecs={ahead}
           rangeMargin={RANGE_MARGIN}
           onLayout={keepLayout}
