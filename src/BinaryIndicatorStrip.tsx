@@ -3,7 +3,13 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BinaryStripLabel } from '@/BinaryStripLabel'
 import type { BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import type { FeedPoint, RoundMinute } from '@/lib/binaryRound'
-import { STRIP_EDGE, stripFrame, type StripPainter } from '@/lib/binaryStripFrame'
+import {
+  STRIP_EDGE,
+  stripFrame,
+  valueAt,
+  type ChartCrosshair,
+  type StripPainter,
+} from '@/lib/binaryStripFrame'
 import type { StripIndicator } from '@/lib/binaryStrips'
 import { rgbaFromResolvedCssColor } from '@/lib/resolveCssColor'
 import { lineChartStrokeDashPattern } from '@/market/lineChartStroke'
@@ -41,8 +47,8 @@ export function BinaryIndicatorStrip({
   })
   useEffect(
     () =>
-      addPainter((layout, chartTop) => {
-        if (canvas.current) paintStrip(canvas.current, layout, chartTop, latest.current)
+      addPainter((layout, chartTop, crosshair) => {
+        if (canvas.current) paintStrip(canvas.current, layout, chartTop, crosshair, latest.current)
       }),
     [addPainter],
   )
@@ -62,6 +68,7 @@ function paintStrip(
   canvas: HTMLCanvasElement,
   layout: LivelineLayout,
   chartTop: number,
+  crosshair: ChartCrosshair | null,
   { indicator, points, start, colors }: {
     indicator: StripIndicator
     points: FeedPoint[]
@@ -71,7 +78,7 @@ function paintStrip(
 ) {
   const frame = stripFrame(canvas, layout, chartTop, start, colors)
   if (!frame) return
-  const { context, height, left, right, level } = frame
+  const { context, height, left, right, level, readout } = frame
 
   const { upper, lower, formatLevel, line, glow } = indicator
   // The whole line stays in view, however far it is beyond a level.
@@ -141,10 +148,19 @@ function paintStrip(
   }
   context.setLineDash([])
   if (!last) return
-  const [x, y] = place(last)
-  context.beginPath()
-  context.arc(x, y, 2.5, 0, 2 * Math.PI)
-  context.fillStyle =
-    last.value >= upper ? colors.up : last.value <= lower ? colors.down : isDefault ? colors.muted : lineColor
-  context.fill()
+  const drawDot = (x: number, value: number, radius: number) => {
+    context.beginPath()
+    context.arc(x, toY(value), radius, 0, 2 * Math.PI)
+    context.fillStyle =
+      value >= upper ? colors.up : value <= lower ? colors.down : isDefault ? colors.muted : lineColor
+    context.fill()
+  }
+  drawDot(place(last)[0], last.value, 2.5)
+  const value = crosshair && valueAt(points, crosshair.time)
+  if (!crosshair || value === null) return
+  context.save()
+  context.globalAlpha = crosshair.opacity
+  drawDot(crosshair.x, value, 3)
+  context.restore()
+  readout(crosshair, [{ text: indicator.format(value), color: colors.text }])
 }
