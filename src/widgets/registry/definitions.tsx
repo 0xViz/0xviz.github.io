@@ -198,7 +198,7 @@ export const WIDGET_REGISTRY = [
     component: CountdownPosterPanel,
     hideHeaderTitle: true,
     grid: { x: 0, y: 0, w: 2, h: 6, minW: 2, minH: 6 },
-    openSize: { w: 8, h: 23 },
+    openSize: { w: 3, h: 9 },
     headerSettings: {
       interval: false,
       indicators: false,

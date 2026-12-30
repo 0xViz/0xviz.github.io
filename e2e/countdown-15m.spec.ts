@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 const SIZES = [
-  { i: 'countdown-15m-open01', x: 0, y: 0, w: 8, h: 23 },
+  { i: 'countdown-15m-large1', x: 0, y: 0, w: 8, h: 23 },
   { i: 'countdown-15m-wide01', x: 9, y: 0, w: 14, h: 12 },
   { i: 'countdown-15m-tall01', x: 23, y: 0, w: 6, h: 24 },
   { i: 'countdown-15m-mini01', x: 29, y: 0, w: 4, h: 6 },
+  // The size it opens with.
+  { i: 'countdown-15m-open01', x: 15, y: 19, w: 3, h: 9 },
   { i: 'countdown-15m-flat01', x: 9, y: 12, w: 14, h: 6 },
   { i: 'countdown-15m-three1', x: 33, y: 0, w: 3, h: 14 },
   { i: 'countdown-15m-three2', x: 33, y: 14, w: 3, h: 6 },
