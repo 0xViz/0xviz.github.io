@@ -76,7 +76,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
       // `bbo` stays silent until the best price changes.
       if (type !== 'l2Book') return
       const isYes = String(coin).endsWith('0')
-      const levels = [[{ px: isYes ? '0.55' : '0.43' }], []]
+      const levels = [[{ px: isYes ? '0.55' : round() ? '0.47' : '0.43' }], []]
       socket.send(JSON.stringify({ channel: 'l2Book', data: { coin, time: 1, levels } }))
     })
   })
@@ -95,13 +95,14 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   const panel = page.locator(`[data-grid-panel="${ID}"]`)
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
-  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢10.3K–')
+  await expect(row('Polymarket')).toContainText('63¢37¢102.0¢10.3K–')
   for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
-  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢10.3K$48,156')
+  await expect(row('Polymarket')).toContainText('63¢37¢102.0¢10.3K$48,156')
   await expect(row('Polymarket').getByTitle('$48,156.19')).toBeVisible()
   await expect(row('Polymarket').getByTitle('10,278 contracts')).toBeVisible()
   // The No bid of 43¢ is an offer of Yes at 57¢.
-  await expect(row('Outcome')).toContainText('56¢44¢2.0¢504$48,189')
+  await expect(row('Outcome')).toContainText('56¢44¢102.0¢504$48,189')
+  await expect(row('Outcome').getByText('102.0¢')).toHaveClass(/text-muted-foreground/)
   await expect(row('Lighter')).toContainText('–––––')
   // One point every 10 seconds makes a line; without prices there is none.
   await expect(row('Polymarket').locator('svg')).toHaveClass(/text-win/)
@@ -115,8 +116,10 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   now += 301
   await page.clock.fastForward(301_000)
-  await expect(row('Lighter')).toContainText('41¢59¢2.0¢5$48,301')
-  await expect(row('Outcome')).toContainText('56¢44¢')
+  await expect(row('Lighter')).toContainText('41¢59¢102.0¢5$48,301')
+  // The bids of 55¢ and 47¢ make a pair cheaper than the 100¢ it pays.
+  await expect(row('Outcome')).toContainText('54¢46¢98.0¢')
+  await expect(row('Outcome').getByText('98.0¢')).toHaveClass(/text-win/)
   // The line of the last round is gone.
   await expect(row('Lighter').locator('svg')).toHaveCount(0)
   for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
