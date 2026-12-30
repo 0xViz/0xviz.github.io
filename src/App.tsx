@@ -27,6 +27,7 @@ import {
   WORKSPACE_STORAGE_KEY,
   appendPanel,
   appendPanelClone,
+  appendPanelNear,
   arrangeLayout,
   createWorkspace,
   deleteWorkspace,
@@ -539,13 +540,10 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         const next = updateWorkspaceState(
           prev,
           prev.activeWorkspaceId,
-          (state) => {
-            const near =
-              fromY === undefined
-                ? undefined
-                : state.layouts.lg?.find((item) => item.i === nearPanelId)
-            return appendPanel(state, instance.id, near ?? fromY) ?? state
-          },
+          (state) =>
+            (nearPanelId
+              ? appendPanelNear(state, instance.id, nearPanelId, breakpoint)
+              : appendPanel(state, instance.id, fromY)) ?? state,
         )
         if (next === prev) return prev
         trySaveWorkspaces(next)

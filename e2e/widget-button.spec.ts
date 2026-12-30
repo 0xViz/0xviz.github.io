@@ -130,3 +130,24 @@ test('the gallery fits a phone', async ({ page }) => {
   await gallery(page).getByRole('option', { name: 'Stat Card' }).click()
   await expect(page.locator('[data-grid-panel^="stat-card-"]')).toBeInViewport({ ratio: 1 })
 })
+
+test('in a window of medium width the widget opens in the closest gap', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await open(page, [BUTTON, { i: 'market-times-ccc333', x: 0, y: 12, w: 10, h: 18 }])
+  const at = (await button(page).boundingBox())!
+  await button(page).click()
+  await gallery(page).getByRole('option', { name: 'BTC 15m Odds' }).click()
+  const card = page.locator('[data-grid-panel^="polymarket-odds-card-"]')
+  await expect(card).toBeInViewport({ ratio: 1 })
+  // Market Times fills the rows right below the button, so the closest gap is below it.
+  const others = page.locator('[data-grid-panel^="market-times-"]')
+  const [box, other] = [(await card.boundingBox())!, (await others.boundingBox())!]
+  const overlaps =
+    box.x < other.x + other.width && other.x < box.x + box.width &&
+    box.y < other.y + other.height && other.y < box.y + box.height
+  expect(overlaps).toBe(false)
+  expect(box.width).toBeLessThan(400)
+  await page.reload()
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(box.y, 0)
+  expect((await button(page).boundingBox())!.y).toBeCloseTo(at.y, 0)
+})
