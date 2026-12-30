@@ -3,6 +3,9 @@
 /** Smaller levels are left out: the nearest one is often worth a few dollars. */
 const LARGE_LEVEL_USD = 100_000
 
+/** How far from the price a level is looked for, as a part of it. */
+export const LEVEL_REACH = 0.1
+
 export type LargeLevel = { side: 'long' | 'short'; price: number; usd: number }
 
 /** The price nearest to the current one, on each side, where at least `LARGE_LEVEL_USD` is liquidated. */

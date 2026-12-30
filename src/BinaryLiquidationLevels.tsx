@@ -1,10 +1,11 @@
 import type { LivelineLayout } from 'liveline'
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { BandDistance } from '@/BandDistance'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { bandPlaces, CANDLE_REACH, candleXAt } from '@/lib/binaryChartPaint'
 import {
   bandPart,
+  LEVEL_REACH,
   nearestDistances,
-  type LevelDistance,
 } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
@@ -61,9 +62,6 @@ const BANDS = [
   { name: 'SL', above: 'short', below: 'long' },
   { name: 'TP', above: 'long', below: 'short' },
 ] as const
-
-/** How far from the price a level is looked for, as a part of it. */
-const LEVEL_REACH = 0.1
 
 /** The note on the connection needs this many pixels. */
 const NOTE_WIDTH = 145
@@ -316,35 +314,6 @@ function bandBooks(price: number) {
     tpslLevelsFeed.index('take_profits'),
   ].map((index) =>
     index.iterateRange(price * (1 - LEVEL_REACH), price * (1 + LEVEL_REACH)),
-  )
-}
-
-/** Distance and size of the nearest large level. A thin band has no room for the signs. */
-function BandDistance({
-  level,
-  isThin,
-  style,
-}: {
-  level: LevelDistance | null
-  isThin: boolean
-  style: CSSProperties
-}) {
-  if (!level) return null
-  const { percent, usd } = level
-  const amount = usd >= 999_500 ? `${(usd / 1e6).toFixed(1)}M` : `${Math.round(usd / 1000)}K`
-  return (
-    <span
-      style={style}
-      className={cn(
-        // The bars of the levels can run behind it.
-        'absolute inset-x-0 whitespace-nowrap text-foreground [-webkit-text-stroke:2px_var(--card)] [paint-order:stroke_fill]',
-        isThin ? 'text-[8px]/3' : 'text-[11px]/4',
-      )}
-    >
-      {isThin ? Math.abs(percent).toFixed(1) : signed(percent, 2)}%
-      <br />
-      {isThin ? amount : `$${amount}`}
-    </span>
   )
 }
 

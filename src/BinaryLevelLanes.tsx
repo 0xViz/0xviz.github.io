@@ -1,8 +1,10 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { BandDistance } from '@/BandDistance'
 import type { LevelPointer } from '@/BinaryLiquidationLevels'
 import { bandPlaces } from '@/lib/binaryChartPaint'
 import { LANE_FLOOR_USD, laneRows, laneStep, laneStrength, paintLane, type LaneRow } from '@/lib/binaryLevelLanes'
+import { LEVEL_REACH, nearestDistances } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { formatLiquidationLevelsCumulativeUsd } from '@/market/liquidationLevelsCumulative'
 import { liquidationLevelsFeed } from '@/market/liquidationLevelsFeed'
@@ -21,7 +23,14 @@ const LANES = [
 ] as const
 const TAKE_PROFITS = 0
 
-type Lanes = { places: ReturnType<typeof bandPlaces>; bottom: number; stale: boolean[] }
+type Lanes = {
+  places: ReturnType<typeof bandPlaces>
+  top: number
+  bottom: number
+  /** The nearest large level of each lane, also out of view. */
+  distances: ReturnType<typeof nearestDistances>[]
+  stale: boolean[]
+}
 
 type Hovered = { title: string; row: LaneRow; right: number; y: number }
 
@@ -89,7 +98,13 @@ export function BinaryLevelLanes({
           { isDashed, opacity: stale[index] ? 0.4 : 1 },
         )
       })
-      setLanes({ places, bottom: h - pad.bottom, stale })
+      const distances = laneBooks().map((book) =>
+        nearestDistances(
+          book.iterateRange(price * (1 - LEVEL_REACH), price * (1 + LEVEL_REACH)),
+          price,
+        ),
+      )
+      setLanes({ places, top: pad.top, bottom: h - pad.bottom, distances, stale })
 
       const lane = at
         ? places.findIndex(({ left, width }) => at.x >= left && at.x <= left + width)
@@ -107,16 +122,28 @@ export function BinaryLevelLanes({
     <>
       <canvas ref={canvas} data-levels data-level-lanes className="pointer-events-none absolute left-0" />
       {lanes?.places.map(({ left, width }, index) => (
-        <span
+        <div
           key={LANES[index].name}
           data-band={LANES[index].name}
           data-stale={lanes.stale[index]}
           title={`${LANES[index].title} · Hyperliquid data`}
-          style={{ left, width }}
-          className="pointer-events-none absolute top-0 z-10 text-center text-[9px]/3 font-medium text-muted-foreground data-[stale=true]:opacity-40"
+          style={{ left, width, height: lanes.bottom }}
+          className="pointer-events-none absolute top-0 z-10 text-center font-medium tabular-nums data-[stale=true]:opacity-40"
         >
-          {LANES[index].name}
-        </span>
+          <span className="block text-[9px]/3 text-muted-foreground">{LANES[index].name}</span>
+          <BandDistance
+            level={lanes.distances[index].above}
+            isThin={width < 30}
+            hasGround
+            style={{ top: lanes.top + 2 }}
+          />
+          <BandDistance
+            level={lanes.distances[index].below}
+            isThin={width < 30}
+            hasGround
+            style={{ bottom: 2 }}
+          />
+        </div>
       ))}
       {hovered && <LaneReadout {...hovered} />}
     </>
@@ -146,11 +173,15 @@ function readBooks({ h, pad, toY }: LivelineLayout, price: number) {
   // Whole rows, so that the outermost ones do not grow and shrink.
   const low = Math.floor(toPrice(h - pad.bottom + height / 2) / step) * step
   const high = Math.ceil(toPrice(pad.top - height / 2) / step) * step
+  return laneBooks().map((index) => laneRows(index.iterateRange(low, high), price, step))
+}
+
+function laneBooks() {
   return [
     tpslLevelsFeed.index('take_profits'),
     liquidationLevelsFeed.index(),
     tpslLevelsFeed.index('stop_losses'),
-  ].map((index) => laneRows(index.iterateRange(low, high), price, step))
+  ]
 }
 
 function prepare(
