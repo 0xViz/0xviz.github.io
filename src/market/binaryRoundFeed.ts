@@ -25,12 +25,19 @@ import {
   type MarketCandle,
   type MarketExchange,
 } from '@/market/types'
+import {
+  HYPERLIQUID_ROUND_POINTS_KEY,
+  loadRoundPoints,
+  saveRoundPoints,
+} from '@/market/savedRoundPoints'
 import type { WidgetStreamConnectionState } from '@/widgets/stream/client'
 import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 
 const CANDLES_RETRY_MS = 5_000
 /** Trades arrive in bursts; the chart animates between these updates anyway. */
 const PUBLISH_MS = 200
+/** A reload saves too; this is for a browser that ends without a word. */
+const SAVE_MS = 10_000
 
 export type BinaryRoundReading = {
   feed: RoundFeed
@@ -42,6 +49,8 @@ type FeedSource = {
   fetchCandles: (interval: '1m', startMs: number, endMs: number) => Promise<MarketCandle[]>
   /** Missing where the exchange has no past trades; the minute candles then stand in for them. */
   fetchTradesSince?: (from: number, onTrades: (trades: PerpTrade[]) => void) => Promise<void>
+  /** Where the received prices are kept for the next visit, if they cannot be read again. */
+  savedPointsKey?: string
 }
 
 const SOURCES: Record<MarketExchange, FeedSource> = {
@@ -53,6 +62,7 @@ const SOURCES: Record<MarketExchange, FeedSource> = {
   hyperliquid: {
     tradesChannel: HYPERLIQUID_TRADES_CHANNEL,
     fetchCandles: fetchHyperliquidKlinesRange,
+    savedPointsKey: HYPERLIQUID_ROUND_POINTS_KEY,
   },
 }
 
@@ -63,6 +73,7 @@ function createRoundFeed(exchange: MarketExchange) {
   let candlesRequestedAt = 0
   let publishTimer: ReturnType<typeof setTimeout> | null = null
   let unsubscribe: (() => void) | null = null
+  let savedAt = 0
   const listeners = new Set<() => void>()
   /** One-minute candles each open widget needs. */
   const minuteNeeds = new Set<{ count: number }>()
@@ -86,8 +97,16 @@ function createRoundFeed(exchange: MarketExchange) {
       ) {
         loadCandles()
       }
+      if (unsubscribe && Date.now() - savedAt >= SAVE_MS) savePoints()
       show({ ...reading, feed })
     }, PUBLISH_MS)
+  }
+
+  function savePoints() {
+    // Without a price this visit has added nothing to what is stored.
+    if (!source.savedPointsKey || feed.price === null) return
+    savedAt = Date.now()
+    saveRoundPoints(source.savedPointsKey, feed.points)
   }
 
   function loadCandles() {
@@ -113,6 +132,12 @@ function createRoundFeed(exchange: MarketExchange) {
   }
 
   function connect() {
+    if (source.savedPointsKey) {
+      if (feed.points.length === 0) {
+        feed = { ...feed, points: loadRoundPoints(source.savedPointsKey, Date.now() / 1000) }
+      }
+      window.addEventListener('pagehide', savePoints)
+    }
     const stopTrades = subscribeWidgetStream(source.tradesChannel, {
       onStateChange: (connection) => {
         show({ ...reading, connection })
@@ -141,6 +166,8 @@ function createRoundFeed(exchange: MarketExchange) {
     unsubscribe = () => {
       stopTrades()
       stopMinutes()
+      window.removeEventListener('pagehide', savePoints)
+      savePoints()
     }
   }
 

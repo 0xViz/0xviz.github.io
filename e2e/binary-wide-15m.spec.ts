@@ -131,6 +131,31 @@ test('the price can come from Hyperliquid, and the widget keeps that', async ({ 
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
 
+test('a reload keeps the prices Hyperliquid has sent', async ({ page }) => {
+  await mockBinance(page)
+  const hyperliquid = await mockHyperliquid(page)
+  await mockLiquidations(page)
+  await page.addInitScript((id) => {
+    localStorage.setItem('0xdeck-widget-binary-wide-settings', JSON.stringify({ [id]: { exchange: 'hyperliquid' } }))
+  }, WIDE)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('$49,020.0')
+  await page.waitForTimeout(1100)
+  hyperliquid.at(-1)!.send(hyperliquidTrades(['49033']))
+  await expect(panel).toContainText('$49,033.0')
+  await page.reload()
+  await expect(panel).toContainText('$49,020.0')
+  await page.reload()
+  await expect(panel).toContainText('$49,020.0')
+  // Still there after the second visit has saved its own prices.
+  const saved = await page.evaluate(() => localStorage.getItem('0xdeck-hyperliquid-round-points'))
+  const prices = (JSON.parse(saved!) as [number, number][]).map(([, price]) => price)
+  expect(prices).toContain(49033)
+  // The first price of every visit's opening message.
+  expect(prices.filter((price) => price === 49015).length).toBeGreaterThan(1)
+})
+
 test('the exchange can be changed while the other one cannot be reached', async ({ page }) => {
   await mockBinance(page)
   await page.routeWebSocket(/fstream\.binance\.com/, (socket) => socket.close())
