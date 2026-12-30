@@ -9,7 +9,7 @@ import { HYPERLIQUID_INFO_URL, HYPERLIQUID_WS_URL } from './hyperliquidKlinesDir
 import { ROUND_SECONDS } from '../lib/polymarketRound.ts'
 
 const LIGHTER_API_URL = 'https://mainnet.zklighter.elliot.ai/api/v1'
-const LIGHTER_WS_URL = 'wss://mainnet.zklighter.elliot.ai/stream'
+export const LIGHTER_WS_URL = 'wss://mainnet.zklighter.elliot.ai/stream'
 const TIMEOUT_MS = 10_000
 const CHANNEL = /^(lighter|hyperliquid)\.binary\.(\d+(?:-\d+)*)$/
 

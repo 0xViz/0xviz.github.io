@@ -8,8 +8,9 @@ import { DirectStreamClient, type DirectStreamHandlers } from './directStreamCli
 
 export const POLYMARKET_QUOTES_PREFIX = 'polymarket.quotes.'
 const TIMEOUT_MS = 10_000
+export const POLYMARKET_WS_URL = 'wss://ws-subscriptions-clob.polymarket.com/ws/market'
 /** Polymarket asks for one at least every 10 seconds. */
-const HEARTBEAT_MS = 9_000
+export const POLYMARKET_HEARTBEAT_MS = 9_000
 /** With a wider spread the middle says little; Polymarket shows the last trade then. */
 const MAX_SPREAD = 0.1
 
@@ -106,7 +107,7 @@ export function createPolymarketQuotesStream(
   return new DirectStreamClient({
     ...rest,
     source: {
-      url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market',
+      url: POLYMARKET_WS_URL,
       subscribeMessage: JSON.stringify({
         assets_ids: [tokenId],
         type: 'market',
@@ -114,7 +115,7 @@ export function createPolymarketQuotesStream(
         custom_feature_enabled: true,
       }),
       heartbeatMessage: 'PING',
-      heartbeatMs: HEARTBEAT_MS,
+      heartbeatMs: POLYMARKET_HEARTBEAT_MS,
       parse: (data) => parsePolymarketQuote(data, tokenId),
     },
   })
