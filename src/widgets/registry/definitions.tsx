@@ -215,7 +215,7 @@ export const WIDGET_REGISTRY = [
     description: 'A button on the canvas that opens the widget gallery',
     component: WidgetButtonPanel,
     bare: true,
-    grid: { x: 0, y: 0, w: 2, h: 4, minW: 2, minH: 4, maxW: 2, maxH: 4 },
+    grid: { x: 0, y: 0, w: 1, h: 2, minW: 1, minH: 2, maxW: 1, maxH: 2 },
     headerSettings: {
       interval: false,
       indicators: false,

@@ -20,8 +20,8 @@ export function WidgetButtonPanel({ panelId }: WidgetInstanceProps): ReactElemen
       <PopoverTrigger asChild>
         <Button
           type="button"
-          // The colors of 15min Countdown, which stand out in every theme; swapped while it is open.
-          className="group/widget-button panel-drag-handle size-[60px] shrink-0 rounded-xl bg-poster p-0 text-poster-ink shadow-lg [--widget-button-face:var(--poster)] hover:bg-poster active:cursor-grabbing data-[state=open]:bg-poster-ink data-[state=open]:text-poster data-[state=open]:[--widget-button-face:var(--poster-ink)]"
+          variant="outline"
+          className="group/widget-button panel-drag-handle size-[30px] shrink-0 border-2 border-foreground/20 bg-card p-0 text-foreground hover:bg-accent active:cursor-grabbing aria-expanded:bg-accent dark:bg-card dark:hover:bg-accent"
           aria-label="Choose a widget"
           onPointerDown={(event) => {
             pressRef.current = { x: event.clientX, y: event.clientY }
