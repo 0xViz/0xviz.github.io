@@ -173,7 +173,7 @@ export function BinaryLiquidationLevels({
         </span>
       )}
       {edges.map((edge) => (
-        <EdgeLevelLine
+        <EdgeLevelLabel
           key={edge.side}
           edge={edge}
           color={edge.side === 'long' ? settings.longColor : settings.shortColor}
@@ -184,15 +184,15 @@ export function BinaryLiquidationLevels({
   )
 }
 
-/** A line at the edge the level lies beyond, with its price and distance. */
-function EdgeLevelLine({ edge, color }: { edge: EdgeLevel; color: string }) {
+/** Price and distance of a level, at the edge it lies beyond. */
+function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
   const { side, price, percent, y, right } = edge
   const isTop = side === 'short'
   return (
     <div
       data-edge-level={side}
       style={{ top: y, right, color }}
-      className="pointer-events-none absolute left-0 border-t border-dashed border-current/60"
+      className="pointer-events-none absolute"
     >
       <span
         className={cn(
