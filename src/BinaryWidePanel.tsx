@@ -2,7 +2,7 @@ import { Liveline, type LivelineLayout } from 'liveline'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { BinaryWideDialogs } from '@/BinaryWideDialogs'
-import { BinaryVolumeProfile, type BadgeBox } from '@/BinaryVolumeProfile'
+import { BinaryVolumeProfile } from '@/BinaryVolumeProfile'
 import { BinaryYesPrice } from '@/BinaryYesPrice'
 import { BinaryStripPane } from '@/BinaryStripPane'
 import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
@@ -88,6 +88,8 @@ type BinaryView = {
   hasHeaderRow?: boolean
   /** A band below everything shows how much of the round has passed. */
   hasRoundBand?: boolean
+  /** Only the line of the opening price, without its number. */
+  hidesOpenPrice?: boolean
   /** Polymarket's price of Yes stands at the live price. */
   hasYesPrice?: boolean
   /** Instead of `RANGE_MARGIN`. */
@@ -112,6 +114,7 @@ const ZOOM_VIEW: BinaryView = {
   hasBands: true,
   hasHeaderRow: true,
   hasRoundBand: true,
+  hidesOpenPrice: true,
   hasYesPrice: true,
   // The line gets a fifth of the height, with 40 % free above and below it.
   rangeMargin: 2,
@@ -271,15 +274,13 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasBands, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandlePinned, leftGap, hasBands, hidesOpenPrice, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
   const area = useRef<HTMLDivElement>(null)
   const dotBadge = useRef<HTMLDivElement>(null)
   const openBadge = useRef<HTMLDivElement>(null)
-  /** Where the opening price stands, for the text beside it. */
-  const openBox = useRef<BadgeBox | null>(null)
   const endBadge = useRef<HTMLDivElement>(null)
   /** With its word. */
   const endBadgeWidth = useRef(0)
@@ -311,7 +312,6 @@ function BinaryChart({
     hasLongPriceLine: leftGap !== undefined,
   }
   const latestStyle = useRef<BinaryChartStyle>(style)
-  const hasProfile = volumeProfile !== null
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
       // Below the readout.
@@ -324,19 +324,12 @@ function BinaryChart({
         element.style.transform = `translate(${side === 'left' ? x - element.offsetWidth : x}px, ${y}px)`
       }
       const open = openBadge.current
-      openBox.current = null
       if (open) {
         const start = toX(latestStyle.current.roundStart)
         const isOut = start < pad.left
         // Outside the round, unless the panel ends there.
         const side = isOut ? 'none' : start < open.offsetWidth ? 'right' : 'left'
-        // Beside the volume profile, unless a narrow chart needs that place for the countdown.
-        const x = !isOut ? start : hasProfile && hasReadout ? pad.left : 0
-        place(open, side, x)
-        const left = side === 'left' ? x - open.offsetWidth : x
-        openBox.current = {
-          left, right: left + open.offsetWidth, top: y, bottom: y + open.offsetHeight,
-        }
+        place(open, side, isOut ? 0 : start)
       }
       const end = endBadge.current
       if (!end) return
@@ -354,7 +347,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > limit)
       place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel, hasBands, hasProfile],
+    [onEndLabel, hasBands],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
@@ -470,7 +463,6 @@ function BinaryChart({
           price={price}
           candles={volumeProfile.candles}
           colors={colors}
-          openBox={openBox}
         />
       )}
       <div
@@ -535,7 +527,7 @@ function BinaryChart({
           // Its arrows and glow have fixed colors that ignore the theme.
           momentum={false}
         />
-        {referencePrice !== undefined && (
+        {referencePrice !== undefined && !hidesOpenPrice && (
           <BinaryBadge ref={openBadge} word="Open" title="Opening price of this round">
             {formatPrice(referencePrice)}
           </BinaryBadge>

@@ -110,10 +110,12 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   }).toPass()
   await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
   // Neither an opening price nor a profile from the first trades alone.
-  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
+  await expect(panel.getByTitle('Distance from the opening price')).toHaveCount(0)
   await expect(panel.locator('[data-poc]')).toHaveCount(0)
   answer()
-  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
+  await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
+  // The line alone shows the opening price.
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
   await expect(panel.locator('[data-poc]')).toBeVisible()
 })
 

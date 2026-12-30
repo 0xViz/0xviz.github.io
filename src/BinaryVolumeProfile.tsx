@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import type { RoundMinute } from '@/lib/binaryRound'
 import type { StripPainter } from '@/lib/binaryStripFrame'
@@ -13,11 +13,8 @@ const OPACITY = { valueArea: 0.45, outside: 0.2, poc: 0.85 }
 const COMPUTE_MS = 1000
 /** Between the longest bar and the curve. */
 const GAP = 4
-/** The text at the point of control: its place from the left, and its size with and without the distance. */
-const POC_LABEL = { left: 4, wide: { width: 70, height: 24 }, narrow: { width: 46, height: 12 } }
-
-/** Where the opening price stands on the chart, in its pixels. */
-export type BadgeBox = { left: number; right: number; top: number; bottom: number }
+/** The text at the point of control: its place from the left, and its height with and without the distance. */
+const POC_LABEL = { left: 4, wideFrom: 70, height: { wide: 24, narrow: 12 } }
 
 /** The price with the most volume: at its height, or at the edge it lies beyond. */
 type Poc = {
@@ -41,7 +38,6 @@ export function BinaryVolumeProfile({
   price,
   candles,
   colors,
-  openBox,
 }: {
   /** Takes the function that draws a frame, which the chart calls with its layout. */
   addPainter: (paint: StripPainter) => () => void
@@ -52,7 +48,6 @@ export function BinaryVolumeProfile({
   /** How many 15-minute candles, the one of the round included. */
   candles: number
   colors: BinaryChartColors
-  openBox: RefObject<BadgeBox | null>
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef({ minutes, start, candles, colors })
@@ -83,7 +78,6 @@ export function BinaryVolumeProfile({
       const right = pad.left
       const next = [
         computed.at, height, right, toY(0), toY(1000), ratio, colors.text, colors.muted,
-        ...Object.values(openBox.current ?? {}).map(Math.round),
       ].join()
       // The price axis stands still most of the time.
       if (next === painted) return
@@ -124,21 +118,16 @@ export function BinaryVolumeProfile({
       })
       const y = toY(pocPrice)
       context.restore()
-      const isNarrow = pad.left < POC_LABEL.wide.width
-      const label = isNarrow ? POC_LABEL.narrow : POC_LABEL.wide
+      const isNarrow = pad.left < POC_LABEL.wideFrom
+      const labelHeight = isNarrow ? POC_LABEL.height.narrow : POC_LABEL.height.wide
       setPoc({
         price: pocPrice,
-        top: pocLabelTop(
-          Math.min(height, Math.max(pad.top, y)),
-          { left: POC_LABEL.left, right: POC_LABEL.left + label.width, height: label.height },
-          pad.top,
-          openBox.current,
-        ),
+        top: pocLabelTop(Math.min(height, Math.max(pad.top, y)), labelHeight, pad.top),
         place: y < pad.top ? 'top' : y > height ? 'bottom' : 'inside',
         isNarrow,
       })
     })
-  }, [addPainter, openBox])
+  }, [addPainter])
 
   return (
     <>

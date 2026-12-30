@@ -25,30 +25,10 @@ export function hasProfileMinutes(
   return minutes.length > 0 && minutes[0].time <= start - (candles - 2) * ROUND_SECONDS
 }
 
-type Box = { left: number; right: number; top: number; bottom: number }
-
-/**
- * Top of the text at the point of control: above its line, or below it when the opening price is in
- * the way or the line is at the top edge, or else below the opening price.
- */
-export function pocLabelTop(
-  y: number,
-  label: Omit<Box, 'top' | 'bottom'> & { height: number },
-  chartTop: number,
-  badge: Box | null,
-): number {
-  const { left, right, height } = label
-  const isFree = (top: number) =>
-    top >= chartTop &&
-    (!badge ||
-      badge.left >= right ||
-      badge.right <= left ||
-      top >= badge.bottom ||
-      top + height <= badge.top)
+/** Top of the text at the point of control: above its line, or below it when that is at the top edge. */
+export function pocLabelTop(y: number, height: number, chartTop: number): number {
   const above = y - 5 - height
-  const below = y + 3
-  if (isFree(above)) return above
-  return isFree(below) || !badge ? below : badge.bottom + 2
+  return above >= chartTop ? above : y + 3
 }
 
 /** Of the last `candles` candles, the one of the round that starts at `start` included. */
