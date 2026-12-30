@@ -7,7 +7,7 @@
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
  *
- * Candle, ticker, Polymarket, Lighter and Hyperliquid binary market, account-fill and liquidation channels connect to the exchange directly; every other
+ * Candle, ticker, trade, Polymarket, Lighter and Hyperliquid binary market, account-fill and liquidation channels connect to the exchange directly; every other
  * channel still goes through the backend relay.
  */
 import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
@@ -17,6 +17,7 @@ import {
   type SharedStreamHandlers,
 } from '@/lib/streamSubscriptionRegistry'
 import { AGGREGATED_LIQUIDATIONS_CHANNEL } from '@/market/aggregatedLiquidations'
+import { BINANCE_TRADES_CHANNEL, createBinanceTradesStream } from '@/market/binanceTrades'
 import { createBinaryQuotesStream, parseBinaryQuotesChannel } from '@/market/binaryMarkets'
 import { createDirectKlineStream } from '@/market/directKlineStream'
 import { parseHyperliquidUserFillsChannel } from '@/market/hyperliquidAccount'
@@ -38,7 +39,8 @@ export type WidgetStreamSubscription = SharedStreamHandlers<
 
 const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
   createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
-    // The backend relays no tickers and no Polymarket quotes, so these are direct in both modes.
+    // The backend relays no trades, tickers or Polymarket quotes, so these are direct in both modes.
+    if (channel === BINANCE_TRADES_CHANNEL) return createBinanceTradesStream({ channel, ...handlers })
     const tokenId = parsePolymarketQuotesChannel(channel)
     if (tokenId) return createPolymarketQuotesStream({ channel, tokenId, ...handlers })
     const binary = parseBinaryQuotesChannel(channel)

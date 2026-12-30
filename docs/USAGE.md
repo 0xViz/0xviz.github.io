@@ -4,13 +4,17 @@ Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everythin
 
 ## Build your workspace
 
-- **Add a panel:** the **Add widget** button at the top right. There are six widgets: **Notes**, **Market Times**, **Stat Card**, **Polymarket 15m Card**, **BTC 15m Watchlist** and **Perp Chart**. Each one can be added as often as you like.
+- **Add a panel:** the **Add widget** button at the top right. There are seven widgets: **Notes**, **Market Times**, **Stat Card**, **Polymarket 15m Card**, **BTC 15m Watchlist**, **15min Binary Wide** and **Perp Chart**. Each one can be added as often as you like.
 - **Move or resize:** drag the panel's header or edges. Without dragging: right-click the header and choose **Move or resize**.
 - **Fill the screen:** double-click the header. Double-click again to go back.
 - **Close:** the X in the header. The **Add widget** menu brings it back with **Reopen closed …**, including its settings and drawings.
 - **More workspaces:** `+` at the top left. Double-click a workspace button to name it, right-click it to delete or restore one.
 - **Screens:** a workspace is nine screens tall. Use **I**–**V** on the right, or press `m`, then `1`–`9`. The lock below them keeps the page on one screen.
 - **Colors:** **Choose theme** at the top right. **New theme** makes your own.
+
+## Follow a 15-minute round
+
+**15min Binary Wide** shows the BTC price against the opening price of the current 15-minute round, and the time left. Its header has the interval, **Indicators**, **Chart settings** and **Chart note** of a Perp Chart. Double-click a strip below the chart, or the liquidation levels at the price axis, for its settings; drag the top border of a strip to resize it.
 
 ## Use the chart
 

@@ -1,0 +1,261 @@
+diff --git a/node_modules/liveline/dist/index.d.ts b/node_modules/liveline/dist/index.d.ts
+index 414c4e6..feac71f 100644
+--- a/node_modules/liveline/dist/index.d.ts
++++ b/node_modules/liveline/dist/index.d.ts
+@@ -45,6 +45,15 @@ interface LivelineSeries {
+     value: number;
+     color: string;
+     label?: string;
++    /** Text of a value while hovering, for a series with another unit than the axis. */
++    formatValue?: (value: number) => string;
++}
++interface LivelineLayout {
++    w: number;
++    h: number;
++    pad: Required<Padding>;
++    toX: (time: number) => number;
++    toY: (value: number) => number;
+ }
+ interface LivelineProps {
+     data: LivelinePoint[];
+@@ -53,6 +62,18 @@ interface LivelineProps {
+     theme?: ThemeMode;
+     color?: string;
+     window?: number;
++    /** Time at the right edge, epoch seconds. The chart then stands still instead of scrolling. */
++    frameEnd?: number;
++    /** Empty time between the live point and the right edge of a scrolling chart, in seconds. */
++    tailSecs?: number;
++    /** Empty space above and below the line, as a part of the line's own height. */
++    rangeMargin?: number;
++    /** Fixed values at the bottom and top of a multi-series chart. */
++    valueRange?: { min: number; max: number };
++    /** `false` hides the series buttons and the labels at the ends of the lines. */
++    seriesLegend?: boolean;
++    /** Called in every frame, before the line is drawn. */
++    onLayout?: (layout: LivelineLayout) => void;
+     grid?: boolean;
+     badge?: boolean;
+     momentum?: boolean | Momentum;
+@@ -129,4 +150,4 @@ interface LivelineTransitionProps {
+  */
+ declare function LivelineTransition({ active, children, duration, className, style, }: LivelineTransitionProps): react_jsx_runtime.JSX.Element;
+ 
+-export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type ThemeMode, type WindowOption, type WindowStyle };
++export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelineLayout, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type ThemeMode, type WindowOption, type WindowStyle };
+diff --git a/node_modules/liveline/dist/index.js b/node_modules/liveline/dist/index.js
+index fd05062..8e0e6c1 100644
+--- a/node_modules/liveline/dist/index.js
++++ b/node_modules/liveline/dist/index.js
+@@ -99,7 +99,7 @@ function lerp(current, target, speed, dt = 16.67) {
+ }
+ 
+ // src/math/range.ts
+-function computeRange(visible, currentValue, referenceValue, exaggerate) {
++function computeRange(visible, currentValue, referenceValue, exaggerate, rangeMargin) {
+   let targetMin = Infinity;
+   let targetMax = -Infinity;
+   for (const p of visible) {
+@@ -113,7 +113,7 @@ function computeRange(visible, currentValue, referenceValue, exaggerate) {
+     if (referenceValue > targetMax) targetMax = referenceValue;
+   }
+   const rawRange = targetMax - targetMin;
+-  const marginFactor = exaggerate ? 0.01 : 0.12;
++  const marginFactor = rangeMargin ?? (exaggerate ? 0.01 : 0.12);
+   const minRange = rawRange * (exaggerate ? 0.02 : 0.1) || (exaggerate ? 0.04 : 0.4);
+   if (rawRange < minRange) {
+     const mid = (targetMin + targetMax) / 2;
+@@ -677,7 +677,7 @@ function drawMultiCrosshair(ctx, layout, palette, hoverX, hoverTime, entries, fo
+     segments.push({ text: dotInline, color: e.color, isDot: true });
+     const label = e.label ? `${e.label} ` : "";
+     if (label) segments.push({ text: label, color: palette.gridLabel });
+-    segments.push({ text: formatValue(e.value), color: palette.tooltipText });
++    segments.push({ text: e.text ?? formatValue(e.value), color: palette.tooltipText });
+   }
+   let totalW = 0;
+   const segWidths = [];
+@@ -1641,7 +1641,7 @@ function drawMultiFrame(ctx, layout, opts) {
+       } else {
+         drawSimpleDot(ctx, lastPt[0], lastPt[1], entry.palette.line, 3);
+       }
+-      if (entry.label) {
++      if (opts.seriesLegend && entry.label) {
+         ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+         ctx.textAlign = "left";
+         ctx.fillStyle = entry.palette.line;
+@@ -2003,7 +2003,7 @@ function updateWindowTransition(cfg, wt, displayWindow, displayMin, displayMax,
+       }
+     }
+     if (targetVisible.length > 0) {
+-      const targetRange = computeRange(targetVisible, smoothValue, cfg.referenceLine?.value, cfg.exaggerate);
++      const targetRange = computeRange(targetVisible, smoothValue, cfg.referenceLine?.value, cfg.exaggerate, cfg.rangeMargin);
+       wt.rangeToMin = targetRange.min;
+       wt.rangeToMax = targetRange.max;
+     }
+@@ -2300,6 +2300,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+   const targetMinRef = useRef(0);
+   const targetMaxRef = useRef(0);
+   const rangeInitedRef = useRef(false);
++  const displayBufferRef = useRef(null);
+   const displayWindowRef = useRef(config.windowSecs);
+   const windowTransitionRef = useRef({
+     from: config.windowSecs,
+@@ -3039,7 +3040,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+     } else if (cfg.isMultiSeries && cfg.multiSeries && cfg.multiSeries.length > 0 || useMultiStash) {
+       const effectiveMultiSeries = useMultiStash ? lastMultiSeriesRef.current : cfg.multiSeries;
+       let labelReserve = 0;
+-      if (effectiveMultiSeries.some((s) => s.label)) {
++      if (cfg.seriesLegend && effectiveMultiSeries.some((s) => s.label)) {
+         ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+         let maxLabelW = 0;
+         for (const s of effectiveMultiSeries) {
+@@ -3051,7 +3052,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         labelReserve = Math.max(0, maxLabelW - 2) * chartReveal;
+       }
+       const chartW = w - pad.left - pad.right - labelReserve;
+-      const buffer = cfg.showBadge ? WINDOW_BUFFER : WINDOW_BUFFER_NO_BADGE;
++      const liveBuffer = cfg.showBadge ? WINDOW_BUFFER : WINDOW_BUFFER_NO_BADGE;
+       if (!useMultiStash) {
+         const currentIds = new Set(effectiveMultiSeries.map((s) => s.id));
+         for (const key of displayValuesRef.current.keys()) {
+@@ -3062,6 +3063,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+       const transition = windowTransitionRef.current;
+       if (hasData) frozenNowRef.current = Date.now() / 1e3 - timeDebtRef.current;
+       const now = useMultiStash ? frozenNowRef.current : Date.now() / 1e3 - timeDebtRef.current;
++      const buffer = cfg.frameEnd !== void 0 ? (cfg.frameEnd - now) / cfg.windowSecs : liveBuffer;
+       const smoothValues = /* @__PURE__ */ new Map();
+       for (const s of effectiveMultiSeries) {
+         let dv = displayValuesRef.current.get(s.id);
+@@ -3154,7 +3156,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+             if (range.min < globalMin) globalMin = range.min;
+             if (range.max > globalMax) globalMax = range.max;
+           }
+-          seriesEntries.push({ visible, smoothValue: sv, palette: s.palette, label: s.label, alpha });
++          seriesEntries.push({ visible, smoothValue: sv, palette: s.palette, label: s.label, formatValue: s.formatValue, alpha });
+         }
+       }
+       if (seriesEntries.length === 0) {
+@@ -3176,7 +3178,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         rafRef.current = requestAnimationFrame(draw);
+         return;
+       }
+-      const computedRange = { min: isFinite(globalMin) ? globalMin : 0, max: isFinite(globalMax) ? globalMax : 1 };
++      const computedRange = cfg.valueRange ?? { min: isFinite(globalMin) ? globalMin : 0, max: isFinite(globalMax) ? globalMax : 1 };
+       const adaptiveSpeed = cfg.lerpSpeed + ADAPTIVE_SPEED_BOOST * 0.5;
+       const rangeResult = updateRange(
+         computedRange,
+@@ -3212,6 +3214,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         toX: (t) => pad.left + (t - leftEdge) / (rightEdge - leftEdge) * chartW,
+         toY: (v) => pad.top + (1 - (v - minVal) / valRange) * chartH
+       };
++      cfg.onLayout?.(layout);
+       const hoverPx = hoverXRef.current;
+       let drawHoverX = null;
+       let drawHoverTime = null;
+@@ -3228,7 +3231,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+           if ((entry.alpha ?? 1) < 0.5) continue;
+           const v = interpolateAtTime(entry.visible, t);
+           if (v !== null) {
+-            hoverEntries.push({ color: entry.palette.line, label: entry.label ?? "", value: v });
++            hoverEntries.push({ color: entry.palette.line, label: entry.label ?? "", value: v, text: entry.formatValue?.(v) });
+           }
+         }
+         lastHoverRef.current = { x: clampedX, value: hoverEntries[0]?.value ?? 0, time: t };
+@@ -3270,7 +3273,8 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         chartReveal,
+         pauseProgress,
+         now_ms,
+-        primaryPalette: cfg.palette
++        primaryPalette: cfg.palette,
++        seriesLegend: cfg.seriesLegend
+       });
+       const bgAlpha = 1 - chartReveal;
+       if (bgAlpha > 0.01 && revealTarget === 0 && !cfg.loading) {
+@@ -3303,10 +3307,11 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+       const chartW = w - pad.left - pad.right;
+       const baseBuffer = cfg.showBadge ? WINDOW_BUFFER : WINDOW_BUFFER_NO_BADGE;
+       const needsArrowRoom = cfg.showMomentum && cfg.showBadge;
+-      const buffer = needsArrowRoom ? Math.max(baseBuffer, 37 / Math.max(chartW, 1)) : baseBuffer;
++      const liveBuffer = needsArrowRoom ? Math.max(baseBuffer, 37 / Math.max(chartW, 1)) : baseBuffer;
+       const transition = windowTransitionRef.current;
+       if (hasData) frozenNowRef.current = Date.now() / 1e3 - timeDebtRef.current;
+       const now = useStash ? frozenNowRef.current : Date.now() / 1e3 - timeDebtRef.current;
++      const targetBuffer = cfg.frameEnd !== void 0 ? (cfg.frameEnd - now) / cfg.windowSecs : cfg.tailSecs !== void 0 ? cfg.tailSecs / cfg.windowSecs : liveBuffer;
+       const windowResult = updateWindowTransition(
+         cfg,
+         transition,
+@@ -3318,8 +3323,11 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         now,
+         effectivePoints,
+         smoothValue,
+-        buffer
++        targetBuffer
+       );
++      const shownBuffer = displayBufferRef.current;
++      const buffer = noMotion || shownBuffer === null || Math.abs(shownBuffer - targetBuffer) < 2e-3 ? targetBuffer : lerp(shownBuffer, targetBuffer, 0.12, dt);
++      displayBufferRef.current = buffer;
+       displayWindowRef.current = windowResult.windowSecs;
+       const windowSecs = windowResult.windowSecs;
+       const windowTransProgress = windowResult.windowTransProgress;
+@@ -3337,7 +3345,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         rafRef.current = requestAnimationFrame(draw);
+         return;
+       }
+-      const computedRange = computeRange(visible, smoothValue, cfg.referenceLine?.value, cfg.exaggerate);
++      const computedRange = computeRange(visible, smoothValue, cfg.referenceLine?.value, cfg.exaggerate, cfg.rangeMargin);
+       const isWindowTransitioning = transition.startMs > 0;
+       const rangeResult = updateRange(
+         computedRange,
+@@ -3373,6 +3381,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         toX: (t) => pad.left + (t - leftEdge) / (rightEdge - leftEdge) * chartW,
+         toY: (v) => pad.top + (1 - (v - minVal) / valRange) * chartH
+       };
++      cfg.onLayout?.(layout);
+       const momentum = cfg.momentumOverride ?? detectMomentum(visible);
+       const hoverResult = updateHoverState(
+         hoverXRef.current,
+@@ -3494,6 +3503,12 @@ function Liveline({
+   theme = "dark",
+   color = "#3b82f6",
+   window: windowSecs = 30,
++  frameEnd,
++  tailSecs,
++  rangeMargin,
++  valueRange,
++  seriesLegend = true,
++  onLayout,
+   grid = true,
+   badge = true,
+   momentum = true,
+@@ -3555,7 +3570,7 @@ function Liveline({
+   }, [color, theme, lineWidth]);
+   const isDark = theme === "dark";
+   const isMultiSeries = seriesProp != null && seriesProp.length > 0;
+-  const showSeriesToggle = (lastSeriesPropRef.current?.length ?? 0) > 1;
++  const showSeriesToggle = seriesLegend && (lastSeriesPropRef.current?.length ?? 0) > 1;
+   const seriesPalettes = useMemo(() => {
+     if (!seriesProp || seriesProp.length === 0) return null;
+     return resolveSeriesPalettes(seriesProp, theme);
+@@ -3567,7 +3582,8 @@ function Liveline({
+       data: s.data,
+       value: s.value,
+       palette: seriesPalettes.get(s.id) ?? resolveTheme(s.color || SERIES_COLORS[i % SERIES_COLORS.length], theme),
+-      label: s.label
++      label: s.label,
++      formatValue: s.formatValue
+     }));
+   }, [seriesProp, seriesPalettes, theme]);
+   const showMomentum = momentum !== false;
+@@ -3634,6 +3650,12 @@ function Liveline({
+     value,
+     palette,
+     windowSecs: effectiveWindowSecs,
++    frameEnd,
++    tailSecs,
++    rangeMargin,
++    valueRange,
++    seriesLegend,
++    onLayout,
+     lerpSpeed,
+     showGrid: grid,
+     showBadge: isMultiSeries ? false : badge,

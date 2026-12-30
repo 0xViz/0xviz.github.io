@@ -1,4 +1,5 @@
 import { Btc15mWatchlistPanel } from '@/Btc15mWatchlistPanel'
+import { BinaryWidePanel } from '@/BinaryWidePanel'
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
 import { PolymarketOddsCardPanel } from '@/PolymarketOddsCardPanel'
 import { StatCardPanel } from '@/StatCardPanel'
@@ -6,6 +7,7 @@ import {
   BTC_USDM_KLINE_CHANNELS,
   HYPERLIQUID_BTC_KLINE_CHANNELS,
 } from '@/market/types'
+import { BINANCE_TRADES_CHANNEL } from '@/market/binanceTrades'
 import { perpTickerChannel, TICKER_EXCHANGE_OPTIONS } from '@/market/perpTicker'
 import { MarketTimesPanel } from '@/MarketTimesPanel'
 import { NotesPanel } from '@/NotesPanel'
@@ -125,6 +127,26 @@ export const WIDGET_REGISTRY = [
     stateScope: 'instance',
     // Its channels change with every round (`btc15mWatchlistFeed.ts`).
     data: { kind: 'none' },
+  },
+  {
+    id: 'binary-wide-15m',
+    title: '15min Binary Wide',
+    description: 'BTC perp · 15-minute rounds with indicators',
+    component: BinaryWidePanel,
+    // Room for the strips below the chart.
+    grid: { x: 0, y: 0, w: 8, h: 22, minW: 8, minH: 22 },
+    openSize: { w: 18, h: 30 },
+    headerSettings: {
+      interval: true,
+      indicators: true,
+      chartMenu: true,
+    },
+    stateScope: 'instance',
+    data: {
+      kind: 'query-and-stream',
+      queries: ['candles'],
+      channel: BINANCE_TRADES_CHANNEL,
+    },
   },
 ] as const satisfies readonly WidgetDefinition[]
 

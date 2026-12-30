@@ -1,0 +1,487 @@
+import { Liveline, type LivelineLayout } from 'liveline'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BinaryWideDialogs } from '@/BinaryWideDialogs'
+import { BinaryStripPane } from '@/BinaryStripPane'
+import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
+import { BinaryBadge } from '@/BinaryBadge'
+import { BinaryLiquidationStrip } from '@/BinaryLiquidationStrip'
+import { BinaryLiquidationLevels, type LevelPointer } from '@/BinaryLiquidationLevels'
+import { BinaryEndCountdown, BinaryRoundCountdown } from '@/BinaryRoundCountdown'
+import { binaryWideSettingsStore } from '@/binaryWidgetSettings'
+import { useBinaryChartColors, type BinaryChartColors } from '@/hooks/useBinaryChartColors'
+import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
+import { useBinaryRound } from '@/hooks/useBinaryRound'
+import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
+import { usePanelSetting } from '@/hooks/usePanelSetting'
+import { paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import {
+  currentReference,
+  fillGaps,
+  LEAD_SECONDS,
+  WIDE_PAST_SECONDS,
+  type FeedPoint,
+  type RoundFeed,
+} from '@/lib/binaryRound'
+import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
+import type { StripPainter } from '@/lib/binaryStripFrame'
+import { signed } from '@/lib/binaryStrips'
+import { cn } from '@/lib/utils'
+import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
+import type { AggregatedLiquidationEvent } from '@/market/aggregatedLiquidations'
+import { chartPaneHeightsStore, type ChartPaneHeights } from '@/market/chartPaneHeights'
+import { formatLiquidationEventMarkNotional } from '@/market/liquidationEventMarks'
+import { liquidationEventMarkSideVisible } from '@/market/liquidationEventMarksSettings'
+import { liquidationLevelsMaxBarWidthPx } from '@/market/liquidationLevelsProfileGeometry'
+import type { WidgetInstanceProps } from '@/widgets/registry/types'
+
+const priceFormat = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+const formatPrice = (value: number) => priceFormat.format(value)
+const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const formatWhole = (value: number) => wholeFormat.format(value)
+const minuteFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const secondFormat = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' })
+const formatMinute = (time: number) => minuteFormat.format(time * 1000)
+const formatSecond = (time: number) => secondFormat.format(time * 1000)
+/** The line's own height is left empty above and below it: it gets the middle third. */
+const RANGE_MARGIN = 1
+/** The price axis shows whole dollars, unless everything in view is closer together than this. */
+const WHOLE_FROM_SPAN = 10
+/** How close the pointer has to be to the middle of a liquidation mark. */
+const MARK_REACH = { x: 12, y: 5 }
+/** Where the badges on the start and end line begin: a part of the chart's height, in pixels. */
+const BADGE_TOP = { part: 0.08, min: 8, max: 36 }
+/** Between two badges, one above the other. */
+const BADGE_GAP = 2
+/** Between the live dot and its badge. */
+const DOT_BADGE_GAP = 9
+const AXIS_WIDTH = { whole: 66, decimal: 80 }
+
+/** Seconds before and after the live price, which stays in the middle; 15m has a longer past. */
+function shownTime(windowSecs: number): { past: number; ahead: number } {
+  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs }
+  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS }
+}
+
+export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps) {
+  const { windowSecs } = usePanelSetting(binaryWideSettingsStore, panelId)
+  const { feed, connection } = useBinaryRound()
+  const indicators = useBinaryWideIndicators({
+    panelId,
+    isLoading: feed.price === null,
+    fields: headerSettings,
+    windowSecs,
+  })
+  const colors = useBinaryChartColors()
+  // The countdown stands at the end of the round, or in the first row while that is out of view.
+  const [isAtEnd, setIsAtEnd] = useState(false)
+
+  const { price, tradeTime } = feed
+  const points = useMemo(() => fillGaps(feed.points), [feed.points])
+  const reference = currentReference(feed)
+
+  if (price === null || tradeTime === null) {
+    return (
+      <WidgetDataStateView
+        state={
+          connection === 'reconnecting'
+            ? { status: 'error', message: 'Binance cannot be reached. Trying again…' }
+            : { status: 'loading' }
+        }
+      />
+    )
+  }
+
+  const start = roundStart(tradeTime)
+  const live = connection === 'open'
+  const change = reference ? price - reference.price : null
+  const falling = change !== null && change < 0
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-1">
+      <div className="flex shrink-0 items-baseline gap-2 overflow-hidden whitespace-nowrap tabular-nums">
+        <span
+          role="img"
+          aria-label={live ? 'Live' : 'Reconnecting'}
+          className={cn('size-1.5 shrink-0 self-center rounded-full', live ? 'bg-up' : 'bg-down')}
+        />
+        <span className={cn('text-lg font-semibold text-foreground', !live && 'opacity-50')}>
+          ${formatPrice(price)}
+        </span>
+        {change !== null && (
+          <span
+            title="Difference from the opening price of this round"
+            className={cn('text-xs', falling ? 'text-down' : 'text-win', !live && 'opacity-50')}
+          >
+            {falling ? '−' : '+'}${formatPrice(Math.abs(change))}
+          </span>
+        )}
+        {reference && !isAtEnd && <BinaryRoundCountdown start={reference.start} />}
+      </div>
+      <BinaryChart
+        points={points}
+        price={price}
+        windowSecs={windowSecs}
+        start={start}
+        referencePrice={reference?.price}
+        range={feed.range?.start === start ? feed.range : null}
+        panelId={panelId}
+        indicators={indicators}
+        onEndLabel={setIsAtEnd}
+        minutes={feed.minutes}
+        colors={colors}
+      />
+      <BinaryWideDialogs
+        panelId={panelId}
+        editing={indicators.editing}
+        onClose={() => indicators.setEditing(null)}
+      />
+    </div>
+  )
+}
+
+/** Liveline with the round's start, end, opening price and two colors. */
+function BinaryChart({
+  panelId,
+  points,
+  price,
+  windowSecs,
+  start,
+  referencePrice,
+  range,
+  indicators,
+  minutes,
+  onEndLabel,
+  colors,
+}: {
+  panelId: string
+  points: FeedPoint[]
+  price: number
+  windowSecs: number
+  /** Start of the round being traded. */
+  start: number
+  referencePrice: number | undefined
+  /** Highest and lowest price of the round. */
+  range: RoundFeed['range']
+  /** Which ones are on, with their settings. */
+  indicators: BinaryWideIndicators
+  /** One-minute candles for the indicator strips. */
+  minutes: RoundFeed['minutes']
+  /** Asks for the countdown at the end of the round, and is told whether it is shown there. */
+  onEndLabel: (isShown: boolean) => void
+  colors: BinaryChartColors
+}) {
+  const { strips, marks, levels, liquidations: bars, setEditing } = indicators
+  const recent = useBinaryLiquidations(marks?.minNotionalUsd ?? null)
+  const liquidations = useMemo(
+    () => (marks ? recent.filter(({ side }) => liquidationEventMarkSideVisible(side, marks)) : []),
+    [recent, marks],
+  )
+  const [hoveredMark, setHoveredMark] = useState<HoveredMark | null>(null)
+  const savedHeights = usePanelSetting(chartPaneHeightsStore, panelId)
+  /** While a border is dragged. */
+  const [draggedHeights, setDraggedHeights] = useState<ChartPaneHeights | null>(null)
+  const heights = { ...savedHeights, ...draggedHeights }
+  const resize = (next: ChartPaneHeights, isDone: boolean) => {
+    setDraggedHeights(isDone ? null : next)
+    // A strip that is off keeps the height it had.
+    if (isDone) chartPaneHeightsStore.set(panelId, { ...savedHeights, ...next })
+  }
+  const area = useRef<HTMLDivElement>(null)
+  const dotBadge = useRef<HTMLDivElement>(null)
+  const openBadge = useRef<HTMLDivElement>(null)
+  const endBadge = useRef<HTMLDivElement>(null)
+  /** With its word. */
+  const endBadgeWidth = useRef(0)
+  const layout = useRef<LivelineLayout | null>(null)
+  const pointer = useRef<LevelPointer>(null)
+  const stripPainters = useRef(new Set<StripPainter>())
+  const addStripPainter = useCallback((paint: StripPainter) => {
+    const painters = stripPainters.current
+    painters.add(paint)
+    return () => {
+      painters.delete(paint)
+    }
+  }, [])
+  const style = {
+    ...colors,
+    roundStart: start, roundEnd: start + ROUND_SECONDS,
+    candle: range ? { price, high: range.high, low: range.low } : null,
+    liquidations,
+    liquidationAnchor: marks?.minNotionalUsd ?? 0,
+    liquidationLabelFrom: marks?.labelThresholdUsd ?? Infinity,
+    // The strips continue the chart, so nothing separates them from it.
+    continuesBelow: Boolean(strips.rsi || strips.vwapDistance || bars),
+  }
+  const latestStyle = useRef<BinaryChartStyle>(style)
+  const placeBadges = useCallback(
+    ({ toX, w, h, pad }: LivelineLayout) => {
+      const y = Math.min(BADGE_TOP.max, Math.max(BADGE_TOP.min, h * BADGE_TOP.part))
+      const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
+        element.dataset.side = side
+        element.style.visibility = 'visible'
+        element.style.transform = `translate(${side === 'left' ? x - element.offsetWidth : x}px, ${y}px)`
+      }
+      const open = openBadge.current
+      if (open) {
+        const x = toX(latestStyle.current.roundStart)
+        if (x < 0) place(open, 'none', 0)
+        // Outside the round, unless the panel ends there.
+        else place(open, x < open.offsetWidth ? 'right' : 'left', x)
+      }
+      const end = endBadge.current
+      if (!end) return
+      const x = toX(latestStyle.current.roundEnd)
+      const isShown = x <= w - pad.right
+      onEndLabel(isShown)
+      if (!isShown) {
+        end.style.visibility = 'hidden'
+        return
+      }
+      // Right of the line, over the price axis and without its word if need be.
+      if (end.dataset.short !== 'true') endBadgeWidth.current = end.offsetWidth
+      end.dataset.short = String(x + endBadgeWidth.current > w)
+      place(end, x + end.offsetWidth > w ? 'left' : 'right', x)
+    },
+    [onEndLabel],
+  )
+  const keepLayout = useCallback((next: LivelineLayout) => {
+    layout.current = next
+    placeBadges(next)
+    for (const paint of stripPainters.current) paint(next, area.current?.offsetTop ?? 0)
+  }, [placeBadges])
+  useEffect(() => {
+    latestStyle.current = style
+  })
+  useEffect(() => {
+    const canvas = area.current?.querySelector<HTMLCanvasElement>('canvas:not([data-levels])')
+    if (!canvas) return
+    return paintBinaryChart(
+      canvas,
+      () => latestStyle.current,
+      () => layout.current,
+      (dot) => {
+        const element = dotBadge.current
+        if (!element || !layout.current) return
+        const { w, pad } = layout.current
+        const { offsetWidth: width, offsetHeight: height } = element
+        const right = w - pad.right
+        let x = dot.x + DOT_BADGE_GAP
+        let y = dot.y - height / 2
+        let side = 'right'
+        // Beside the dot, or behind the candle when that is in the way.
+        if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
+        if (x + width > right) {
+          // No room for either: before the candle, on the side away from the opening price.
+          x = (dot.candle?.left ?? right) - width
+          y += dot.isBelow ? height : -height
+          side = 'none'
+        }
+        // Never over the badges on the start and end line: below them, without its tail.
+        for (const badge of [openBadge.current, endBadge.current]) {
+          if (!badge || badge.style.visibility === 'hidden') continue
+          const { m41: badgeX, m42: badgeY } = new DOMMatrix(badge.style.transform)
+          const bottom = badgeY + badge.offsetHeight + BADGE_GAP
+          if (x < badgeX + badge.offsetWidth && x + width > badgeX && y < bottom) {
+            y = bottom
+            side = 'none'
+          }
+        }
+        element.dataset.side = side
+        element.style.visibility = 'visible'
+        element.style.transform = `translate(${x}px, ${y}px)`
+      },
+    )
+  }, [])
+
+  const referenceLine = useMemo(
+    () => (referencePrice === undefined ? undefined : { value: referencePrice }),
+    [referencePrice],
+  )
+  const is15m = windowSecs === ROUND_SECONDS
+  const { past, ahead } = shownTime(windowSecs)
+  const shownFrom = (points.at(-1)?.time ?? 0) - past
+  const shownPrices = [price, referencePrice ?? price]
+  for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
+  const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
+  const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
+  return (
+    <>
+      <div
+        ref={area}
+        data-pane="candle"
+        className="@container relative min-h-0 flex-1 overflow-hidden"
+        data-reference-price={referencePrice}
+        onPointerMove={({ currentTarget, clientX, clientY }) => {
+          const { left, top } = currentTarget.getBoundingClientRect()
+          pointer.current = { x: clientX - left, y: clientY - top }
+          setHoveredMark(
+            markAt(liquidations, layout.current, pointer.current, start, Boolean(style.candle)),
+          )
+        }}
+        onDoubleClick={() => {
+          // The column of the levels, at the price axis.
+          if (!levels || !pointer.current || !layout.current) return
+          const right = layout.current.w - layout.current.pad.right
+          const column = liquidationLevelsMaxBarWidthPx(right, levels.maxWidthPercent)
+          const { x } = pointer.current
+          if (x <= right && x >= right - column) setEditing('liquidation-levels')
+        }}
+        onPointerLeave={() => {
+          pointer.current = null
+          setHoveredMark(null)
+        }}
+      >
+        {levels && (
+          <BinaryLiquidationLevels
+            addPainter={addStripPainter}
+            pointer={pointer}
+            price={price}
+            settings={levels}
+          />
+        )}
+        <Liveline
+          data={points}
+          value={price}
+          window={past + ahead}
+          padding={{ right: axisWidth }}
+          tailSecs={ahead}
+          rangeMargin={RANGE_MARGIN}
+          onLayout={keepLayout}
+          referenceLine={referenceLine}
+          theme={colors.theme}
+          color={referencePrice !== undefined && price < referencePrice ? colors.down : colors.up}
+          formatValue={isWhole ? formatWhole : formatPrice}
+          formatTime={is15m ? formatMinute : formatSecond}
+          badgeVariant="minimal"
+          // Its arrows and glow have fixed colors that ignore the theme.
+          momentum={false}
+        />
+        {referencePrice !== undefined && (
+          <BinaryBadge ref={openBadge} word="Open" title="Opening price of this round">
+            {formatPrice(referencePrice)}
+          </BinaryBadge>
+        )}
+        {hoveredMark && <MarkReadout mark={hoveredMark} />}
+        <BinaryEndCountdown ref={endBadge} start={start} />
+        {referencePrice !== undefined && (
+          <BinaryBadge
+            ref={dotBadge}
+            title="Distance from the opening price of this round"
+            tone={price < referencePrice ? 'text-down' : 'text-win'}
+          >
+            {signed((price / referencePrice - 1) * 100, 2)}%
+          </BinaryBadge>
+        )}
+      </div>
+      {strips.rsi && (
+        <BinaryStripPane
+          role="rsi"
+          name="RSI"
+          height={heights.rsi}
+          onResize={resize}
+          onSettings={() => setEditing('rsi')}
+        >
+          <BinaryIndicatorStrip
+            indicator={strips.rsi}
+            addPainter={addStripPainter}
+            minutes={minutes}
+            prices={points}
+            start={start}
+            colors={colors}
+          />
+        </BinaryStripPane>
+      )}
+      {strips.vwapDistance && (
+        <BinaryStripPane
+          role="rolling-vwap-distance"
+          name="Rolling VWAP Distance"
+          height={heights['rolling-vwap-distance']}
+          onResize={resize}
+          onSettings={() => setEditing('rolling-vwap-distance')}
+        >
+          <BinaryIndicatorStrip
+            indicator={strips.vwapDistance}
+            addPainter={addStripPainter}
+            minutes={minutes}
+            prices={points}
+            start={start}
+            colors={colors}
+          />
+        </BinaryStripPane>
+      )}
+      {bars && (
+        <BinaryStripPane
+          role="aggregated-liquidations"
+          name="Aggregated Liquidations"
+          height={heights['aggregated-liquidations']}
+          onResize={resize}
+          onSettings={() => setEditing('aggregated-liquidations')}
+        >
+          <BinaryLiquidationStrip
+            addPainter={addStripPainter}
+            start={start}
+            settings={bars}
+            colors={colors}
+          />
+        </BinaryStripPane>
+      )}
+    </>
+  )
+}
+
+type HoveredMark = AggregatedLiquidationEvent & { x: number; y: number; width: number }
+
+/** The liquidation mark nearest to the pointer, on the curve or on the candle of the round. */
+function markAt(
+  liquidations: readonly AggregatedLiquidationEvent[],
+  layout: LivelineLayout | null,
+  pointer: { x: number; y: number },
+  start: number,
+  hasCandle: boolean,
+): HoveredMark | null {
+  if (!layout) return null
+  let nearest: HoveredMark | null = null
+  let shortest = Infinity
+  for (const event of liquidations) {
+    const time = event.tradeTime / 1000
+    const y = layout.toY(event.price)
+    const places = [layout.toX(time)]
+    if (hasCandle && time >= start && time < start + ROUND_SECONDS) {
+      places.push(layout.toX(start + ROUND_SECONDS))
+    }
+    for (const x of places) {
+      const away = { x: Math.abs(x - pointer.x), y: Math.abs(y - pointer.y) }
+      if (away.x > MARK_REACH.x || away.y > MARK_REACH.y) continue
+      const distance = away.x + away.y
+      if (distance >= shortest) continue
+      shortest = distance
+      nearest = { ...event, x, y, width: layout.w }
+    }
+  }
+  return nearest
+}
+
+function MarkReadout({ mark }: { mark: HoveredMark }) {
+  const isLeft = mark.x > mark.width / 2
+  return (
+    <div
+      role="status"
+      style={{
+        top: mark.y,
+        ...(isLeft ? { right: mark.width - mark.x + 20 } : { left: mark.x + 20 }),
+      }}
+      className="pointer-events-none absolute z-20 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-border bg-card/95 px-2 py-1 text-[10px] whitespace-nowrap text-foreground tabular-nums shadow-sm"
+    >
+      <span className={mark.side === 'long' ? 'text-down' : 'text-win'}>
+        {mark.side === 'long' ? 'Long' : 'Short'} liquidation{' '}
+        {formatLiquidationEventMarkNotional(mark.notional)}
+      </span>
+      <span>
+        ${formatPrice(mark.price)} · {formatSecond(mark.tradeTime / 1000)}
+      </span>
+      <span className="text-muted-foreground">Binance liquidations</span>
+    </div>
+  )
+}

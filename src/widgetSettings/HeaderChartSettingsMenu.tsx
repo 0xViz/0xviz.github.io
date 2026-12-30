@@ -18,12 +18,15 @@ import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
 import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
 import { PositionWalletDialog } from '@/widgetSettings/PositionWalletDialog'
 
-/** Settings of one BTC Perp panel that are neither an indicator nor a tool. */
+/** Settings of one chart panel that are neither an indicator nor a tool. */
 export function HeaderChartSettingsMenu({
   panelId,
+  hasCandles,
   onClone,
 }: {
   panelId: string
+  /** Whether it has a candle series, with its colors and the wallet's fills on it. */
+  hasCandles: boolean
   onClone: (panelId: string) => void
 }) {
   const candleColors = usePanelSetting(candleColorsStore, panelId)
@@ -69,15 +72,19 @@ export function HeaderChartSettingsMenu({
             }
           }}
         >
-          <DropdownMenuItem onSelect={() => openDialog('candle-colors')}>
-            Candle colors
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => openDialog('wallet')}>
-            <span>Wallet</span>
-            <span className="ml-auto whitespace-nowrap pl-4 text-muted-foreground">
-              {isExamplePositionWallet(wallet) ? 'Example wallet' : positionWalletShortLabel(wallet)}
-            </span>
-          </DropdownMenuItem>
+          {hasCandles && (
+            <>
+              <DropdownMenuItem onSelect={() => openDialog('candle-colors')}>
+                Candle colors
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openDialog('wallet')}>
+                <span>Wallet</span>
+                <span className="ml-auto whitespace-nowrap pl-4 text-muted-foreground">
+                  {isExamplePositionWallet(wallet) ? 'Example wallet' : positionWalletShortLabel(wallet)}
+                </span>
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem
             onSelect={() => {
               cloningRef.current = true
