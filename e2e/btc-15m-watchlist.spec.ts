@@ -103,6 +103,9 @@ test('lists the open markets of every exchange and moves on to the next round', 
   // The No bid of 43¢ is an offer of Yes at 57¢.
   await expect(row('Outcome')).toContainText('56¢44¢2.0¢504$48,189')
   await expect(row('Lighter')).toContainText('–––––')
+  // One point every 10 seconds makes a line; without prices there is none.
+  await expect(row('Polymarket').locator('svg')).toHaveClass(/text-win/)
+  await expect(row('Lighter').locator('svg')).toHaveCount(0)
   await expect(row('Lighter')).toHaveAttribute('title', 'No open market for this round')
   await expect(panel.getByTitle('Time left in this round')).toHaveText(/^[45]:\d\d$/)
   await expect(row('Polymarket').getByRole('link')).toHaveAttribute(
@@ -114,5 +117,9 @@ test('lists the open markets of every exchange and moves on to the next round', 
   await page.clock.fastForward(301_000)
   await expect(row('Lighter')).toContainText('41¢59¢2.0¢5$48,301')
   await expect(row('Outcome')).toContainText('56¢44¢')
+  // The line of the last round is gone.
+  await expect(row('Lighter').locator('svg')).toHaveCount(0)
+  for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
+  await expect(row('Lighter').locator('svg')).toHaveClass(/text-down/)
   expect(errors).toEqual([])
 })

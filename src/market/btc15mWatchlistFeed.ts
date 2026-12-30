@@ -4,6 +4,8 @@
  * read. Moves on to the next markets when a round ends.
  */
 import { roundStart } from '@/lib/polymarketRound'
+import { addRoundTrendPoint } from '@/lib/roundTrend'
+import type { TrendPoint } from '@/lib/statTrend'
 import {
   binaryQuotesChannel,
   fetchHyperliquidMarkets,
@@ -13,7 +15,7 @@ import {
   type BinaryQuote,
   type BinaryVolume,
 } from '@/market/binaryMarkets'
-import { BTC_15M_MARKETS, type Btc15mMarketId } from '@/market/btc15mMarkets'
+import { BTC_15M_MARKETS, middlePrice, type Btc15mMarketId } from '@/market/btc15mMarkets'
 import {
   fetchPolymarketTarget,
   fetchPolymarketVolume,
@@ -39,6 +41,8 @@ export type WatchlistReading = {
   target: number | null
   /** Contracts traded on this market so far; each one pays $1 if it wins. */
   volume: number | null
+  /** Price of Up in this round, one point every 10 seconds since somebody first looked at the market. */
+  trend: TrendPoint[]
   live: boolean
   /** The exchange could not be asked for the market, or has none for this round. */
   isMissing: boolean
@@ -134,9 +138,17 @@ const venues: Venue[] = [
 const emptySnapshot = (start: number): WatchlistSnapshot => ({
   start,
   rows: Object.fromEntries(
-    BTC_15M_MARKETS.map(({ id }) => [
+    BTC_15M_MARKETS.map(({ id }): [Btc15mMarketId, WatchlistReading] => [
       id,
-      { quote: null, market: null, target: null, volume: null, live: false, isMissing: false },
+      {
+        quote: null,
+        market: null,
+        target: null,
+        volume: null,
+        trend: [],
+        live: false,
+        isMissing: false,
+      },
     ]),
   ) as WatchlistSnapshot['rows'],
 })
@@ -232,6 +244,16 @@ function askPolymarketVolume(start: number) {
   )
 }
 
+function addTrendPoints() {
+  for (const { id } of BTC_15M_MARKETS) {
+    const { quote, live, trend } = latest.rows[id]
+    const price = live && quote ? middlePrice(quote) : null
+    if (price === null) continue
+    const next = addRoundTrendPoint(trend, price, Date.now() / 1000)
+    if (next !== trend) update(id, { trend: next })
+  }
+}
+
 function tick() {
   const start = roundStart(Date.now() / 1000)
   if (latest.start !== start) {
@@ -243,6 +265,7 @@ function tick() {
     polymarketVolumeAt = 0
     publish()
   }
+  addTrendPoints()
   for (const item of venues) {
     if (!isWanted(item)) continue
     if (item.rows.includes('polymarket') && Date.now() >= polymarketVolumeAt) {

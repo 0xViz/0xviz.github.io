@@ -18,6 +18,7 @@ import {
   type WatchlistReading,
 } from '@/market/btc15mWatchlistFeed'
 import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
+import { RoundTrendLine } from '@/RoundTrendLine'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
@@ -73,6 +74,12 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
                 Vol
               </TableHead>
               <TableHead className="hidden text-right @min-[240px]:table-cell">Target</TableHead>
+              <TableHead
+                title="Price of Up in this round. Green above 50¢, red below."
+                className="hidden text-right @min-[400px]:table-cell"
+              >
+                Trend
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -118,7 +125,7 @@ function WatchlistRow({
   url: string
   reading: WatchlistReading
 }) {
-  const { quote, target, volume, live } = reading
+  const { quote, target, volume, trend, live } = reading
   const spread = quote && quote.ask - quote.bid
   const up = quote && middlePrice(quote)
   const odds = up === null ? null : formatOdds(up)
@@ -157,6 +164,9 @@ function WatchlistRow({
         className="hidden text-right text-muted-foreground @min-[240px]:table-cell"
       >
         {target === null ? '–' : `$${targetFormat.format(target)}`}
+      </TableCell>
+      <TableCell className="hidden @min-[400px]:table-cell">
+        <RoundTrendLine points={trend} falling={(up ?? trend.at(-1)?.value ?? 50) < 50} />
       </TableCell>
     </TableRow>
   )
