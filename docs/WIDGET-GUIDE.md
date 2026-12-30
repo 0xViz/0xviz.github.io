@@ -147,6 +147,7 @@ Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`)
 | BTC 15m Watchlist | `btc-15m-watchlist` | `btc15mWatchlistFeed.ts` (market lookup and quote streams of Polymarket, Lighter and Hyperliquid, one for all watchlists) | — |
 | BTC 15m Cheapest Pair | `btc-15m-cheapest-pair` | `btc15mWatchlistFeed.ts`, `cheapestPair` | — |
 | BTC 15m Up vs Down | `btc-15m-up-down` | `btc15mWatchlistFeed.ts`, `describeLean` | — |
+| BTC 15m Orderbook | `btc-15m-orderbook` | `btc15mOrderbookFeed.ts` (one feed per market for all panels), `orderbookStreams.ts`, `orderbook.ts` | market, side and order size, in its own `headerSlot` and body |
 | 15min Countdown | `countdown-15m` | `readCountdownFace` (`lib/countdownPoster.ts`), local clock only | — |
 | 15min Binary Wide | `binary-wide-15m` | `useBinaryRound` (one shared feed per exchange: past trades, 1m candles and the trade stream); liquidations and liquidation levels like the Perp Chart | exchange, interval, indicators, chart settings, note |
 | Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |

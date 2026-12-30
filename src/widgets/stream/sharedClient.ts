@@ -7,7 +7,7 @@
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
  *
- * Candle, ticker, trade, Polymarket, Lighter and Hyperliquid binary market, account-fill and liquidation channels connect to the exchange directly; every other
+ * Candle, ticker, trade, Polymarket, Lighter and Hyperliquid binary market, order book, account-fill and liquidation channels connect to the exchange directly; every other
  * channel still goes through the backend relay.
  */
 import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
@@ -24,6 +24,7 @@ import { parseHyperliquidUserFillsChannel } from '@/market/hyperliquidAccount'
 import { createDirectUserFillsStream } from '@/market/hyperliquidFillsDirect'
 import { createHyperliquidTradesStream, HYPERLIQUID_TRADES_CHANNEL } from '@/market/hyperliquidTrades'
 import { createDirectLiquidationsStream } from '@/market/liquidationsDirect'
+import { createOrderBookStream, parseOrderBookChannel } from '@/market/orderbookStreams'
 import { createPerpTickerStream, parsePerpTickerChannel } from '@/market/perpTicker'
 import { createPolymarketQuotesStream, parsePolymarketQuotesChannel } from '@/market/polymarketQuotes'
 import { parseMarketKlineChannel } from '@/market/types'
@@ -49,6 +50,8 @@ const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
     if (tokenId) return createPolymarketQuotesStream({ channel, tokenId, ...handlers })
     const binary = parseBinaryQuotesChannel(channel)
     if (binary) return createBinaryQuotesStream({ channel, ...binary, ...handlers })
+    const orderBook = parseOrderBookChannel(channel)
+    if (orderBook) return createOrderBookStream({ channel, ...orderBook, ...handlers })
     const tickerExchange = parsePerpTickerChannel(channel)
     if (tickerExchange) {
       return createPerpTickerStream({ channel, exchange: tickerExchange, ...handlers })

@@ -47,6 +47,15 @@ const PREVIEWS: Record<string, ReactNode> = {
       <rect x={8 + width} y={6 + index * 12} width={106 - width} height={8} rx={1} className="fill-down" />
     </g>
   )),
+  'btc-15m-orderbook': [80, 52, 30, 38, 64, 92].map((width, index) => {
+    const y = index < 3 ? 4 + index * 8 : 9 + index * 8
+    return (
+      <g key={index}>
+        <rect x={6} y={y} width={12} height={4} rx={1} className={index < 3 ? 'fill-down' : 'fill-up'} />
+        <rect x={114 - width} y={y - 1} width={width} height={6} rx={1} fillOpacity={0.35} className={index < 3 ? 'fill-down' : 'fill-up'} />
+      </g>
+    )
+  }),
   'countdown-15m': (
     <>
       <rect width={120} height={56} rx={4} className="fill-poster" />
