@@ -9,7 +9,7 @@ import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
 import { BinaryBadge } from '@/BinaryBadge'
 import { BinaryLiquidationStrip } from '@/BinaryLiquidationStrip'
 import { BinaryLiquidationLevels, type LevelPointer } from '@/BinaryLiquidationLevels'
-import { BinaryEndCountdown, BinaryRoundCountdown } from '@/BinaryRoundCountdown'
+import { BinaryEndCountdown, BinaryRoundBand, BinaryRoundCountdown } from '@/BinaryRoundCountdown'
 import { binaryWideSettingsStore } from '@/binaryWidgetSettings'
 import { useBinaryChartColors, type BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
@@ -80,6 +80,8 @@ type BinaryView = {
   hasEdgeLevels: boolean
   /** No row above the chart: only the change in this round stands in the panel's header. */
   hasHeaderRow?: boolean
+  /** A band below everything shows how much of the round has passed. */
+  hasRoundBand?: boolean
   /** Polymarket's price of Yes stands at the live price. */
   hasYesPrice?: boolean
   /** Instead of `RANGE_MARGIN`. */
@@ -101,6 +103,7 @@ const ZOOM_VIEW: BinaryView = {
   isCandlePinned: true,
   hasEdgeLevels: true,
   hasHeaderRow: true,
+  hasRoundBand: true,
   hasYesPrice: true,
   // The line gets a quarter of the height.
   rangeMargin: 1.5,
@@ -201,6 +204,7 @@ function BinaryRoundPanel({
         minutes={feed.minutes}
         colors={colors}
       />
+      {view.hasRoundBand && <BinaryRoundBand start={start} />}
       <BinaryWideDialogs
         panelId={panelId}
         editing={indicators.editing}

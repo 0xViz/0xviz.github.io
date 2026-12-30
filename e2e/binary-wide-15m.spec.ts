@@ -61,6 +61,14 @@ test('Binary Zoom has one time window, with the live price in the middle', async
   await expect(header).toContainText('+$42.0')
   await expect(header.getByTitle('Time left in this round')).toHaveCount(0)
   await expect(panel).not.toContainText('$50,042.0')
+  // The band at the bottom is as far as the round.
+  const band = panel.getByRole('progressbar', { name: 'Time passed in this round' })
+  await expect(band).toBeVisible()
+  const passed = Number(await band.getAttribute('aria-valuenow'))
+  expect(Math.abs(passed - (Date.now() % ROUND_MS) / 1000)).toBeLessThan(5)
+  const width = (await band.boundingBox())!.width
+  const filled = (await band.locator('> div').boundingBox())!.width
+  expect(Math.abs(filled / width - passed / 900)).toBeLessThan(0.01)
   await expect(panel.locator('[data-yes-price]')).toHaveText('Yes62¢')
   const line = panel.locator('[data-pointer-line]')
   await expect(line).toBeVisible()

@@ -12,9 +12,11 @@ function useRoundCountdown(start: number) {
     const timer = window.setInterval(() => setNow(Date.now() / 1000), 1000)
     return () => window.clearInterval(timer)
   }, [])
+  const left = Math.min(ROUND_SECONDS, Math.max(0, start + ROUND_SECONDS - now))
   return {
     text: formatRoundCountdown(start, now),
-    isLast: start + ROUND_SECONDS - now <= LAST_SECONDS,
+    left,
+    isLast: left <= LAST_SECONDS,
   }
 }
 
@@ -32,6 +34,28 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
     >
       {text}
     </span>
+  )
+}
+
+/** The whole round as a band in two colors: the time that has passed, and the time that is left. */
+export function BinaryRoundBand({ start }: { start: number }) {
+  const { text, left } = useRoundCountdown(start)
+  const passed = ROUND_SECONDS - left
+  return (
+    <div
+      role="progressbar"
+      aria-label="Time passed in this round"
+      aria-valuemin={0}
+      aria-valuemax={ROUND_SECONDS}
+      aria-valuenow={Math.floor(passed)}
+      aria-valuetext={`${text} left`}
+      title={`${text} left in this round`}
+      className="flex h-2 shrink-0 overflow-hidden rounded-sm bg-foreground/75"
+    >
+      <div className="bg-card" style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}>
+        <div className="h-full bg-foreground/20" />
+      </div>
+    </div>
   )
 }
 
