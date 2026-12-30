@@ -50,10 +50,14 @@ export function BinaryRoundBand({ start }: { start: number }) {
       aria-valuenow={Math.floor(passed)}
       aria-valuetext={`${text} left`}
       title={`${text} left in this round`}
-      className="flex h-2 shrink-0 overflow-hidden rounded-sm bg-foreground/75"
+      className="flex h-3 shrink-0 overflow-hidden rounded-sm bg-foreground/40"
     >
-      <div className="bg-card" style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}>
-        <div className="h-full bg-foreground/20" />
+      {/* Almost empty, and ends with a line at the present moment. */}
+      <div
+        className="border-r-2 border-foreground bg-card"
+        style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
+      >
+        <div className="h-full bg-foreground/8" />
       </div>
     </div>
   )
