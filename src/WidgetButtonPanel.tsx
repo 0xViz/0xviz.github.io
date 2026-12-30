@@ -1,17 +1,15 @@
 import { useRef, useState, type ReactElement } from 'react'
-import { PlusIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAddWidgetNear } from '@/context/addWidgetContextValue'
-import { cn } from '@/lib/utils'
-import { shellButtonClass } from '@/shellButtonClass'
+import { WidgetButtonIcon } from '@/WidgetButtonIcon'
 import { WidgetGallery } from '@/WidgetGallery'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
 /** A press that moved further than this was a drag, not a click. */
 const CLICK_TOLERANCE_PX = 3
 
-/** A `+` anywhere on the canvas: a click opens the widget gallery, dragging moves the button. */
+/** A button anywhere on the canvas: a click opens the widget gallery, dragging moves the button. */
 export function WidgetButtonPanel({ panelId }: WidgetInstanceProps): ReactElement {
   const addWidget = useAddWidgetNear()
   const [open, setOpen] = useState(false)
@@ -22,11 +20,8 @@ export function WidgetButtonPanel({ panelId }: WidgetInstanceProps): ReactElemen
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          className={cn(
-            shellButtonClass(),
-            'panel-drag-handle size-[30px] shrink-0 bg-card p-0 hover:text-foreground active:cursor-grabbing dark:bg-card',
-          )}
+          // The colors of 15min Countdown, which stand out in every theme; swapped while it is open.
+          className="group/widget-button panel-drag-handle size-[60px] shrink-0 rounded-xl bg-poster p-0 text-poster-ink shadow-lg [--widget-button-face:var(--poster)] hover:bg-poster active:cursor-grabbing data-[state=open]:bg-poster-ink data-[state=open]:text-poster data-[state=open]:[--widget-button-face:var(--poster-ink)]"
           aria-label="Choose a widget"
           onPointerDown={(event) => {
             pressRef.current = { x: event.clientX, y: event.clientY }
@@ -40,7 +35,7 @@ export function WidgetButtonPanel({ panelId }: WidgetInstanceProps): ReactElemen
             if (moved > CLICK_TOLERANCE_PX) event.preventDefault()
           }}
         >
-          <PlusIcon />
+          <WidgetButtonIcon />
         </Button>
       </PopoverTrigger>
       <PopoverContent

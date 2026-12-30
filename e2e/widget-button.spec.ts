@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 type Item = { i: string; x: number; y: number; w: number; h: number }
-const BUTTON = { i: 'widget-button-aaa111', x: 14, y: 8, w: 1, h: 2 }
+const BUTTON = { i: 'widget-button-aaa111', x: 14, y: 8, w: 2, h: 4 }
 
 async function open(page: Page, layout: Item[]) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
@@ -37,7 +37,7 @@ const gallery = (page: Page) => page.getByRole('dialog', { name: 'Widgets' })
 test('a click opens the gallery and the chosen widget opens beside the button', async ({ page }) => {
   await open(page, [BUTTON])
   const box = (await button(page).boundingBox())!
-  expect([box.width, box.height]).toEqual([30, 30])
+  expect([box.width, box.height]).toEqual([60, 60])
   await button(page).click()
   await expect(gallery(page).getByRole('option')).toHaveCount(10)
   await expect(gallery(page)).toBeInViewport({ ratio: 1 })
@@ -48,7 +48,7 @@ test('a click opens the gallery and the chosen widget opens beside the button', 
   await gallery(page).getByRole('option', { name: 'Stat Card' }).click()
   await expect(gallery(page)).toHaveCount(0)
   await expect.poll(async () => (await places(page)).length).toBe(2)
-  expect((await places(page))[1]).toMatchObject({ x: 15, y: 8 })
+  expect((await places(page))[1]).toMatchObject({ x: 16, y: 8 })
   await expect(page.locator('[data-grid-panel^="stat-card-"]')).toBeInViewport({ ratio: 1 })
   await expect(button(page)).toBeVisible()
 })
