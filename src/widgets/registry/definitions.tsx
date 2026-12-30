@@ -137,6 +137,7 @@ export const WIDGET_REGISTRY = [
     grid: { x: 0, y: 0, w: 8, h: 22, minW: 8, minH: 22 },
     openSize: { w: 18, h: 30 },
     headerSettings: {
+      exchange: true,
       interval: true,
       indicators: true,
       chartMenu: true,

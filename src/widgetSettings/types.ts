@@ -13,7 +13,7 @@ export type WidgetSettingsFields = {
   interval: boolean
   indicators: boolean
   tools?: boolean
-  /** Chart settings menu and chart note; always there with `exchange`. */
+  /** Chart settings menu and chart note of a chart without a candle series; a Perp Chart always has them. */
   chartMenu?: boolean
 }
 

@@ -22,6 +22,7 @@ import { createBinaryQuotesStream, parseBinaryQuotesChannel } from '@/market/bin
 import { createDirectKlineStream } from '@/market/directKlineStream'
 import { parseHyperliquidUserFillsChannel } from '@/market/hyperliquidAccount'
 import { createDirectUserFillsStream } from '@/market/hyperliquidFillsDirect'
+import { createHyperliquidTradesStream, HYPERLIQUID_TRADES_CHANNEL } from '@/market/hyperliquidTrades'
 import { createDirectLiquidationsStream } from '@/market/liquidationsDirect'
 import { createPerpTickerStream, parsePerpTickerChannel } from '@/market/perpTicker'
 import { createPolymarketQuotesStream, parsePolymarketQuotesChannel } from '@/market/polymarketQuotes'
@@ -41,6 +42,9 @@ const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
   createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
     // The backend relays no trades, tickers or Polymarket quotes, so these are direct in both modes.
     if (channel === BINANCE_TRADES_CHANNEL) return createBinanceTradesStream({ channel, ...handlers })
+    if (channel === HYPERLIQUID_TRADES_CHANNEL) {
+      return createHyperliquidTradesStream({ channel, ...handlers })
+    }
     const tokenId = parsePolymarketQuotesChannel(channel)
     if (tokenId) return createPolymarketQuotesStream({ channel, tokenId, ...handlers })
     const binary = parseBinaryQuotesChannel(channel)

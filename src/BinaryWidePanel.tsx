@@ -32,6 +32,7 @@ import { chartPaneHeightsStore, type ChartPaneHeights } from '@/market/chartPane
 import { formatLiquidationEventMarkNotional } from '@/market/liquidationEventMarks'
 import { liquidationEventMarkSideVisible } from '@/market/liquidationEventMarksSettings'
 import { liquidationLevelsMaxBarWidthPx } from '@/market/liquidationLevelsProfileGeometry'
+import { tickerExchangeName } from '@/market/perpTicker'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
 const priceFormat = new Intl.NumberFormat('en-US', {
@@ -66,12 +67,12 @@ function shownTime(windowSecs: number): { past: number; ahead: number } {
 }
 
 export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps) {
-  const { windowSecs } = usePanelSetting(binaryWideSettingsStore, panelId)
-  const { feed, connection } = useBinaryRound()
+  const { exchange, windowSecs } = usePanelSetting(binaryWideSettingsStore, panelId)
+  const { feed, connection } = useBinaryRound(exchange)
   const indicators = useBinaryWideIndicators({
     panelId,
-    isLoading: feed.price === null,
     fields: headerSettings,
+    exchange,
     windowSecs,
   })
   const colors = useBinaryChartColors()
@@ -87,7 +88,7 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
       <WidgetDataStateView
         state={
           connection === 'reconnecting'
-            ? { status: 'error', message: 'Binance cannot be reached. Trying again…' }
+            ? { status: 'error', message: `${tickerExchangeName(exchange)} cannot be reached. Trying again…` }
             : { status: 'loading' }
         }
       />
@@ -120,6 +121,8 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
         {reference && !isAtEnd && <BinaryRoundCountdown start={reference.start} />}
       </div>
       <BinaryChart
+        // Never animates from the price of one exchange to the other.
+        key={exchange}
         points={points}
         price={price}
         windowSecs={windowSecs}
