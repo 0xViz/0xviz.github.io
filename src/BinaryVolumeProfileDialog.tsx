@@ -92,8 +92,8 @@ function Body({
               onChange={(event) => setDraft(event.target.value)}
             />
             <FieldDescription>
-              The candle of the current round counts too: 16 are the last 4 hours, and{' '}
-              {PROFILE_CANDLES.max} (one day) are the most.
+              The chart shows the same number, as far as they fit. The candle of the current round
+              counts too: 16 are the last 4 hours, and {PROFILE_CANDLES.max} (one day) are the most.
             </FieldDescription>
           </Field>
         </FieldGroup>

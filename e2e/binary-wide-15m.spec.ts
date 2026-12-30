@@ -211,6 +211,9 @@ test('the volume profile of Binary Zoom keeps its number of candles, and can be 
   await open(page, [ZOOM])
   const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
   const menu = page.getByRole('menu')
+  // As many candles stand on the chart.
+  const candles = panel.locator('[data-candles]')
+  await expect(candles).toHaveAttribute('data-candles', '16')
   await expect(panel.getByLabel('Volume profile of the last 16 15-minute candles')).toBeVisible()
   await expect(panel.locator('[data-poc]')).toContainText('$50,000')
   await panel.getByLabel('Indicators', { exact: true }).click()
@@ -218,8 +221,10 @@ test('the volume profile of Binary Zoom keeps its number of candles, and can be 
   await page.getByLabel('Number of 15m candles').fill('4')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
+  await expect(candles).toHaveAttribute('data-candles', '4')
   await page.reload()
   await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
+  await expect(candles).toHaveAttribute('data-candles', '4')
   await panel.getByLabel('Indicators', { exact: true }).click()
   await menu.getByLabel('Hide Volume Profile').click()
   await page.keyboard.press('Escape')
@@ -227,6 +232,7 @@ test('the volume profile of Binary Zoom keeps its number of candles, and can be 
   await page.reload()
   await expect(panel).toContainText('RSI 7')
   await expect(panel.locator('[data-volume-profile]')).toHaveCount(0)
+  await expect(candles).toHaveAttribute('data-candles', '4')
 })
 
 test('the widget switches every indicator on and off, and keeps that', async ({ page }) => {

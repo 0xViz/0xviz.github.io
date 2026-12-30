@@ -65,7 +65,8 @@ export function useBinaryWideIndicators({
   const minutesNeeded = Math.max(
     strips.rsi?.minutesNeeded ?? 0,
     strips.vwapDistance?.minutesNeeded ?? 0,
-    hasVolumeProfile && profile.isShown ? profileMinutes(profile.candles) : 0,
+    // Also while the profile is hidden: the chart shows as many candles.
+    hasVolumeProfile ? profileMinutes(profile.candles) : 0,
   )
   useEffect(
     () => binaryRoundFeed(exchange).needMinutes(minutesNeeded),
@@ -121,6 +122,8 @@ export function useBinaryWideIndicators({
     levels: isOn('liquidation-levels') ? levels : null,
     marks: isOn('liquidation-event-marks') ? marks : null,
     volumeProfile: hasVolumeProfile && profile.isShown ? profile : null,
+    /** 15-minute candles of the volume profile and on the chart, the one of the round included. */
+    candleCount: profile.candles,
     editing,
     setEditing,
   }

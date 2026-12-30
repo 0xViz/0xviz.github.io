@@ -29,7 +29,7 @@ export const binaryWideSettingsStore = createPanelSettingStore<BinaryWidgetSetti
 
 export type BinaryVolumeProfileSettings = {
   isShown: boolean
-  /** How many 15-minute candles, the one of the round included. */
+  /** How many 15-minute candles, the one of the round included; the chart shows as many, also while hidden. */
   candles: number
 }
 
