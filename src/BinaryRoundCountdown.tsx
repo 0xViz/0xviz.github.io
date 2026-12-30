@@ -37,41 +37,42 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
   )
 }
 
+/** From here the remaining part of the band is too short for its seconds in a narrow panel. */
+const SHORT_SECONDS = 130
+
 /**
- * The whole round as a band in two colors, the time that has passed and the time that is left,
- * with the countdown at its right end.
+ * The whole round as a band in two colors: the time that has passed, and the time that is left.
+ * The seconds that are left stand beside the line between them, in a font of their own.
  */
 export function BinaryRoundBand({ start }: { start: number }) {
   const { text, left } = useRoundCountdown(start)
   const passed = ROUND_SECONDS - left
+  const isShort = left < SHORT_SECONDS
+  const seconds = (
+    <span data-round-left>
+      {Math.ceil(left)}
+      <span className="ml-px font-sans text-[10px] font-medium opacity-70">s</span>
+    </span>
+  )
   return (
-    <div className="flex shrink-0 items-center gap-2" title={`${text} left in this round`}>
+    <div
+      role="progressbar"
+      aria-label="Time passed in this round"
+      aria-valuemin={0}
+      aria-valuemax={ROUND_SECONDS}
+      aria-valuenow={Math.floor(passed)}
+      aria-valuetext={`${text} left`}
+      title={`${text} left in this round`}
+      className="flex h-4 shrink-0 overflow-hidden rounded-sm font-['Playfair_Display_Variable',Georgia,serif] text-sm/4 font-bold text-foreground lining-nums tabular-nums"
+    >
+      {/* Almost empty, and ends with a line at the present moment. */}
       <div
-        role="progressbar"
-        aria-label="Time passed in this round"
-        aria-valuemin={0}
-        aria-valuemax={ROUND_SECONDS}
-        aria-valuenow={Math.floor(passed)}
-        aria-valuetext={`${text} left`}
-        className="flex h-4 min-w-0 flex-1 overflow-hidden rounded-sm text-[10px]/4 font-semibold text-foreground tabular-nums"
+        className="shrink-0 border-r-2 border-foreground bg-foreground/8 pr-1 text-right"
+        style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
       >
-        {/* Almost empty, and ends with a line at the present moment. */}
-        <div
-          className="shrink-0 border-r-2 border-foreground bg-foreground/8"
-          style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
-        />
-        <div className="@container min-w-0 flex-1 bg-foreground/40 pl-1">
-          {/* Beside that line; left out once there is no room for it. */}
-          <span className="hidden @min-[26px]:block">{Math.ceil((left / ROUND_SECONDS) * 100)}%</span>
-        </div>
+        {isShort && seconds}
       </div>
-      {/* A font of its own; the width stays the same while the digits change. */}
-      <span
-        data-round-left
-        className="w-[3.25rem] text-right font-['Playfair_Display_Variable',Georgia,serif] text-xl/5 font-bold text-foreground lining-nums tabular-nums"
-      >
-        {text}
-      </span>
+      <div className="min-w-0 flex-1 bg-foreground/40 pl-1">{!isShort && seconds}</div>
     </div>
   )
 }
