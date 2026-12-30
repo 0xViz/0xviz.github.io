@@ -2,6 +2,7 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 const WIDE = 'binary-wide-15m-e2e001'
 const ZOOM = 'binary-zoom-15m-e2e001'
+const HEAT = 'binary-heat-15m-e2e001'
 const ROUND_MS = 15 * 60_000
 
 test('shows the price against the opening price, and reconnects', async ({ page }) => {
@@ -115,6 +116,26 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   answer()
   await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
   await expect(panel.locator('[data-poc]')).toBeVisible()
+})
+
+test('Binary Heat has a lane for profits, liquidations and stops, and can hide them', async ({ page }) => {
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  await open(page, [HEAT])
+  const panel = page.locator(`[data-grid-panel="${HEAT}"]`)
+  const lanes = panel.locator('[data-band]')
+  // The chart needs a second price, at least a second after the first.
+  await expect(async () => {
+    sockets[0].send(trade('50043'))
+    await expect(lanes).toHaveText(['TP', 'LIQ', 'SL'], { timeout: 1500 })
+  }).toPass()
+  // Nothing has been received for them.
+  await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
+  await expect(panel.locator('canvas[data-level-lanes]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Indicators' }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Liquidation Levels/ }).click()
+  await expect(lanes).toHaveCount(0)
 })
 
 test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {

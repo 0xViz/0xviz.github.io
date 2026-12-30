@@ -151,6 +151,7 @@ Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`)
 | 15min Countdown | `countdown-15m` | `readCountdownFace` (`lib/countdownPoster.ts`), local clock only | — |
 | 15min Binary Wide | `binary-wide-15m` | `useBinaryRound` (one shared feed per exchange: past trades, 1m candles and the trade stream); liquidations and liquidation levels like the Perp Chart | exchange, interval, indicators, chart settings, note |
 | 15min Binary Zoom | `binary-zoom-15m` | Same as 15min Binary Wide | exchange, indicators, chart settings, note |
+| 15min Binary Heat | `binary-heat-15m` | Same as 15min Binary Wide | exchange, indicators, chart settings, note |
 | Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |
 
 Perp Chart tools (when `headerSettings.tools` is true): Fixed Range Volume Profile, Rectangle / Box, Line, Anchored VWAP — instances persist per `panelId` (`0xdeck-widget-fixed-range-vp-instances`, `0xdeck-widget-rectangle-instances`, `0xdeck-widget-line-instances`, `0xdeck-widget-anchored-vwap-instances`). Rolling VWAP overlay instances (settings embedded per instance) persist under `0xdeck-widget-rolling-vwap-instances`; `0xdeck-widget-rolling-vwap-settings` is legacy migration input only. See [README Perp Chart](../README.md#perp-chart-widget).

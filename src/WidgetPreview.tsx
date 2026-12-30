@@ -28,6 +28,19 @@ const PREVIEWS: Record<string, ReactNode> = {
       <path d="M104 10V18M104 32V44M98 18H110V32H98Z" strokeWidth={1.5} className="fill-none stroke-up" />
     </>
   ),
+  'binary-heat-15m': (
+    <>
+      <path d="M4 32H76" strokeDasharray="3 3" className="fill-none stroke-muted-foreground" />
+      <path d="M4 42 16 36 26 44 38 28 48 32 60 24" strokeWidth={1.5} className="fill-none stroke-up" />
+      <circle cx={60} cy={24} r={3} className="fill-up" />
+      {[[6, 0.8], [11, 0.3], [16, 0.5], [34, 0.4], [39, 0.9], [44, 0.3]].map(([y, opacity]) => (
+        <g key={y} opacity={opacity}>
+          <rect x={78} y={y} width={18} height={4} className={y < 24 ? 'fill-up' : 'fill-down'} />
+          <path d={`M99 ${y + 2}H117`} strokeWidth={4} strokeDasharray="2 1.5" className={y < 24 ? 'stroke-down' : 'stroke-up'} />
+        </g>
+      ))}
+    </>
+  ),
   'polymarket-odds-card': (
     <g textAnchor="middle" fontWeight={500}>
       <text x={30} y={31} fontSize={18} className="fill-up">62¢</text>
