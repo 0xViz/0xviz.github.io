@@ -13,6 +13,8 @@ export type WidgetSettingsFields = {
   interval: boolean
   indicators: boolean
   tools?: boolean
+  /** Chart settings menu and chart note; always there with `exchange`. */
+  chartMenu?: boolean
 }
 
 export type WidgetSettingsRegistration = {
@@ -22,6 +24,8 @@ export type WidgetSettingsRegistration = {
   marketExchange?: MarketExchange
   onMarketExchangeChange?: (exchange: MarketExchange) => void
   marketInterval?: CandleInterval
+  /** Instead of every candle interval. */
+  marketIntervalOptions?: { value: CandleInterval; label: string }[]
   onMarketIntervalChange?: (interval: CandleInterval) => void
   marketIndicators?: MarketIndicatorId[]
   marketPositionMarkersEnabled?: boolean

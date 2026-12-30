@@ -16,7 +16,7 @@
  *    commit, a visibility change, a status change — and `detached()` clears
  *    every reference so disposal stops scheduling.
  */
-import type { CanvasRenderingTarget2D } from 'fancy-canvas'
+import type { BitmapCoordinatesRenderingScope, CanvasRenderingTarget2D } from 'fancy-canvas'
 import type {
   IChartApi,
   IPrimitivePaneRenderer,
@@ -254,7 +254,7 @@ export function priceLevelStatusLabel(params: {
   })
 }
 
-interface LiquidationLevelsDrawModel {
+export interface LiquidationLevelsDrawModel {
   profile: LiquidationLevelsProfile
   plotWidth: number
   topPrice: number
@@ -269,6 +269,188 @@ interface LiquidationLevelsDrawModel {
   labelRow: number
 }
 
+/** Paints one frame on the plot area, whichever chart owns it. */
+export function paintLiquidationLevels(
+  scope: Pick<
+    BitmapCoordinatesRenderingScope,
+    'context' | 'horizontalPixelRatio' | 'verticalPixelRatio'
+  > & { bitmapSize: { width: number; height: number } },
+  model: LiquidationLevelsDrawModel,
+): void {
+  const {
+    profile,
+    plotWidth,
+    topPrice,
+    bottomPrice,
+    cumulative,
+    pairedLevelPrice,
+    settings,
+    minHighlightUsd,
+    selected,
+    label,
+    labelRow,
+  } = model
+  if (plotWidth <= 0) return
+  const { context, horizontalPixelRatio, verticalPixelRatio, bitmapSize } = scope
+  context.save()
+  context.beginPath()
+  context.rect(0, 0, bitmapSize.width, bitmapSize.height)
+  context.clip()
+
+  const plotWidthCss = bitmapSize.width / horizontalPixelRatio
+  const maxBarWidthCss = liquidationLevelsMaxBarWidthPx(
+    plotWidthCss,
+    settings.maxWidthPercent,
+  )
+  const anchorCss = plotWidthCss
+  const anchor = Math.round(anchorCss * horizontalPixelRatio)
+  const rowHeightCss = profile.rowHeight
+  const paneHeightCss = rowHeightCss * profile.rowCount
+  const priceSpan = topPrice - bottomPrice
+  /** Price → pane CSS y; the line and marker share the same mapping. */
+  const priceToYCss = (price: number) =>
+    priceSpan > 0 && paneHeightCss > 0
+      ? ((topPrice - price) / priceSpan) * paneHeightCss
+      : null
+  const rowTopBitmap = (row: number) =>
+    Math.floor(row * rowHeightCss * verticalPixelRatio)
+  const rowBottomBitmap = (row: number) =>
+    Math.ceil((row + 1) * rowHeightCss * verticalPixelRatio)
+  const barPaint = (color: string, opacityPercent: number) => ({
+    fill: marketStyleColorWithOpacity(color, opacityPercent),
+    /** Opaque, for the selected-row outline. */
+    solid: marketStyleColorWithOpacity(color, 100),
+  })
+  const longPaint = barPaint(settings.longColor, settings.longOpacityPercent)
+  const shortPaint = barPaint(settings.shortColor, settings.shortOpacityPercent)
+  const neutralPaint = barPaint(settings.neutralColor, settings.neutralOpacityPercent)
+  const cumulativeColor = marketStyleColorWithOpacity(
+    settings.cumulativeColor,
+    settings.cumulativeOpacityPercent,
+  )
+
+  for (const row of profile.rows) {
+    // A row always covers its own price extent: floor the top and ceil the
+    // bottom, so a row taller than one CSS pixel (the capped tall-pane case)
+    // cannot leave its price outside the painted band.
+    const top = rowTopBitmap(row.row)
+    const rowHeightBitmap = Math.max(1, rowBottomBitmap(row.row) - top)
+    const longWidth = Math.round(row.longFraction * maxBarWidthCss * horizontalPixelRatio)
+    const shortWidth = Math.round(row.shortFraction * maxBarWidthCss * horizontalPixelRatio)
+    // Each side is filtered on its own value.
+    const long = row.longUsd >= minHighlightUsd ? longPaint : neutralPaint
+    const short = row.shortUsd >= minHighlightUsd ? shortPaint : neutralPaint
+    // Longest bar first, shorter side on top, so both extents stay readable
+    // from the shared right edge. A row can hold both sides when one pixel
+    // row spans both clusters; there the second side is painted at half
+    // alpha, so the overlap reads as *both* sides instead of hiding the
+    // first color (on an equal-width row the result is a 50/50 blend).
+    if (longWidth >= shortWidth) {
+      if (longWidth > 0) {
+        context.fillStyle = long.fill
+        context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
+      }
+      if (shortWidth > 0) {
+        context.globalAlpha = longWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
+        context.fillStyle = short.fill
+        context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
+        context.globalAlpha = 1
+      }
+    } else {
+      if (shortWidth > 0) {
+        context.fillStyle = short.fill
+        context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
+      }
+      if (longWidth > 0) {
+        context.globalAlpha = shortWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
+        context.fillStyle = long.fill
+        context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
+        context.globalAlpha = 1
+      }
+    }
+    if (selected) {
+      const width = Math.max(longWidth, shortWidth)
+      if (width > 0) {
+        context.strokeStyle = longWidth >= shortWidth ? long.solid : short.solid
+        context.lineWidth = Math.max(1, Math.round(verticalPixelRatio * 0.5))
+        context.strokeRect(
+          anchor - width,
+          top + context.lineWidth / 2,
+          width,
+          rowHeightBitmap - context.lineWidth,
+        )
+      }
+    }
+  }
+
+  // Cumulative line: same pane, same bitmap pass, anchored to the right
+  // price axis. Its own fixed-width scale is independent of the histogram's
+  // max width and row matrix, so restyling the bars never moves this line.
+  if (cumulative !== null) {
+    const cumulativeWidthCss = liquidationLevelsCumulativeWidthPx(plotWidthCss)
+    const lineWidth = Math.max(1, Math.round(horizontalPixelRatio))
+    const drawSide = (points: LiquidationLevelsCumulativeSeries['long']) => {
+      if (points.length < 2 || cumulativeWidthCss <= 0) return
+      context.beginPath()
+      context.strokeStyle = cumulativeColor
+      context.lineWidth = lineWidth
+      context.lineJoin = 'round'
+      context.lineCap = 'round'
+      for (let index = 0; index < points.length; index += 1) {
+        const point = points[index]
+        const x = anchor - point.fraction * cumulativeWidthCss * horizontalPixelRatio
+        const yCss = priceToYCss(point.price)
+        if (yCss === null) return
+        const y = yCss * verticalPixelRatio
+        if (index === 0) context.moveTo(x, y)
+        else context.lineTo(x, y)
+      }
+      context.stroke()
+    }
+    drawSide(cumulative.long)
+    drawSide(cumulative.short)
+
+    // Transient paired-level tick at the axis. It is drawn only while the
+    // paired level is inside the visible price band; an off-band pair is
+    // still named in the DOM read-out but has no chart mark.
+    if (
+      pairedLevelPrice !== null &&
+      settings.showSymmetricReadout &&
+      pairedLevelPrice >= bottomPrice &&
+      pairedLevelPrice <= topPrice
+    ) {
+      const yCss = priceToYCss(pairedLevelPrice)
+      if (yCss !== null) {
+        if (yCss >= 0 && yCss <= paneHeightCss) {
+          context.strokeStyle = marketStyleColorWithOpacity(settings.cumulativeColor, 100)
+          context.lineWidth = lineWidth
+          context.beginPath()
+          context.moveTo(
+            anchor - Math.round(10 * horizontalPixelRatio),
+            Math.round(yCss * verticalPixelRatio),
+          )
+          context.lineTo(anchor, Math.round(yCss * verticalPixelRatio))
+          context.stroke()
+        }
+      }
+    }
+  }
+
+  // Painted even when the visible price window holds no positions: an empty
+  // window must still read as a live profile, never as an indicator that is
+  // off. Painted last, so the cumulative line never covers the dot.
+  paintPaneStatusDot({
+    context,
+    horizontalPixelRatio,
+    verticalPixelRatio,
+    bitmapWidth: bitmapSize.width,
+    tone: label.tone,
+    row: labelRow,
+  })
+
+  context.restore()
+}
+
 class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
   private readonly _model: LiquidationLevelsDrawModel
 
@@ -277,180 +459,7 @@ class LiquidationLevelsRenderer implements IPrimitivePaneRenderer {
   }
 
   draw(target: CanvasRenderingTarget2D): void {
-    const {
-      profile,
-      plotWidth,
-      topPrice,
-      bottomPrice,
-      cumulative,
-      pairedLevelPrice,
-      settings,
-      minHighlightUsd,
-      selected,
-      label,
-      labelRow,
-    } = this._model
-    if (plotWidth <= 0) return
-    target.useBitmapCoordinateSpace((scope) => {
-      const { context, horizontalPixelRatio, verticalPixelRatio, bitmapSize } = scope
-      context.save()
-      context.beginPath()
-      context.rect(0, 0, bitmapSize.width, bitmapSize.height)
-      context.clip()
-
-      const plotWidthCss = bitmapSize.width / horizontalPixelRatio
-      const maxBarWidthCss = liquidationLevelsMaxBarWidthPx(
-        plotWidthCss,
-        settings.maxWidthPercent,
-      )
-      const anchorCss = plotWidthCss
-      const anchor = Math.round(anchorCss * horizontalPixelRatio)
-      const rowHeightCss = profile.rowHeight
-      const paneHeightCss = rowHeightCss * profile.rowCount
-      const priceSpan = topPrice - bottomPrice
-      /** Price → pane CSS y; the line and marker share the same mapping. */
-      const priceToYCss = (price: number) =>
-        priceSpan > 0 && paneHeightCss > 0
-          ? ((topPrice - price) / priceSpan) * paneHeightCss
-          : null
-      const rowTopBitmap = (row: number) =>
-        Math.floor(row * rowHeightCss * verticalPixelRatio)
-      const rowBottomBitmap = (row: number) =>
-        Math.ceil((row + 1) * rowHeightCss * verticalPixelRatio)
-      const barPaint = (color: string, opacityPercent: number) => ({
-        fill: marketStyleColorWithOpacity(color, opacityPercent),
-        /** Opaque, for the selected-row outline. */
-        solid: marketStyleColorWithOpacity(color, 100),
-      })
-      const longPaint = barPaint(settings.longColor, settings.longOpacityPercent)
-      const shortPaint = barPaint(settings.shortColor, settings.shortOpacityPercent)
-      const neutralPaint = barPaint(settings.neutralColor, settings.neutralOpacityPercent)
-      const cumulativeColor = marketStyleColorWithOpacity(
-        settings.cumulativeColor,
-        settings.cumulativeOpacityPercent,
-      )
-
-      for (const row of profile.rows) {
-        // A row always covers its own price extent: floor the top and ceil the
-        // bottom, so a row taller than one CSS pixel (the capped tall-pane case)
-        // cannot leave its price outside the painted band.
-        const top = rowTopBitmap(row.row)
-        const rowHeightBitmap = Math.max(1, rowBottomBitmap(row.row) - top)
-        const longWidth = Math.round(row.longFraction * maxBarWidthCss * horizontalPixelRatio)
-        const shortWidth = Math.round(row.shortFraction * maxBarWidthCss * horizontalPixelRatio)
-        // Each side is filtered on its own value.
-        const long = row.longUsd >= minHighlightUsd ? longPaint : neutralPaint
-        const short = row.shortUsd >= minHighlightUsd ? shortPaint : neutralPaint
-        // Longest bar first, shorter side on top, so both extents stay readable
-        // from the shared right edge. A row can hold both sides when one pixel
-        // row spans both clusters; there the second side is painted at half
-        // alpha, so the overlap reads as *both* sides instead of hiding the
-        // first color (on an equal-width row the result is a 50/50 blend).
-        if (longWidth >= shortWidth) {
-          if (longWidth > 0) {
-            context.fillStyle = long.fill
-            context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
-          }
-          if (shortWidth > 0) {
-            context.globalAlpha = longWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
-            context.fillStyle = short.fill
-            context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
-            context.globalAlpha = 1
-          }
-        } else {
-          if (shortWidth > 0) {
-            context.fillStyle = short.fill
-            context.fillRect(anchor - shortWidth, top, shortWidth, rowHeightBitmap)
-          }
-          if (longWidth > 0) {
-            context.globalAlpha = shortWidth > 0 ? MIXED_ROW_SIDE_ALPHA : 1
-            context.fillStyle = long.fill
-            context.fillRect(anchor - longWidth, top, longWidth, rowHeightBitmap)
-            context.globalAlpha = 1
-          }
-        }
-        if (selected) {
-          const width = Math.max(longWidth, shortWidth)
-          if (width > 0) {
-            context.strokeStyle = longWidth >= shortWidth ? long.solid : short.solid
-            context.lineWidth = Math.max(1, Math.round(verticalPixelRatio * 0.5))
-            context.strokeRect(
-              anchor - width,
-              top + context.lineWidth / 2,
-              width,
-              rowHeightBitmap - context.lineWidth,
-            )
-          }
-        }
-      }
-
-      // Cumulative line: same pane, same bitmap pass, anchored to the right
-      // price axis. Its own fixed-width scale is independent of the histogram's
-      // max width and row matrix, so restyling the bars never moves this line.
-      if (cumulative !== null) {
-        const cumulativeWidthCss = liquidationLevelsCumulativeWidthPx(plotWidthCss)
-        const lineWidth = Math.max(1, Math.round(horizontalPixelRatio))
-        const drawSide = (points: LiquidationLevelsCumulativeSeries['long']) => {
-          if (points.length < 2 || cumulativeWidthCss <= 0) return
-          context.beginPath()
-          context.strokeStyle = cumulativeColor
-          context.lineWidth = lineWidth
-          context.lineJoin = 'round'
-          context.lineCap = 'round'
-          for (let index = 0; index < points.length; index += 1) {
-            const point = points[index]
-            const x = anchor - point.fraction * cumulativeWidthCss * horizontalPixelRatio
-            const yCss = priceToYCss(point.price)
-            if (yCss === null) return
-            const y = yCss * verticalPixelRatio
-            if (index === 0) context.moveTo(x, y)
-            else context.lineTo(x, y)
-          }
-          context.stroke()
-        }
-        drawSide(cumulative.long)
-        drawSide(cumulative.short)
-
-        // Transient paired-level tick at the axis. It is drawn only while the
-        // paired level is inside the visible price band; an off-band pair is
-        // still named in the DOM read-out but has no chart mark.
-        if (
-          pairedLevelPrice !== null &&
-          settings.showSymmetricReadout &&
-          pairedLevelPrice >= bottomPrice &&
-          pairedLevelPrice <= topPrice
-        ) {
-          const yCss = priceToYCss(pairedLevelPrice)
-          if (yCss !== null) {
-            if (yCss >= 0 && yCss <= paneHeightCss) {
-              context.strokeStyle = marketStyleColorWithOpacity(settings.cumulativeColor, 100)
-              context.lineWidth = lineWidth
-              context.beginPath()
-              context.moveTo(
-                anchor - Math.round(10 * horizontalPixelRatio),
-                Math.round(yCss * verticalPixelRatio),
-              )
-              context.lineTo(anchor, Math.round(yCss * verticalPixelRatio))
-              context.stroke()
-            }
-          }
-        }
-      }
-
-      // Painted even when the visible price window holds no positions: an empty
-      // window must still read as a live profile, never as an indicator that is
-      // off. Painted last, so the cumulative line never covers the dot.
-      paintPaneStatusDot({
-        context,
-        horizontalPixelRatio,
-        verticalPixelRatio,
-        bitmapWidth: bitmapSize.width,
-        tone: label.tone,
-        row: labelRow,
-      })
-
-      context.restore()
-    })
+    target.useBitmapCoordinateSpace((scope) => paintLiquidationLevels(scope, this._model))
   }
 }
 

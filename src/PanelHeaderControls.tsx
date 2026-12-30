@@ -61,7 +61,7 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
           placeholder="Interval"
           disabled={settings.disabled}
           className="w-[4.25rem]"
-          options={MARKET_INTERVAL_OPTIONS.map((option) => ({
+          options={(settings.marketIntervalOptions ?? MARKET_INTERVAL_OPTIONS).map((option) => ({
             value: option.value,
             label: option.label,
           }))}
@@ -150,9 +150,13 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
           />
         )}
 
-      {settings.fields.exchange && (
+      {(settings.fields.exchange || settings.fields.chartMenu) && (
         <>
-          <HeaderChartSettingsMenu panelId={panelId} onClone={onClone} />
+          <HeaderChartSettingsMenu
+            panelId={panelId}
+            hasCandles={settings.fields.exchange === true}
+            onClone={onClone}
+          />
           <HeaderChartNote panelId={panelId} />
         </>
       )}

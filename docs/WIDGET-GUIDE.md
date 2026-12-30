@@ -91,6 +91,7 @@ Follow [WIDGET-STANDARD.md](./WIDGET-STANDARD.md), then:
 - `data.kind: 'none'` when the widget has no backend queries; use `rest` with `candles` for metadata only
 - Live data: `stream` (`channel`) or `query-and-stream` (`queries` + `channel` / `channels`) — **Perp Chart** (`btc-perpetual-chart`) uses `query-and-stream` with REST candles and per-interval WebSocket channels (see [WIDGET-STANDARD](./WIDGET-STANDARD.md))
 - Market widgets can set `headerSettings.interval`, `indicators`, and `tools`; register values via `useMarketWidgetSettings` in the panel body
+- A chart without candles sets `headerSettings.chartMenu` for the Chart settings menu and note, and registers its own `marketIntervalOptions` and indicators with `useWidgetSettingsRegistration` (example: `useBinaryWideIndicators.ts`)
 - `widgetHasHeaderControls(definition)` in the registry drives header chrome (interval, indicators, **tools**) — no separate configurable set
 
 ### 2. Create panel component
@@ -144,6 +145,7 @@ Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`)
 | Stat Card | `stat-card` | `useBtcPriceStat` (REST history + shared ticker stream) | exchange, in its own `headerSlot` |
 | Polymarket 15m Card | `polymarket-odds-card` | `polymarketOddsFeed.ts` (market lookup and quote stream of Polymarket, one for all cards) | — |
 | BTC 15m Watchlist | `btc-15m-watchlist` | `btc15mWatchlistFeed.ts` (market lookup and quote streams of Polymarket, Lighter and Hyperliquid, one for all watchlists) | — |
+| 15min Binary Wide | `binary-wide-15m` | `useBinaryRound` (one shared feed: past trades, 1m candles and the trade stream); liquidations and liquidation levels like the Perp Chart | interval, indicators, chart settings, note |
 | Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |
 
 Perp Chart tools (when `headerSettings.tools` is true): Fixed Range Volume Profile, Rectangle / Box, Line, Anchored VWAP — instances persist per `panelId` (`0xdeck-widget-fixed-range-vp-instances`, `0xdeck-widget-rectangle-instances`, `0xdeck-widget-line-instances`, `0xdeck-widget-anchored-vwap-instances`). Rolling VWAP overlay instances (settings embedded per instance) persist under `0xdeck-widget-rolling-vwap-instances`; `0xdeck-widget-rolling-vwap-settings` is legacy migration input only. See [README Perp Chart](../README.md#perp-chart-widget).

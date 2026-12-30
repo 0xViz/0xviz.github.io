@@ -82,6 +82,11 @@ export function HeaderIndicatorsMenu({
   const activeSet = new Set(activeIndicators)
   const singletonOptions = options.filter((option) => option.value !== 'rolling-vwap')
   const rollingSupported = isIndicatorSupportedOnInterval('rolling-vwap', marketInterval)
+  const groups = MARKET_INDICATOR_GROUPS.filter(
+    (group) =>
+      (group === 'Rolling VWAP' && onRollingVwapAdd) ||
+      singletonOptions.some((option) => MARKET_INDICATOR_GROUP[option.value] === group),
+  )
   const isDisabled = disabled || (singletonOptions.length === 0 && !onRollingVwapAdd)
 
   const toggleIndicator = (
@@ -185,7 +190,7 @@ export function HeaderIndicatorsMenu({
         collisionPadding={8}
         className="z-[200] w-auto max-w-[22rem]"
       >
-        {MARKET_INDICATOR_GROUPS.map((group) => (
+        {groups.map((group) => (
           <DropdownMenuGroup key={group} aria-label={group}>
             <div className={GROUP_HEADING_CLASS}>
               {group}

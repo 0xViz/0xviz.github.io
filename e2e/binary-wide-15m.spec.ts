@@ -1,0 +1,187 @@
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+
+const WIDE = 'binary-wide-15m-e2e001'
+const ROUND_MS = 15 * 60_000
+
+test('shows the price against the opening price, and reconnects', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('$50,042.0')
+  await expect(panel).toContainText('+$42.0')
+  await expect(panel).toContainText(/\d{1,2}:\d\d/)
+  await expect(panel.locator('[data-pane="candle"] canvas').first()).toBeVisible()
+
+  sockets.at(-1)!.send(trade('49990'))
+  await expect(panel).toContainText('−$10.0')
+
+  await sockets.at(-1)!.close()
+  await expect(panel.getByLabel('Reconnecting')).toBeVisible()
+  await expect(panel.getByLabel('Live')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the widget has the header of the Perp Chart and keeps its time window', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  const header = panel.locator('.panel-drag-handle')
+  await expect(panel).toContainText('+$42.0')
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
+  await expect(header.getByLabel('Interval')).toHaveText('15m')
+  await expect(header.getByLabel('Chart settings')).toBeVisible()
+  await expect(panel.getByRole('radio')).toHaveCount(0)
+  await header.getByLabel('Interval').click()
+  await expect(page.getByRole('menuitemradio')).toHaveText(['1m', '5m', '15m'])
+  await page.getByRole('menuitemradio', { name: '1m', exact: true }).click()
+  await page.reload()
+  await expect(header.getByLabel('Interval')).toHaveText('1m')
+  await header.getByLabel('Chart settings').click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
+})
+
+test('the widget switches every indicator on and off, and keeps that', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('RSI 7')
+  await expect(panel).toContainText(/VWAP 60m [+−]0\.\d\d%/)
+  await expect(panel).toContainText(/Agg liq ≥ \$10K · Round/)
+  await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
+  await expect(panel).toContainText('Liquidation Levels · connecting')
+  await panel.getByLabel('Indicators', { exact: true }).click()
+  const menu = page.getByRole('menu')
+  // Only the groups it has an indicator for, and no overlay to add.
+  await expect(menu.getByRole('group')).toHaveCount(3)
+  await expect(menu.getByLabel('Add Rolling VWAP')).toHaveCount(0)
+  await expect(menu.getByLabel(/^Hide/)).toHaveCount(5)
+  for (let left = 5; left > 0; left -= 1) await menu.getByLabel(/^Hide/).first().click()
+  await page.keyboard.press('Escape')
+  await expect(panel.locator('[data-pane]')).toHaveCount(1)
+  await expect(panel).not.toContainText('Liquidation Levels')
+  await page.reload()
+  await expect(panel).toContainText('+$42.0')
+  await expect(panel.locator('[data-pane]')).toHaveCount(1)
+})
+
+test('settings of the indicators change the chart and survive a reload', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('RSI 7')
+
+  await panel.locator('[data-pane="rsi"]').dblclick({ position: { x: 100, y: 25 } })
+  await page.getByLabel('Period').fill('14')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toContainText('RSI 14')
+
+  await panel.locator('[data-pane="aggregated-liquidations"]').dblclick({ position: { x: 100, y: 25 } })
+  await page.getByLabel('Highlight threshold (USD)').fill('40000')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toContainText('Agg liq ≥ $40K')
+
+  await panel.locator('[data-pane="rolling-vwap-distance"]').dblclick({ position: { x: 100, y: 25 } })
+  await page.getByLabel(/^Upper level/).fill('0.5')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.reload()
+  await expect(panel).toContainText('RSI 14')
+  await expect(panel).toContainText('Agg liq ≥ $40K')
+})
+
+test('a strip border can be dragged, and keeps its place', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const strip = page.locator(`[data-grid-panel="${WIDE}"] [data-pane="rsi"]`)
+  await expect(strip).toContainText('RSI 7')
+  const before = (await strip.boundingBox())!
+  const border = (await strip.getByRole('separator').boundingBox())!
+  await page.mouse.move(border.x + 80, border.y + 3)
+  await page.mouse.down()
+  await page.mouse.move(border.x + 80, border.y - 37, { steps: 4 })
+  await page.mouse.up()
+  const after = (await strip.boundingBox())!
+  expect(after.height - before.height).toBeGreaterThan(35)
+  expect(after.height - before.height).toBeLessThan(45)
+  await page.reload()
+  await expect(strip).toContainText('RSI 7')
+  expect(Math.abs((await strip.boundingBox())!.height - after.height)).toBeLessThan(2)
+})
+
+test('the first trade of a new round becomes the reference', async ({ page }) => {
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('+$42.0')
+  const nextRound = (Math.floor(Date.now() / ROUND_MS) + 1) * ROUND_MS
+  sockets.at(-1)!.send(trade('50040', nextRound - 100))
+  await expect(panel).toContainText('+$40.0')
+  sockets.at(-1)!.send(trade('50050', nextRound))
+  sockets.at(-1)!.send(trade('50055', nextRound + 100))
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,050.0')
+  await expect(panel).toContainText('+$5.0')
+})
+
+const trade = (p: string, T = Date.now()) => JSON.stringify({ e: 'aggTrade', s: 'BTCUSDT', p, T })
+
+/** One long liquidation of $50K, a minute ago. */
+async function mockLiquidations(page: Page) {
+  await page.routeWebSocket(/\/api\/ws\//, () => {})
+  await page.route(/liquidations\/history/, (route) => {
+    const time = Date.now() - 60_000
+    return route.fulfill({
+      json: {
+        exchange: 'binance', symbol: 'BTCUSDT', has_more: false, next_before: null, next_before_id: null,
+        events: [{ exchange: 'binance', symbol: 'BTCUSDT', side: 'long', price: 50010, quantity: 1, notional: 50010, time, trade_time: time, id: 'a' }],
+      },
+    })
+  })
+}
+
+/** The spec never reaches the network. */
+async function mockBinance(page: Page) {
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/fstream\.binance\.com/, (socket) => {
+    sockets.push(socket)
+    socket.send(trade('50042'))
+  })
+  await page.routeWebSocket(/marketlens\.app/, () => {})
+  await page.route(/fapi\.binance\.com/, (route) => {
+    const now = Date.now()
+    if (route.request().url().includes('aggTrades')) {
+      return route.fulfill({ json: [{ a: 0, p: '50001', T: now - 60_000 }] })
+    }
+    const start = Math.floor(now / ROUND_MS) * ROUND_MS
+    const rows = []
+    for (let at = start - 80 * 60_000; at <= now; at += 60_000) {
+      rows.push([at, '50000', '50000', '50000', '50000', '1', at + 59_999])
+    }
+    return route.fulfill({ json: rows })
+  })
+  return sockets
+}
+
+async function open(page: Page, ids = [WIDE]) {
+  await page.addInitScript((ids) => {
+    if (localStorage.getItem('0xdeck-workspace')) return
+    localStorage.setItem(
+      '0xdeck-workspace',
+      JSON.stringify({
+        version: 2,
+        activeWorkspaceId: 'ws-1',
+        workspaces: [
+          { id: 'ws-1', activePanels: ids, layout: ids.map((i, index) => ({ i, x: index * 12, y: 0, w: 12, h: 34 })), gridVersion: 3 },
+        ],
+      }),
+    )
+  }, ids)
+  await page.goto('/')
+}

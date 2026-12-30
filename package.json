@@ -9,6 +9,7 @@
     "dev:liquidations": "vite --config vite.liquidations.config.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "postinstall": "patch-package",
     "test:liquidations": "node --experimental-strip-types --test experiments/liquidations-l4/src/*.test.ts",
     "test:market": "node --experimental-strip-types --test src/market/*.test.ts",
     "test:navigation": "node --experimental-strip-types --test src/screenNavigationShortcuts.test.ts",
@@ -38,6 +39,7 @@
     "cn": "^0.4.0",
     "hyparquet": "^1.33.2",
     "lightweight-charts": "^5.2.0",
+    "liveline": "0.0.7",
     "lucide-react": "^1.23.0",
     "radix-ui": "^1.6.1",
     "react": "^19.2.6",
@@ -61,6 +63,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12"

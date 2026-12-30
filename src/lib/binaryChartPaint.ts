@@ -1,0 +1,297 @@
+/**
+ * Round markings and two-colored paint for the Liveline chart of the 15min Binary Wide widget.
+ *
+ * Liveline draws one color and has no hook for more. So the calls it makes on its own canvas
+ * context are adjusted as they happen: its reference line is replaced by the opening price
+ * and the start and end of the round, the curve is stroked in two colors and the area
+ * between both is filled. Time before the round is drawn pale, without colors.
+ *
+ * It relies on the drawing order of the pinned `liveline` version. When a call is not
+ * recognized the chart keeps Liveline's own look.
+ */
+import type { LivelineLayout } from 'liveline'
+import {
+  formatLiquidationEventMarkNotional,
+  liquidationEventMarkLogDecades,
+  liquidationEventMarkOpacity,
+  liquidationEventMarkThicknessPx,
+} from '../market/liquidationEventMarks.ts'
+import type { AggregatedLiquidationEvent } from '../market/aggregatedLiquidations.ts'
+import { rgbaFromResolvedCssColor } from './resolveCssColor.ts'
+
+export type BinaryChartStyle = {
+  up: string
+  down: string
+  text: string
+  /** Epoch seconds. */
+  roundStart: number
+  roundEnd: number
+  /** The round as a hollow candle on its end line; it opens at the reference line. */
+  candle: { price: number; high: number; low: number } | null
+  /** Marks at their real time and price, and on the candle; sized like the ones of the BTC Perpetual chart. */
+  liquidations: readonly AggregatedLiquidationEvent[]
+  /** Size a mark starts to grow from, in USD. */
+  liquidationAnchor: number
+  /** Marks of at least this many USD have their value beside them. */
+  liquidationLabelFrom: number
+  /** Another chart follows below: no axis line, and start and end run on down to it. */
+  continuesBelow: boolean
+}
+
+const CANDLE_WIDTH = 22
+/** The marks are half as strong as on the Perp Chart. */
+const MARK_ALPHA = 0.5
+/** The candle's half width with the longest liquidation mark on it. */
+const CANDLE_REACH = 17
+/** Only the live dot is drawn with this radius. */
+const DOT_RADIUS = 6.5
+/** Part of the way to the live price per frame, close to how Liveline moves its dot. */
+const CANDLE_EASING = 0.15
+/** Length of a mark at the anchor, and what every tenfold adds, up to a hundredfold. */
+const MARK_LENGTH = 10
+const MARK_LENGTH_GAIN = 10
+/** Empty edge that keeps a mark apart from the curve, which has the same colors. */
+const MARK_GAP = 1.5
+const REFERENCE_DASH = '4,4'
+const FAR_OPACITY = 0.3
+const NEAR_OPACITY = 0.05
+const MARKER_OPACITY = 0.5
+/** Strength of the curve before the round. */
+const PAST_OPACITY = 0.6
+const TIME_LEFT_OPACITY = 0.7
+
+export function paintBinaryChart(
+  canvas: HTMLCanvasElement,
+  readStyle: () => BinaryChartStyle,
+  /** Liveline's layout of the frame being drawn. */
+  readLayout: () => LivelineLayout | null,
+  /** Every frame, in CSS pixels. */
+  onDot: (dot: {
+    x: number
+    y: number
+    /** Whether it is below the opening price. */
+    isBelow: boolean
+    /** What the candle takes up. */
+    candle: { left: number; right: number } | null
+  }) => void,
+): () => void {
+  const context = canvas.getContext('2d')
+  if (!context) return () => {}
+  const native = CanvasRenderingContext2D.prototype
+  let referenceY: number | null = null
+  let startX = 0
+  let candlePrice: number | null = null
+  /** Middle of the candle in this frame; `null` while it is not drawn. */
+  let candleX: number | null = null
+  let pathStart = { x: 0, y: 0 }
+  let pathEndX = 0
+
+  const line = (x1: number, y1: number, x2: number, y2: number) => {
+    native.beginPath.call(context)
+    native.moveTo.call(context, x1, y1)
+    native.lineTo.call(context, x2, y2)
+    native.stroke.apply(context, [] as never)
+  }
+
+  const drawCandle = (x: number, openY: number, layout: LivelineLayout) => {
+    const { up, down, candle } = readStyle()
+    if (!candle) return
+    candlePrice =
+      candlePrice === null
+        ? candle.price
+        : candlePrice + (candle.price - candlePrice) * CANDLE_EASING
+    const priceY = layout.toY(candlePrice)
+    const top = Math.min(openY, priceY)
+    const height = Math.max(1, Math.abs(openY - priceY))
+    const highY = Math.min(top, layout.toY(candle.high))
+    const lowY = Math.max(top + height, layout.toY(candle.low))
+    // Takes the place of the dotted end line.
+    native.clearRect.call(context, x - CANDLE_WIDTH / 2, highY - 2, CANDLE_WIDTH, lowY - highY + 4)
+    context.strokeStyle = priceY <= openY ? up : down
+    context.lineWidth = 1.5
+    native.strokeRect.call(context, x - CANDLE_WIDTH / 2, top, CANDLE_WIDTH, height)
+    line(x, highY, x, top)
+    line(x, top + height, x, lowY)
+    candleX = x
+  }
+
+  const drawLiquidations = (layout: LivelineLayout) => {
+    const { up, down, liquidations, liquidationAnchor, liquidationLabelFrom, roundStart, roundEnd } =
+      readStyle()
+    const { pad, w, h, toX, toY } = layout
+    const drawMark = (
+      { price, notional, side }: AggregatedLiquidationEvent,
+      x: number,
+      hasGap: boolean,
+    ) => {
+      const decades = Math.min(2, liquidationEventMarkLogDecades(notional, liquidationAnchor))
+      const width = MARK_LENGTH + MARK_LENGTH_GAIN * decades
+      const height = liquidationEventMarkThicknessPx(notional, liquidationAnchor)
+      const left = x - width / 2
+      const top = toY(price) - height / 2
+      if (hasGap) {
+        native.clearRect.call(
+          context,
+          left - MARK_GAP,
+          top - MARK_GAP,
+          width + 2 * MARK_GAP,
+          height + 2 * MARK_GAP,
+        )
+      }
+      context.fillStyle = rgbaFromResolvedCssColor(
+        side === 'long' ? down : up,
+        liquidationEventMarkOpacity(notional, liquidationAnchor),
+      )
+      native.fillRect.call(context, left, top, width, height)
+      if (!hasGap || notional < liquidationLabelFrom) return
+      context.font = '500 10px system-ui, sans-serif'
+      context.textBaseline = 'middle'
+      context.textAlign = 'left'
+      native.fillText.call(
+        context,
+        formatLiquidationEventMarkNotional(notional),
+        left + width + 3,
+        toY(price),
+      )
+    }
+    context.save()
+    // The part right of the pointer is dimmed; the marks are not.
+    context.globalAlpha = MARK_ALPHA
+    for (const event of liquidations) {
+      const x = toX(event.tradeTime / 1000)
+      if (x >= pad.left && x <= w - pad.right) drawMark(event, x, true)
+    }
+    if (candleX !== null) {
+      for (const event of liquidations) {
+        const time = event.tradeTime / 1000
+        const y = toY(event.price)
+        // The candle starts empty with each round. Its outline stays whole under the marks.
+        if (time < roundStart || time >= roundEnd) continue
+        if (y >= pad.top && y <= h - pad.bottom) drawMark(event, candleX, false)
+      }
+    }
+    context.restore()
+  }
+
+  const drawRound = (y: number, layout: LivelineLayout) => {
+    const { text, roundStart, roundEnd, continuesBelow } = readStyle()
+    const left = layout.pad.left
+    const right = layout.w - layout.pad.right
+    const endX = layout.toX(roundEnd)
+    startX = layout.toX(roundStart)
+    context.save()
+    context.strokeStyle = rgbaFromResolvedCssColor(text, MARKER_OPACITY)
+    context.lineWidth = 1
+    native.setLineDash.call(context, [2, 3])
+    const markerEnd = continuesBelow ? layout.h : layout.h - layout.pad.bottom
+    for (const x of [startX, endX]) {
+      if (x >= left && x <= right) line(x, 0, x, markerEnd)
+    }
+    native.setLineDash.call(context, [])
+    context.lineWidth = 1.5
+    const from = Math.max(left, startX)
+    const to = Math.min(right, endX)
+    // Solid until now, dotted until the end. Liveline's time axis follows the local clock too.
+    const now = Math.min(to, Math.max(from, layout.toX(Date.now() / 1000)))
+    context.strokeStyle = text
+    line(from, y, now, y)
+    if (now < to) {
+      context.strokeStyle = rgbaFromResolvedCssColor(text, TIME_LEFT_OPACITY)
+      native.setLineDash.call(context, [2, 3])
+      line(now, y, to, y)
+    }
+    native.setLineDash.call(context, [])
+    if (endX >= left && endX <= right) drawCandle(endX, y, layout)
+    context.restore()
+  }
+
+  const overrides = {
+    /** Liveline's first call of every frame. */
+    setTransform(...args: unknown[]) {
+      referenceY = null
+      candleX = null
+      native.setTransform.apply(context, args as [])
+    },
+    arc(...args: Parameters<CanvasRenderingContext2D['arc']>) {
+      const [x, y, radius] = args
+      if (radius === DOT_RADIUS) {
+        const candle =
+          candleX === null ? null : { left: candleX - CANDLE_REACH, right: candleX + CANDLE_REACH }
+        onDot({ x, y, isBelow: referenceY !== null && y > referenceY, candle })
+      }
+      native.arc.apply(context, args)
+    },
+    moveTo(x: number, y: number) {
+      pathStart = { x, y }
+      native.moveTo.call(context, x, y)
+    },
+    lineTo(x: number, y: number) {
+      pathEndX = x
+      native.lineTo.call(context, x, y)
+    },
+    stroke() {
+      const dash = context.getLineDash().join()
+      const layout = readLayout()
+      if (referenceY === null && dash === REFERENCE_DASH && layout) {
+        referenceY = pathStart.y
+        drawRound(referenceY, layout)
+        return
+      }
+      const isAxis = !dash && layout && pathStart.y === layout.h - layout.pad.bottom
+      if (isAxis && readStyle().continuesBelow) return
+      const isCurve = !dash && context.lineJoin === 'round' && context.lineCap === 'round'
+      if (referenceY === null || !isCurve || !layout) {
+        native.stroke.apply(context, [] as never)
+        return
+      }
+      const { up, down, text } = readStyle()
+      const colors = native.createLinearGradient.call(context, 0, referenceY - 0.5, 0, referenceY + 0.5)
+      colors.addColorStop(0, up)
+      colors.addColorStop(1, down)
+      const past = rgbaFromResolvedCssColor(text, PAST_OPACITY)
+      // `Path2D` clips leave Liveline's current path, the curve, in place.
+      for (const [from, to, color] of [[0, startX, past], [startX, layout.w, colors]] as const) {
+        if (to <= from) continue
+        const side = new Path2D()
+        side.rect(from, 0, to - from, layout.h)
+        context.save()
+        native.clip.apply(context, [side] as never)
+        context.strokeStyle = color
+        native.stroke.apply(context, [] as never)
+        context.restore()
+      }
+      // While the pointer is on the chart the curve is drawn in two parts, left and right of it,
+      // and each call can only paint its own part.
+      drawLiquidations(layout)
+    },
+    fill(...args: unknown[]) {
+      const isArea = args.length === 0 && context.fillStyle instanceof CanvasGradient
+      if (referenceY === null || !isArea) {
+        native.fill.apply(context, args as never)
+        return
+      }
+      const { up, down } = readStyle()
+      // The path covers everything below the curve, down to `bottom`.
+      const bottom = pathStart.y
+      const from = Math.max(pathStart.x, startX)
+      const width = pathEndX - from
+      if (width <= 0) return
+      context.save()
+      // Under the curve XOR under the opening price: the area between the two.
+      native.rect.call(context, pathStart.x, referenceY, pathEndX - pathStart.x, bottom - referenceY)
+      native.clip.apply(context, ['evenodd'] as never)
+      for (const [color, far] of [[up, 0], [down, bottom]] as const) {
+        const gradient = native.createLinearGradient.call(context, 0, far, 0, referenceY)
+        gradient.addColorStop(0, rgbaFromResolvedCssColor(color, FAR_OPACITY))
+        gradient.addColorStop(1, rgbaFromResolvedCssColor(color, NEAR_OPACITY))
+        context.fillStyle = gradient
+        native.fillRect.call(context, from, Math.min(far, referenceY), width, Math.abs(far - referenceY))
+      }
+      context.restore()
+    },
+  }
+  Object.assign(context, overrides)
+  return () => {
+    for (const name of Object.keys(overrides)) Reflect.deleteProperty(context, name)
+  }
+}

@@ -94,6 +94,7 @@ Most market tools force a fixed workflow.
 - Stat Card
 - Polymarket 15m Card
 - BTC 15m Watchlist
+- 15min Binary Wide
 
 ### Reusable widget model
 
