@@ -20,34 +20,22 @@ test('a live candle stands at the present, wherever the round ends', () => {
   }
 })
 
-const badge = { width: 50, height: 16, hang: 14 }
-const chart = { right: 263, top: 10, bottom: 190 }
-const candle = { top: 60, bottom: 90 }
-
-test('the badge stands beside the live candle where there is room', () => {
-  const at = (y: number) =>
-    liveCandleBadgePlace({ x: 190, y, isBelow: true }, candle, badge, chart, () => [])
-  assert.deepEqual(at(80), { x: 207, y: 72, side: 'right' })
-  // It never leaves the chart.
-  assert.equal(at(188).y, 160)
-})
-
-test('without room beside it the badge stands below or above the candle, where it is free', () => {
+test('the badge always stands above the live candle, clear of the curve and the past candles', () => {
   type Spans = { top: number; bottom: number }[]
-  const at = (y: number, taken: Spans, previous?: 'above' | 'below') =>
-    liveCandleBadgePlace({ x: 230, y, isBelow: true }, candle, badge, chart, () => taken, previous)
-  // Closer to the dot, in the middle of the candle.
-  assert.deepEqual(at(85, []), { x: 205, y: 96, side: 'below' })
-  assert.deepEqual(at(65, []), { x: 205, y: 24, side: 'above' })
-  // A past candle is below: above it, or past it where that has no room.
-  assert.equal(at(85, [{ top: 80, bottom: 140 }]).side, 'above')
-  assert.deepEqual(at(85, [{ top: 40, bottom: 140 }]), { x: 205, y: 146, side: 'below' })
-  // It does not jump for a few pixels.
-  assert.equal(at(72, [], 'below').side, 'below')
-  assert.equal(at(72, [], 'above').side, 'above')
+  const at = (x: number, right: number, taken: Spans = []) =>
+    liveCandleBadgePlace(
+      x, { top: 100, bottom: 140 }, { width: 50, height: 16, hang: 14 }, { right, top: 10 }, () => taken,
+    )
+  // In the middle of the candle, also with much room right of it.
+  assert.deepEqual(at(230, 263), { x: 205, y: 64 })
+  assert.deepEqual(at(230, 900), { x: 205, y: 64 })
   // The lanes are never covered.
-  const { x } = liveCandleBadgePlace({ x: 246, y: 80, isBelow: true }, candle, badge, chart, () => [])
-  assert.equal(x, 213)
+  assert.deepEqual(at(246, 263), { x: 213, y: 64 })
+  // Higher where something is in the way, one after the other.
+  assert.equal(at(230, 263, [{ top: 50, bottom: 60 }, { top: 80, bottom: 200 }]).y, 14)
+  // What is lower than the candle's top does not matter, and it never leaves the chart.
+  assert.equal(at(230, 263, [{ top: 110, bottom: 200 }]).y, 64)
+  assert.equal(at(230, 263, [{ top: 20, bottom: 200 }]).y, 10)
 })
 
 test('the curve and the past candles are in the way only where they are', () => {

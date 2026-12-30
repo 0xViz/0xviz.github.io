@@ -115,55 +115,32 @@ export function candleXAt(
 export const DOT_BADGE_GAP = 9
 
 type Span = { top: number; bottom: number }
-export type LiveBadgePlace = { x: number; y: number; side: 'right' | 'above' | 'below' }
 
 /** Between the badge and what it stands clear of. */
 const BADGE_CLEARANCE = 6
-/** The badge changes sides only when that brings it so much closer to the dot. */
-const SIDE_CHANGE = 24
-
-/** The first top edge from `y` on, going up or down, where nothing is in the way. */
-function clearPlace(y: number, height: number, taken: readonly Span[], isDown: boolean): number {
-  const sorted = [...taken].sort((a, b) => (isDown ? a.top - b.top : b.bottom - a.bottom))
-  for (const { top, bottom } of sorted) {
-    if (y >= bottom + BADGE_CLEARANCE || y + height + BADGE_CLEARANCE <= top) continue
-    y = isDown ? bottom + BADGE_CLEARANCE : top - BADGE_CLEARANCE - height
-  }
-  return y
-}
 
 /**
- * Place of the badge at the live dot with the candle around it: right of the candle, or without room
- * before `right` below or above it, where neither the curve nor a past candle is. What hangs below
- * the badge counts as a part of it.
+ * Place of the badge at the live dot with the candle around it: always above that candle, in its
+ * middle unless the lanes from `right` on are in the way, and higher where the curve or a past candle
+ * is. What hangs below the badge counts as a part of it.
  */
 export function liveCandleBadgePlace(
-  dot: { x: number; y: number; isBelow: boolean },
+  x: number,
   candle: Span,
   badge: { width: number; height: number; hang: number },
-  chart: { right: number; top: number; bottom: number },
+  chart: { right: number; top: number },
   /** What is drawn between two places on the x axis. */
   takenBetween: (from: number, to: number) => readonly Span[],
-  /** Of the frame before. */
-  previous?: LiveBadgePlace['side'],
-): LiveBadgePlace {
-  const { width, height, hang } = badge
-  const full = height + hang
-  const inside = (y: number) => Math.max(chart.top, Math.min(chart.bottom - full, y))
-  const beside = dot.x + CANDLE_REACH
-  if (beside + width <= chart.right) return { x: beside, y: inside(dot.y - height / 2), side: 'right' }
-  // In the middle of the candle, unless the lanes are in the way.
-  const x = Math.max(0, Math.min(dot.x - width / 2, chart.right - width))
-  const taken = [candle, ...takenBetween(x, x + width)]
-  const below = clearPlace(candle.bottom + BADGE_CLEARANCE, full, taken, true)
-  const above = clearPlace(candle.top - BADGE_CLEARANCE - full, full, taken, false)
-  const fitsBelow = below + full <= chart.bottom
-  const fitsAbove = above >= chart.top
-  // How much closer to the dot the place below is.
-  const gain = dot.y - (above + full) - (below - dot.y)
-  const bonus = previous === 'below' ? SIDE_CHANGE : previous === 'above' ? -SIDE_CHANGE : 0
-  const isDown = fitsBelow !== fitsAbove ? fitsBelow : gain + bonus === 0 ? dot.isBelow : gain + bonus > 0
-  return { x, y: inside(isDown ? below : above), side: isDown ? 'below' : 'above' }
+): { x: number; y: number } {
+  const height = badge.height + badge.hang
+  const left = Math.max(0, Math.min(x - badge.width / 2, chart.right - badge.width))
+  let y = candle.top - BADGE_CLEARANCE - height
+  const taken = [...takenBetween(left, left + badge.width)].sort((a, b) => b.bottom - a.bottom)
+  for (const { top, bottom } of taken) {
+    if (y >= bottom + BADGE_CLEARANCE || y + height + BADGE_CLEARANCE <= top) continue
+    y = top - BADGE_CLEARANCE - height
+  }
+  return { x: left, y: Math.max(chart.top, y) }
 }
 
 /** Heights of the curve and the past candles between two places on the x axis. */
