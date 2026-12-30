@@ -69,9 +69,10 @@ test('Binary Zoom has one time window, with the live price in the middle', async
   const width = (await band.boundingBox())!.width
   const filled = (await band.locator('> div').first().boundingBox())!.width
   expect(Math.abs(filled / width - passed / 900)).toBeLessThan(0.01)
-  // Both parts say how much they are; a part that is too short leaves it out.
-  const [passedPercent, leftPercent] = await band.locator('> div').allTextContents()
-  expect(parseInt(passedPercent) + parseInt(leftPercent)).toBe(100)
+  // Only the part that is left says how much it is.
+  const [passedText, leftText] = await band.locator('> div').allTextContents()
+  expect(passedText).toBe('')
+  expect(Math.abs(parseInt(leftText) - (100 - passed / 9))).toBeLessThan(2)
   await expect(panel.locator('[data-round-left]')).toHaveText(/^\d{1,2}:\d\d$/)
   await expect(panel.locator('[data-yes-price]')).toHaveText('Yes62¢')
   const line = panel.locator('[data-pointer-line]')

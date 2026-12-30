@@ -37,11 +37,6 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
   )
 }
 
-/** Left out while its part of the band is too short for it. */
-function BandPercent({ value }: { value: number }) {
-  return <span className="hidden @min-[28px]:inline">{value}%</span>
-}
-
 /**
  * The whole round as a band in two colors, the time that has passed and the time that is left,
  * with the countdown at its right end.
@@ -49,7 +44,6 @@ function BandPercent({ value }: { value: number }) {
 export function BinaryRoundBand({ start }: { start: number }) {
   const { text, left } = useRoundCountdown(start)
   const passed = ROUND_SECONDS - left
-  const percent = Math.floor((passed / ROUND_SECONDS) * 100)
   return (
     <div className="flex shrink-0 items-center gap-2" title={`${text} left in this round`}>
       <div
@@ -63,13 +57,12 @@ export function BinaryRoundBand({ start }: { start: number }) {
       >
         {/* Almost empty, and ends with a line at the present moment. */}
         <div
-          className="@container shrink-0 border-r-2 border-foreground bg-foreground/8 text-center"
+          className="shrink-0 border-r-2 border-foreground bg-foreground/8"
           style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
-        >
-          <BandPercent value={percent} />
-        </div>
-        <div className="@container min-w-0 flex-1 bg-foreground/40 text-center">
-          <BandPercent value={100 - percent} />
+        />
+        <div className="@container min-w-0 flex-1 bg-foreground/40 pl-1">
+          {/* Beside that line; left out once there is no room for it. */}
+          <span className="hidden @min-[26px]:block">{Math.ceil((left / ROUND_SECONDS) * 100)}%</span>
         </div>
       </div>
       {/* A font of its own; the width stays the same while the digits change. */}
