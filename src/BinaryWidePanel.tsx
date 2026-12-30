@@ -17,7 +17,7 @@ import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import {
-  bandPlaces, CANDLE_REACH, candleXAt, DOT_BADGE_GAP, needsLevelRow, paintBinaryChart, pinnedDotBadgePlace, type BinaryChartStyle,
+  bandPlaces, CANDLE_REACH, candleXAt, DOT_BADGE_GAP, paintBinaryChart, pinnedDotBadgePlace, type BinaryChartStyle,
 } from '@/lib/binaryChartPaint'
 import {
   currentReference,
@@ -81,8 +81,8 @@ type BinaryView = {
   isCandlePinned: boolean
   /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** The nearest liquidation level on each side is named at the chart's edge, and three bands show them. */
-  hasEdgeLevels: boolean
+  /** Three bands beside the price axis show the nearest large level on each side. */
+  hasBands: boolean
   /** No row above the chart: only the change in this round stands in the panel's header. */
   hasHeaderRow?: boolean
   /** A band below everything shows how much of the round has passed. */
@@ -95,7 +95,7 @@ type BinaryView = {
 
 /** The live price stays in the middle; 15m has a longer past. */
 function wideView(windowSecs: number): BinaryView {
-  const common = { isCandlePinned: false, hasEdgeLevels: false }
+  const common = { isCandlePinned: false, hasBands: false }
   if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, ...common }
   return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, ...common }
 }
@@ -108,7 +108,7 @@ const ZOOM_VIEW: BinaryView = {
   // In a narrower one the live dot would be on the candle.
   shift: { seconds: 30, minWidth: 380 },
   isCandlePinned: true,
-  hasEdgeLevels: true,
+  hasBands: true,
   hasHeaderRow: true,
   hasRoundBand: true,
   hasYesPrice: true,
@@ -270,7 +270,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasEdgeLevels, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandlePinned, leftGap, hasBands, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -313,10 +313,9 @@ function BinaryChart({
   const hasProfile = volumeProfile !== null
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
-      // Below the readout, or the level at the top edge.
+      // Below the readout.
       const hasReadout = w >= READOUT.minWidth
-      const rows = hasReadout && hasEdgeLevels && needsLevelRow(w - pad.right, toX(Date.now() / 1000)) ? 2 : 1
-      const top = !hasReadout ? BADGE_TOP.min : pad.top + READOUT.top + rows * READOUT.height
+      const top = !hasReadout ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
       const y = Math.max(top, Math.min(BADGE_TOP.max, h * BADGE_TOP.part))
       const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
         element.dataset.side = side
@@ -342,7 +341,7 @@ function BinaryChart({
       if (!end) return
       const x = toX(latestStyle.current.roundEnd)
       // Not over the bands beside the price axis.
-      const limit = hasEdgeLevels ? bandPlaces(w - pad.right)[0].left : w
+      const limit = hasBands ? bandPlaces(w - pad.right)[0].left : w
       const isShown = x <= Math.min(limit, w - pad.right)
       onEndLabel(isShown)
       if (!isShown) {
@@ -354,7 +353,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > limit)
       place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel, hasEdgeLevels, hasProfile],
+    [onEndLabel, hasBands, hasProfile],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
@@ -504,8 +503,7 @@ function BinaryChart({
             pointer={pointer}
             price={price}
             settings={levels}
-            hasEdgeLevels={hasEdgeLevels}
-            readoutRow={READOUT}
+            hasBands={hasBands}
           />
         )}
         <Liveline

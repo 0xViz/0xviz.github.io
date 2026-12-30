@@ -101,15 +101,6 @@ export function candleXAt(
   return x >= pad.left && x <= right ? x : null
 }
 
-/** Half of the price and time in the middle, with the name of a level beside it. */
-const TOP_ROW = { half: 80, level: 145 }
-
-/** Whether the level at the top edge needs a row of its own, below the price and time at the line. */
-export function needsLevelRow(right: number, lineX: number): boolean {
-  const candleLeft = Math.min(right - PINNED_GAP * right, bandPlaces(right)[0].left) - 2 * CANDLE_REACH
-  return lineX + TOP_ROW.half + TOP_ROW.level > candleLeft
-}
-
 /** Between the live dot and its badge. */
 export const DOT_BADGE_GAP = 9
 
