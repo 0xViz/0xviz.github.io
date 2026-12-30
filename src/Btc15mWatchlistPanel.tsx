@@ -17,6 +17,7 @@ import {
   subscribeWatchlist,
   type WatchlistReading,
 } from '@/market/btc15mWatchlistFeed'
+import { pairCost } from '@/market/binaryMarkets'
 import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
 import { RoundTrendLine } from '@/RoundTrendLine'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
@@ -66,7 +67,12 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
               <TableHead>Market</TableHead>
               <TableHead className="text-right">Up</TableHead>
               <TableHead className="text-right">Down</TableHead>
-              <TableHead className="hidden text-right @min-[300px]:table-cell">Spread</TableHead>
+              <TableHead
+                title="Price of one Up and one Down together, before fees. One of them pays 100¢, so less than 100¢ is a profit."
+                className="hidden text-right @min-[300px]:table-cell"
+              >
+                Cost
+              </TableHead>
               <TableHead
                 title="Contracts traded on this market. Each one pays $1 if it wins."
                 className="hidden text-right @min-[350px]:table-cell"
@@ -126,7 +132,7 @@ function WatchlistRow({
   reading: WatchlistReading
 }) {
   const { quote, target, volume, trend, live } = reading
-  const spread = quote && quote.ask - quote.bid
+  const cost = quote && pairCost(quote)
   const up = quote && middlePrice(quote)
   const odds = up === null ? null : formatOdds(up)
   return (
@@ -150,8 +156,13 @@ function WatchlistRow({
       </TableCell>
       <TableCell className="text-right font-semibold text-win">{odds?.up ?? '–'}</TableCell>
       <TableCell className="text-right font-semibold text-down">{odds?.down ?? '–'}</TableCell>
-      <TableCell className="hidden text-right text-muted-foreground @min-[300px]:table-cell">
-        {spread === null ? '–' : `${spread.toFixed(1)}¢`}
+      <TableCell
+        className={cn(
+          'hidden text-right @min-[300px]:table-cell',
+          cost !== null && cost < 100 ? 'font-semibold text-win' : 'text-muted-foreground',
+        )}
+      >
+        {cost === null ? '–' : `${cost.toFixed(1)}¢`}
       </TableCell>
       <TableCell
         title={volume === null ? undefined : `${targetFormat.format(volume)} contracts`}

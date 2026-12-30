@@ -136,7 +136,16 @@ export async function fetchHyperliquidMarkets(start: number): Promise<Hyperliqui
 
 function toQuote(market: number, bid: number, ask: number): BinaryQuote | null {
   if (!(bid >= 0 && ask <= 1)) return null
-  return { market, bid: bid * 100, ask: Math.max(bid, ask) * 100 }
+  return { market, bid: bid * 100, ask: ask * 100 }
+}
+
+/**
+ * What one Up and one Down cost together, in cents and before fees. One of the two always pays
+ * 100¢. Down is bought at 100¢ minus the bid for Up, so this is 100¢ plus the spread; it is less
+ * than 100¢ when the Yes and No books of Hyperliquid disagree.
+ */
+export function pairCost({ bid, ask }: Pick<BinaryQuote, 'bid' | 'ask'>): number {
+  return Math.round((100 + ask - bid) * 10) / 10
 }
 
 function parseMessage(data: unknown): Record<string, unknown> | null {

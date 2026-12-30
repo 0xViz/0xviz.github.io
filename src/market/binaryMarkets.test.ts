@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   binaryQuotesChannel,
   createHyperliquidQuoteParser,
+  pairCost,
   parseBinaryQuotesChannel,
   parseHyperliquidMarkets,
   parseHyperliquidVolume,
@@ -66,6 +67,16 @@ test('a Yes price also comes from the No book', () => {
   assert.equal(best(4, '0.9'), null)
   assert.equal(Math.round(best(6, '0.85')!.ask), 15)
   for (const data of ['null', 'x', '{"channel":"pong"}']) assert.equal(parse(data), null)
+})
+
+test('Up and Down together cost 100¢ plus the spread, or less when the books disagree', () => {
+  assert.equal(pairCost({ bid: 94, ask: 100.9 }), 106.9)
+  assert.equal(pairCost({ bid: 98, ask: 98 }), 100)
+  const parse = createHyperliquidQuoteParser()
+  const bid = (coin: string, px: string) =>
+    parse(JSON.stringify({ channel: 'l2Book', data: { coin, time: 1, levels: [[{ px }], []] } }))
+  bid('#70', '0.55')
+  assert.equal(pairCost(bid('#71', '0.47')!), 98)
 })
 
 test('Lighter: market, target and prices', () => {
