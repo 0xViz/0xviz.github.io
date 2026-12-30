@@ -1,4 +1,5 @@
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
+import { PolymarketOddsCardPanel } from '@/PolymarketOddsCardPanel'
 import { StatCardPanel } from '@/StatCardPanel'
 import {
   BTC_USDM_KLINE_CHANNELS,
@@ -89,6 +90,23 @@ export const WIDGET_REGISTRY = [
       queries: ['candles'],
       channels: TICKER_EXCHANGE_OPTIONS.map(({ value }) => perpTickerChannel(value)),
     },
+  },
+  {
+    id: 'polymarket-odds-card',
+    title: 'Polymarket 15m Card',
+    description: 'Polymarket BTC 15m · Up and Down price, time left',
+    component: PolymarketOddsCardPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 4, h: 6, minW: 4, minH: 6 },
+    openSize: { w: 6, h: 6 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    // Its Polymarket channel changes with every round (`polymarketOddsFeed.ts`).
+    data: { kind: 'none' },
   },
 ] as const satisfies readonly WidgetDefinition[]
 

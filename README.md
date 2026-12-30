@@ -28,7 +28,7 @@ Most market tools force a fixed workflow. 0xViz gives you a surface you can resh
 | **Canvas** | Draggable, resizable panels that can overlap and stay where you put them. The first workspace opens with a chart and a note; each one you add with `+` starts empty. Double-click a panel's header to fill the current screen, again to put it back. Right-click it (or press `Enter` on its move button, reached with `Tab`) to move or resize the panel with the arrow keys or buttons instead of dragging |
 | **Backend** | Optional FastAPI service; every built-in widget runs without it |
 | **Backup** | Everything lives in your browser; **Backup** → **Download backup** saves it to a file, **Restore from backup…** brings it back |
-| **Widgets** | Notes, Market Times, Stat Card, **Perp Chart** (Binance USD-M + Hyperliquid) |
+| **Widgets** | Notes, Market Times, Stat Card, Polymarket 15m Card, **Perp Chart** (Binance USD-M + Hyperliquid) |
 | **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
 | **Custom widgets** | Add your own panels through `WIDGET_REGISTRY` (`src/widgets/registry/`) |
 | **Themes** | 17 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light), and ten in the style of publication charts: Salmon, Terminal, Crimson, Slate, Ledger, Atlas, Forecast, Vivid, Indigo and Print, each with its own candle colors and most with their own title font, plus your own (**New theme** in the theme menu). Each theme remembers its own candle, indicator and drawing colors, line widths and line styles per chart |

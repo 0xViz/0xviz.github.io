@@ -7,7 +7,7 @@ Make 0xViz a market research workspace canvas where users can combine built-in p
 ## Done
 
 1. Local Python backend — FastAPI ✅
-2. Widget catalog — Notes, Market Times, Stat Card, Perp Chart ✅
+2. Widget catalog — Notes, Market Times, Stat Card, Polymarket 15m Card, Perp Chart ✅
 3. Multi-instance widgets ✅
 4. Custom widget path — [templates/widget/](../templates/widget/README.md), [WIDGET-GUIDE](./WIDGET-GUIDE.md), [WIDGET-STANDARD](./WIDGET-STANDARD.md) ✅
 5. Perp Chart — REST + WebSocket klines, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools ✅

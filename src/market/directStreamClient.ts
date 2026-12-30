@@ -33,6 +33,8 @@ export type DirectStreamSource<Payload> = {
    * parsed payload does.
    */
   heartbeatMessage?: string
+  /** For exchanges that ask for more frequent heartbeats than the usual one. */
+  heartbeatMs?: number
   parse: (data: unknown) => Payload | null
   resume?: {
     /** Where to resume when nothing was delivered yet. */
@@ -163,7 +165,7 @@ export class DirectStreamClient<Payload>
       if (this.socket !== socket) return
       socket.send(message)
       this.armHeartbeat(socket, message)
-    }, STREAM_HEARTBEAT_MS)
+    }, this.options.source.heartbeatMs ?? STREAM_HEARTBEAT_MS)
   }
 
   private scheduleReconnect(): void {

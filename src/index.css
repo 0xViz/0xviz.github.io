@@ -29,6 +29,22 @@ body,
   min-height: 100%;
 }
 
+/* The winning side of a market. `--up` is gray in the six neutral dark themes, where a win needs green. */
+:root,
+[data-theme] {
+  --win: var(--up);
+}
+
+:root:not([data-theme]),
+[data-theme='neutral'],
+[data-theme='stone'],
+[data-theme='mauve'],
+[data-theme='taupe'],
+[data-theme='olive'],
+[data-theme='black'] {
+  --win: oklch(0.79 0.17 155);
+}
+
 /* shadcn preset b1D0dv86 — Neutral / Mira dark palette (default) */
 :root,
 [data-theme='neutral'] {
@@ -836,6 +852,7 @@ body,
   --color-ask: var(--ask);
   --color-up: var(--up);
   --color-down: var(--down);
+  --color-win: var(--win);
   --color-long: var(--long);
   --color-short: var(--short);
   --radius-sm: calc(var(--radius) * 0.6);
