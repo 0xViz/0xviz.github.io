@@ -86,9 +86,9 @@ function wideView(windowSecs: number): BinaryView {
 }
 
 const ZOOM_VIEW: BinaryView = {
-  // The free space at the left stands for another 15 seconds, so the live price is in the middle.
-  past: 2.25 * 60,
-  leftGap: 0.05,
+  // The free space at the left stands for another 45 seconds, so the live price is in the middle.
+  past: 1.75 * 60,
+  leftGap: 0.15,
   ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
