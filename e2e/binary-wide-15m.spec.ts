@@ -76,9 +76,12 @@ test('Binary Zoom has one time window, with the live price near the middle', asy
   await expect(band).toBeVisible()
   const passed = Number(await band.getAttribute('aria-valuenow'))
   expect(Math.abs(passed - (Date.now() % ROUND_MS) / 1000)).toBeLessThan(5)
-  const width = (await band.boundingBox())!.width
-  const filled = (await band.locator('> div').first().boundingBox())!.width
-  expect(Math.abs(filled / width - (1 - passed / 900))).toBeLessThan(0.02)
+  // Read at one moment: the panel may still slide to its size.
+  const wrong = await band.evaluate((element) => {
+    const filled = element.firstElementChild!.getBoundingClientRect().width / element.clientWidth
+    return Math.abs(filled - (1 - Number(element.ariaValueNow) / 900))
+  })
+  expect(wrong).toBeLessThan(0.005)
   // The seconds that are left count down.
   const seconds = panel.locator('[data-round-left]')
   await expect(seconds).toHaveText(/^\d{1,3}s$/)
@@ -90,7 +93,11 @@ test('Binary Zoom has one time window, with the live price near the middle', asy
   await expect(line).toBeVisible()
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
   // It starts at the line at the live price.
-  expect(Math.abs((await band.boundingBox())!.x - (await line.boundingBox())!.x)).toBeLessThan(3)
+  const apart = await panel.evaluate((element) => {
+    const leftOf = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().left
+    return Math.abs(leftOf('[role="progressbar"]') - leftOf('[data-pointer-line]'))
+  })
+  expect(apart).toBeLessThan(3)
   // The live price stands at the axis only; the past has its own here.
   const readout = panel.locator('[data-line-readout]')
   await expect(readout).toHaveText(/^\d\d:\d\d:\d\d$/)
