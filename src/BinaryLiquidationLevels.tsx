@@ -1,7 +1,9 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { levelStrength, nearestLargeLevels } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
+import { rgbaFromResolvedCssColor } from '@/lib/resolveCssColor'
 import { cn } from '@/lib/utils'
 import {
   buildLiquidationLevelsCumulativeSeries,
@@ -41,7 +43,10 @@ type Hovered = Pick<
   right: number
 }
 
-/** The nearest level on a side, while it is out of view. */
+/** How far from the price a level is looked for, as a part of it. */
+const EDGE_LEVEL_REACH = 0.1
+
+/** The nearest large level on a side, while it is out of view. */
 type EdgeLevel = {
   side: 'long' | 'short'
   price: number
@@ -192,21 +197,31 @@ export function BinaryLiquidationLevels({
   )
 }
 
-/** Price, distance and size of a level, at the edge it lies beyond. */
+/**
+ * Price, distance and size of a level, at the edge it lies beyond. The fill is stronger for a
+ * larger level, the outline for one near the price.
+ */
 function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
   const { side, price, percent, usd, y, right } = edge
   const isTop = side === 'short'
+  const { size, nearness } = levelStrength(usd, percent)
+  const fill = rgbaFromResolvedCssColor(color, 0.08 + 0.42 * size)
+  const outline = rgbaFromResolvedCssColor(color, 0.15 + 0.85 * nearness)
   return (
     <div
       data-edge-level={side}
-      style={{ top: y, right, color }}
+      style={{ top: y, right }}
       className="pointer-events-none absolute"
     >
       <span
+        style={{
+          background: `linear-gradient(${fill}, ${fill}), var(--card)`,
+          boxShadow: `inset 0 0 0 1px ${outline}`,
+        }}
         className={cn(
           // Left of the status dot in the corner.
-          'absolute right-5 text-[10px]/3 font-medium whitespace-nowrap tabular-nums [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]',
-          isTop ? 'top-1' : 'bottom-1',
+          'absolute right-5 rounded-full px-2 py-0.5 text-[10px]/3 font-medium whitespace-nowrap text-foreground tabular-nums transition-[background,box-shadow] duration-500',
+          isTop ? 'top-0.5' : 'bottom-0.5',
         )}
       >
         {isTop ? '↑' : '↓'}
@@ -312,23 +327,17 @@ function nearestLevels(price: number) {
 
 function edgeLevels(price: number, area: PlotArea, chartWidth: number): EdgeLevel[] {
   const { top, height, width, topPrice, bottomPrice } = area
-  return nearestLevels(price)
+  const near = liquidationLevelsFeed
+    .index()
+    .iterateRange(price * (1 - EDGE_LEVEL_REACH), price * (1 + EDGE_LEVEL_REACH))
+  return nearestLargeLevels(near, price)
     .filter((level) => level.price > topPrice || level.price < bottomPrice)
     .map((level) => ({
       ...level,
-      usd: usdAt(level.side, level.price),
+      percent: (level.price / price - 1) * 100,
       y: level.side === 'short' ? top : top + height,
       right: chartWidth - width,
     }))
-}
-
-function usdAt(side: EdgeLevel['side'], price: number): number {
-  let usd = 0
-  for (const { size } of liquidationLevelsFeed.index().iterateRange(price, price)) {
-    // Long positions have a positive size.
-    if (side === 'long' ? size > 0 : size < 0) usd += Math.abs(size) * price
-  }
-  return usd
 }
 
 function nearestLevelsText(price: number): string | null {
