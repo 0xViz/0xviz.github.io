@@ -354,7 +354,7 @@ function BinaryChart({
       <div
         ref={line}
         data-pointer-line
-        className="pointer-events-none absolute inset-y-0 left-0 w-px bg-[repeating-linear-gradient(to_bottom,currentColor_0_2px,transparent_2px_5px)] invisible text-foreground/60"
+        className="pointer-events-none absolute inset-y-0 left-0 invisible w-px bg-foreground/70"
       />
       <div
         ref={area}

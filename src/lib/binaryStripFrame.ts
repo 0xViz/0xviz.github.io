@@ -59,7 +59,8 @@ const READOUT_Y = 21
 const READOUT_GAP = 7
 
 const LEVEL_OPACITY = 0.3
-const MARKER_OPACITY = 0.5
+/** Fainter than the line at the live price, which is the one to read. */
+const MARKER_OPACITY = 0.3
 
 /** Clears the strip and draws the start and end of the round. */
 export function stripFrame(
