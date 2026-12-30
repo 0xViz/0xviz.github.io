@@ -1,11 +1,12 @@
 import type { LivelineLayout } from 'liveline'
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { BandDistance } from '@/BandDistance'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { LevelPointer } from '@/BinaryLiquidationLevels'
-import { bandPlaces } from '@/lib/binaryChartPaint'
+import { bandPlaces, CANDLE_REACH, candleXAt } from '@/lib/binaryChartPaint'
 import { LANE_FLOOR_USD, laneRows, laneStep, laneStrength, paintLane, type LaneRow } from '@/lib/binaryLevelLanes'
-import { LEVEL_REACH, nearestDistances } from '@/lib/binaryLargeLevels'
+import { LEVEL_REACH, nearestDistances, type LevelDistance } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
+import { signed } from '@/lib/binaryStrips'
+import { cn } from '@/lib/utils'
 import { formatLiquidationLevelsCumulativeUsd } from '@/market/liquidationLevelsCumulative'
 import { liquidationLevelsFeed } from '@/market/liquidationLevelsFeed'
 import { describeLiquidationLevelsStatus } from '@/market/liquidationLevelsNotice'
@@ -23,6 +24,9 @@ const LANES = [
 ] as const
 const TAKE_PROFITS = 0
 
+/** The note on the connection needs this many pixels. */
+const NOTE_WIDTH = 145
+
 type Lanes = {
   places: ReturnType<typeof bandPlaces>
   top: number
@@ -30,6 +34,8 @@ type Lanes = {
   /** The nearest large level of each lane, also out of view. */
   distances: ReturnType<typeof nearestDistances>[]
   stale: boolean[]
+  /** Said while the liquidations are not up to date. */
+  note: { text: string; right: number } | null
 }
 
 type Hovered = { title: string; row: LaneRow; right: number; y: number }
@@ -70,6 +76,7 @@ export function BinaryLevelLanes({
       const ratio = window.devicePixelRatio || 1
       const next = [
         w, h, pad.top, pad.right, toY(0), toY(1000), ratio, price, at?.x, at?.y, ...stale,
+        liquidationLevelsFeed.status().phase,
         settings.longColor, settings.shortColor, liquidationLevelsFeed.revision(),
         tpslLevelsFeed.revision('stop_losses'), tpslLevelsFeed.revision('take_profits'),
       ].join()
@@ -104,7 +111,7 @@ export function BinaryLevelLanes({
           price,
         ),
       )
-      setLanes({ places, top: pad.top, bottom: h - pad.bottom, distances, stale })
+      setLanes({ places, top: pad.top, bottom: h - pad.bottom, distances, stale, note: readNote(layout) })
 
       const lane = at
         ? places.findIndex(({ left, width }) => at.x >= left && at.x <= left + width)
@@ -134,17 +141,24 @@ export function BinaryLevelLanes({
           <BandDistance
             level={lanes.distances[index].above}
             isThin={width < 30}
-            hasGround
             style={{ top: lanes.top + 2 }}
           />
           <BandDistance
             level={lanes.distances[index].below}
             isThin={width < 30}
-            hasGround
             style={{ bottom: 2 }}
           />
         </div>
       ))}
+      {lanes?.note && !hovered && (
+        <span
+          title="Liquidation Levels · Hyperliquid data"
+          style={{ right: lanes.note.right }}
+          className="pointer-events-none absolute bottom-7 z-10 text-[10px]/3 font-medium text-muted-foreground"
+        >
+          {lanes.note.text}
+        </span>
+      )}
       {hovered && <LaneReadout {...hovered} />}
     </>
   )
@@ -162,6 +176,18 @@ function staleLanes(): boolean[] {
     describeLiquidationLevelsStatus({ enabled: true, status: liquidationLevelsFeed.status() }) !== null,
     stops,
   ]
+}
+
+/** Left of the candle. Without room for it the faint lanes say it. */
+function readNote(layout: LivelineLayout): Lanes['note'] {
+  const status = liquidationLevelsFeed.status()
+  if (describeLiquidationLevelsStatus({ enabled: true, status }) === null) return null
+  const candleX = candleXAt(layout, { roundEnd: 0, isCandlePinned: true })
+  if (candleX === null) return null
+  const end = candleX - CANDLE_REACH - 4
+  if (end < NOTE_WIDTH) return null
+  const state = status.phase === 'stale' ? 'stale' : status.lastAppliedAt ? 'reconnecting' : 'connecting'
+  return { text: `Liq levels · ${state}`, right: layout.w - end }
 }
 
 /** The rows of each lane, in view and half a view beyond it, so that a small move changes no strength. */
@@ -196,6 +222,35 @@ function prepare(
   context?.setTransform(ratio, 0, 0, ratio, 0, 0)
   context?.clearRect(0, 0, width, height)
   return context
+}
+
+/** Distance and size of the nearest large level. A thin band has no room for the signs. */
+function BandDistance({
+  level,
+  isThin,
+  style,
+}: {
+  level: LevelDistance | null
+  isThin: boolean
+  style: CSSProperties
+}) {
+  if (!level) return null
+  const { percent, usd } = level
+  const amount = usd >= 999_500 ? `${(usd / 1e6).toFixed(1)}M` : `${Math.round(usd / 1000)}K`
+  return (
+    <span
+      style={style}
+      className={cn(
+        // The rows of the lane run behind it.
+        'absolute inset-x-0 bg-card/75 whitespace-nowrap text-foreground [-webkit-text-stroke:2px_var(--card)] [paint-order:stroke_fill]',
+        isThin ? 'text-[8px]/3' : 'text-[11px]/4',
+      )}
+    >
+      {isThin ? Math.abs(percent).toFixed(1) : signed(percent, 2)}%
+      <br />
+      {isThin ? amount : `$${amount}`}
+    </span>
+  )
 }
 
 function LaneReadout({ title, row, right, y }: Hovered) {

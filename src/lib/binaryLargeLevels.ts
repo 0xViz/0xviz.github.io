@@ -32,14 +32,6 @@ export function nearestLargeLevels(
   })
 }
 
-/** A level of this worth fills its half of a band and has the strongest color, on every band. */
-const FULL_BAND_USD = 10_000_000
-
-/** Length and strength of a level in a band, from 0 to 1: always the same for the same USD. */
-export function bandPart(usd: number): number {
-  return Math.min(1, usd / FULL_BAND_USD)
-}
-
 /** A level's distance from the price in percent, and its worth. */
 export type LevelDistance = { percent: number; usd: number }
 

@@ -1,5 +1,5 @@
 /**
- * The three lanes of levels in 15min Binary Heat: every price step is a row, the brighter the more
+ * The three lanes of levels in 15min Binary Zoom: every price step is a row, the brighter the more
  * dollars stand there.
  *
  * Look, colors and the brightness rule follow LiquidityMapperFast

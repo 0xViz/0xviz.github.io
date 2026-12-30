@@ -39,7 +39,7 @@ test('a click opens the gallery and the chosen widget opens beside the button', 
   const box = (await button(page).boundingBox())!
   expect([box.width, box.height]).toEqual([30, 30])
   await button(page).click()
-  await expect(gallery(page).getByRole('option')).toHaveCount(13)
+  await expect(gallery(page).getByRole('option')).toHaveCount(12)
   await expect(gallery(page)).toBeInViewport({ ratio: 1 })
   if (process.env.SHOTS) {
     await page.waitForTimeout(300)

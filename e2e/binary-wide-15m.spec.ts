@@ -2,7 +2,6 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 const WIDE = 'binary-wide-15m-e2e001'
 const ZOOM = 'binary-zoom-15m-e2e001'
-const HEAT = 'binary-heat-15m-e2e001'
 const ROUND_MS = 15 * 60_000
 
 test('shows the price against the opening price, and reconnects', async ({ page }) => {
@@ -118,12 +117,12 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   await expect(panel.locator('[data-poc]')).toBeVisible()
 })
 
-test('Binary Heat has a lane for profits, liquidations and stops, and can hide them', async ({ page }) => {
+test('Binary Zoom has a lane for profits, liquidations and stops, and can hide them', async ({ page }) => {
   const sockets = await mockBinance(page)
   await mockLiquidations(page)
   await mockPolymarket(page)
-  await open(page, [HEAT])
-  const panel = page.locator(`[data-grid-panel="${HEAT}"]`)
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
   const lanes = panel.locator('[data-band]')
   // The chart needs a second price, at least a second after the first.
   await expect(async () => {

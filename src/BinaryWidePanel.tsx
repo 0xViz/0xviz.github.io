@@ -82,10 +82,8 @@ type BinaryView = {
   isCandlePinned: boolean
   /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** Three bands beside the price axis show the nearest large level on each side. */
+  /** Three lanes beside the price axis show the levels at their prices. */
   hasBands: boolean
-  /** The bands show every level at its price instead. */
-  hasLanes?: boolean
   /** No row above the chart: only the change in this round stands in the panel's header. */
   hasHeaderRow?: boolean
   /** A band below everything shows how much of the round has passed. */
@@ -124,16 +122,9 @@ export function BinaryWidePanel(props: WidgetInstanceProps) {
   return <BinaryRoundPanel {...props} view={wideView(windowSecs)} />
 }
 
-const HEAT_VIEW: BinaryView = { ...ZOOM_VIEW, hasLanes: true }
-
 /** 15min Binary Wide with one fixed time window, close to the live price. */
 export function BinaryZoomPanel(props: WidgetInstanceProps) {
   return <BinaryRoundPanel {...props} view={ZOOM_VIEW} />
-}
-
-/** 15min Binary Zoom with the levels at their prices, as a heat map. */
-export function BinaryHeatPanel(props: WidgetInstanceProps) {
-  return <BinaryRoundPanel {...props} view={HEAT_VIEW} />
 }
 
 function BinaryRoundPanel({
@@ -280,7 +271,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasBands, hasLanes, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandlePinned, leftGap, hasBands, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -507,23 +498,22 @@ function BinaryChart({
           setHoveredMark(null)
         }}
       >
-        {levels && hasLanes && (
-          <BinaryLevelLanes
-            addPainter={addStripPainter}
-            pointer={pointer}
-            price={price}
-            settings={levels}
-          />
-        )}
-        {levels && !hasLanes && (
-          <BinaryLiquidationLevels
-            addPainter={addStripPainter}
-            pointer={pointer}
-            price={price}
-            settings={levels}
-            hasBands={hasBands}
-          />
-        )}
+        {levels &&
+          (hasBands ? (
+            <BinaryLevelLanes
+              addPainter={addStripPainter}
+              pointer={pointer}
+              price={price}
+              settings={levels}
+            />
+          ) : (
+            <BinaryLiquidationLevels
+              addPainter={addStripPainter}
+              pointer={pointer}
+              price={price}
+              settings={levels}
+            />
+          ))}
         <Liveline
           data={points}
           value={price}

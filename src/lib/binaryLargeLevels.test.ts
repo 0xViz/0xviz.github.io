@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bandPart, nearestDistances, nearestLargeLevels } from './binaryLargeLevels.ts'
+import { nearestDistances, nearestLargeLevels } from './binaryLargeLevels.ts'
 
 test('the nearest large level skips small ones, and adds up the positions at one price', () => {
   const positions = [
@@ -13,13 +13,6 @@ test('the nearest large level skips small ones, and adds up the positions at one
     { price: 101, size: 9000 },
   ]
   assert.deepEqual(nearestLargeLevels(positions, 100), [{ side: 'long', price: 98, usd: 117_600 }])
-})
-
-test('the same USD always has the same length and strength', () => {
-  assert.equal(bandPart(10_000_000), 1)
-  assert.equal(bandPart(5_000_000), 0.5)
-  assert.equal(bandPart(500_000), 0.05)
-  assert.equal(bandPart(50_000_000), 1)
 })
 
 test('the distance to the nearest large level ignores small ones and the sign of an order', () => {
