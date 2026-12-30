@@ -123,8 +123,8 @@ const ZOOM_VIEW: BinaryView = {
   openPriceLeaves: true,
   hidesLivePrice: true,
   hasYesPrice: true,
-  // The line gets a fifth of the height, with 40 % free above and below it.
-  rangeMargin: 2,
+  // The line gets a tenth of the height, with 45 % free above and below it.
+  rangeMargin: 4.5,
 }
 
 export function BinaryWidePanel(props: WidgetInstanceProps) {
