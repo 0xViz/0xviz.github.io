@@ -94,6 +94,8 @@ Most market tools force a fixed workflow.
 - Stat Card
 - BTC 15m Odds
 - BTC 15m Watchlist
+- BTC 15m Cheapest Pair
+- BTC 15m Up vs Down
 - 15min Binary Wide
 
 ### Reusable widget model
