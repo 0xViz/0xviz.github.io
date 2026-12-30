@@ -54,7 +54,28 @@ test('the countdown fills its poster at every size and turns over in the last mi
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/at-${at}.png` })
   }
 
-  await page.clock.runFor(8_000)
+  // Frames of one change, held still: 6 leaves while 5 comes in.
+  await page.clock.runFor(1_000)
+  await expect(timers.first()).toHaveAccessibleName('6 left')
+  const poster = page.locator('.countdown-poster').first()
+  await expect(poster).toHaveClass(/bg-poster /)
+  await page.clock.runFor(1_000)
+  await expect(poster).toHaveClass(/bg-poster-ink/)
+  for (const time of [60, 110, 170, 280, 600]) {
+    await page.evaluate((at) => {
+      for (const animation of document.getAnimations()) {
+        animation.pause()
+        animation.currentTime = at
+      }
+    }, time)
+    if (process.env.SHOTS) await poster.screenshot({ path: `${process.env.SHOTS}/roll-${time}.png` })
+  }
+  await expect(poster.locator('.countdown-poster-in')).toHaveText('5')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(poster.locator('.countdown-poster-out')).toBeHidden()
+  await expect(poster.locator('.countdown-poster-in')).toHaveCSS('animation-name', 'none')
+
+  await page.clock.runFor(6_000)
   await expect(timers.first()).toHaveAccessibleName(/^(15:00|14:59) left$/)
 
   // The poster covers the header, which still drags the panel.

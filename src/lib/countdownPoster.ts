@@ -6,7 +6,8 @@ export type CountdownFace = {
   text: string
   /** Part of the round that is left, from 1 to 0. */
   share: number
-  isLastMinute: boolean
+  /** Paper and ink are swapped: all of the last minute, and every other second of the last ten. */
+  isInverted: boolean
 }
 
 /** `now` in epoch seconds. */
@@ -14,9 +15,10 @@ export function readCountdownFace(now: number): CountdownFace {
   const start = roundStart(now)
   const text = formatRoundCountdown(start, now)
   const isLastMinute = text.startsWith('0:')
+  const seconds = Number(text.slice(2))
   return {
-    text: isLastMinute ? String(Number(text.slice(2))) : text,
+    text: isLastMinute ? String(seconds) : text,
     share: Math.ceil(start + ROUND_SECONDS - now) / ROUND_SECONDS,
-    isLastMinute,
+    isInverted: isLastMinute && (seconds > 10 || seconds % 2 === 1),
   }
 }

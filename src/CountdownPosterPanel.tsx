@@ -23,18 +23,49 @@ function widthInEm(text: string) {
   return digits * 0.605 + (text.includes(':') ? 0.23 : 0)
 }
 
+/** One digit. A new one pushes the old one out at the top; digits that stay the same stand still. */
+function RollingDigit({ digit }: { digit: string }) {
+  const [shown, setShown] = useState({ digit, previous: '', turn: 0 })
+  if (shown.digit !== digit) {
+    setShown({ digit, previous: shown.digit, turn: shown.turn + 1 })
+  }
+  return (
+    <span className="countdown-poster-digit">
+      {shown.previous && (
+        <span key={`out-${shown.turn}`} aria-hidden className="countdown-poster-out">
+          {shown.previous}
+        </span>
+      )}
+      <span key={`in-${shown.turn}`} className={cn(shown.previous && 'countdown-poster-in')}>
+        {shown.digit}
+      </span>
+    </span>
+  )
+}
+
+/** Counted from the right, so the seconds keep their place when the minutes lose a digit. */
+function RollingNumber({ value }: { value: string }) {
+  return (
+    <span className="flex">
+      {[...value].map((digit, index) => (
+        <RollingDigit key={value.length - index} digit={digit} />
+      ))}
+    </span>
+  )
+}
+
 /**
  * The time left in the 15-minute round (:00, :15, :30, :45) as a poster. It covers the whole panel,
  * header included, and lets the mouse through, so the panel is still dragged by its top.
  */
 export function CountdownPosterPanel() {
-  const { text, share, isLastMinute } = readCountdownFace(useSecond())
+  const { text, share, isInverted } = readCountdownFace(useSecond())
   const [minutes, seconds] = text.split(':')
   return (
     <div
       className={cn(
         'countdown-poster pointer-events-none absolute inset-0.5 overflow-hidden rounded-[inherit] select-none',
-        isLastMinute ? 'bg-poster-ink text-poster' : 'bg-poster text-poster-ink',
+        isInverted ? 'bg-poster-ink text-poster' : 'bg-poster text-poster-ink',
       )}
     >
       <div className="countdown-poster-face">
@@ -50,11 +81,11 @@ export function CountdownPosterPanel() {
             } as CSSProperties
           }
         >
-          <span>{minutes}</span>
+          <RollingNumber key={seconds ? 'minutes' : 'seconds'} value={minutes} />
           {seconds && (
             <>
               <span className="countdown-poster-colon">:</span>
-              <span>{seconds}</span>
+              <RollingNumber key="seconds" value={seconds} />
             </>
           )}
         </div>

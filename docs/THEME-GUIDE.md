@@ -74,7 +74,7 @@ A theme is either dark or light, and `THEME_APPEARANCES` in `src/themeStorage.ts
 | `--bid`, `--ask`, `--up`, `--down`, `--long`, `--short` | Market semantics |
 | `--win` | The winning side of a market (BTC 15m Odds, BTC 15m Watchlist, 15min Binary Wide): `--up`, or green in the six neutral dark themes, where `--up` is gray |
 | `--profit` / `--profit-foreground` | What is left of 100¢ in BTC 15m Cheapest Pair; the same gold and dark text in every theme |
-| `--poster` / `--poster-ink` | Paper and ink of 15min Countdown, swapped in the last minute; the same orange and black in every theme |
+| `--poster` / `--poster-ink` | Paper and ink of 15min Countdown, swapped in the last minute and every second of its last ten; the same orange and black in every theme |
 | `--fill-up` / `--fill-down` / `--fill-foreground` | Filled boxes and bars of both sides and the text on them (BTC 15m Cheapest Pair, BTC 15m Up vs Down): `--win`, `--down` and `--card`; Forecast has brighter fills with dark text |
 | `--chart-glow` | Chart placeholder gradient |
 | `--chart-background` | Chart canvas/pane background (`transparent` by default so the card shows through; Cream and the publication themes paint the color of their panels) |
