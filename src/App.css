@@ -115,3 +115,238 @@
 .workspace-scroller::-webkit-scrollbar {
   display: none;
 }
+
+/* 15min Countdown: everything is sized by the poster itself, the digits by its width or height. */
+.countdown-poster {
+  container-type: size;
+}
+
+.countdown-poster-face {
+  --pad: clamp(10px, 5cqmin, 32px);
+  --label: clamp(11px, 6.5cqmin, 32px);
+  --rule: clamp(2px, 0.9cqmin, 5px);
+  /* Rule, label and the gaps around them. */
+  --foot: calc(var(--label) * 2.5 + var(--rule));
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--pad);
+}
+
+.countdown-poster-digits {
+  display: flex;
+  font-family: 'Inter Variable', sans-serif;
+  /* Capital height is 0.73em; the line box is cut to it. */
+  font-size: min(
+    calc((100cqw - 2 * var(--pad)) / var(--line-em)),
+    calc((100cqh - 2 * var(--pad) - var(--foot)) / 0.76)
+  );
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.76;
+}
+
+/* Cut above and below only: neighbors stand closer than their boxes. */
+.countdown-poster-digit {
+  position: relative;
+  display: block;
+  clip-path: inset(-0.015em -0.2em);
+}
+
+.countdown-poster-digit > span {
+  display: block;
+}
+
+.countdown-poster-digit > .countdown-poster-out {
+  position: absolute;
+  inset: 0;
+  animation: countdown-poster-out 220ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.countdown-poster-in {
+  transform-origin: bottom;
+  animation: countdown-poster-in 440ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+/* Both move as one strip in the first 220 ms, so they never overlap; the new one lands with a squash. */
+@keyframes countdown-poster-out {
+  to {
+    transform: translateY(-108%);
+  }
+}
+
+@keyframes countdown-poster-in {
+  0% {
+    transform: translateY(108%);
+  }
+  50% {
+    transform: translateY(0) scaleY(1);
+  }
+  70% {
+    transform: translateY(0) scaleY(0.86);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* The last ten seconds: the whole number falls onto the poster, which shakes from the hit. */
+.countdown-poster-hit-odd,
+.countdown-poster-hit-even {
+  .countdown-poster-digits {
+    align-self: flex-start;
+  }
+
+  .countdown-poster-digit {
+    clip-path: none;
+  }
+
+  .countdown-poster-digit > .countdown-poster-out {
+    display: none;
+  }
+
+  .countdown-poster-in {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-poster-hit-odd {
+    .countdown-poster-digits {
+      animation: countdown-poster-slam-odd 420ms both;
+    }
+
+    .countdown-poster-face {
+      animation: countdown-poster-shake-odd 300ms 150ms linear;
+    }
+  }
+
+  .countdown-poster-hit-even {
+    .countdown-poster-digits {
+      animation: countdown-poster-slam-even 420ms both;
+    }
+
+    .countdown-poster-face {
+      animation: countdown-poster-shake-even 300ms 150ms linear;
+    }
+  }
+}
+
+@keyframes countdown-poster-slam-odd {
+  0% {
+    transform: scale(2.6) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  36% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes countdown-poster-shake-odd {
+  20% {
+    transform: translate(-1.6cqmin, 2.4cqmin);
+  }
+  40% {
+    transform: translate(1.4cqmin, -1.6cqmin);
+  }
+  60% {
+    transform: translate(-0.8cqmin, 0.8cqmin);
+  }
+  80% {
+    transform: translate(0.4cqmin, -0.4cqmin);
+  }
+}
+
+@keyframes countdown-poster-slam-even {
+  0% {
+    transform: scale(2.6) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  36% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes countdown-poster-shake-even {
+  20% {
+    transform: translate(-1.6cqmin, 2.4cqmin);
+  }
+  40% {
+    transform: translate(1.4cqmin, -1.6cqmin);
+  }
+  60% {
+    transform: translate(-0.8cqmin, 0.8cqmin);
+  }
+  80% {
+    transform: translate(0.4cqmin, -0.4cqmin);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-poster-digit > .countdown-poster-out {
+    display: none;
+  }
+
+  .countdown-poster-in {
+    animation: none;
+  }
+}
+
+.countdown-poster-colon {
+  translate: 0 -0.08em;
+}
+
+.countdown-poster-foot {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--label) * 0.7);
+}
+
+.countdown-poster-rule {
+  height: var(--rule);
+  background: currentColor;
+}
+
+.countdown-poster-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: var(--label);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Taller than wide: minutes above seconds. */
+@container (max-aspect-ratio: 1/1) {
+  .countdown-poster-digits {
+    flex-direction: column;
+    gap: 0.06em;
+    font-size: min(
+      calc((100cqw - 2 * var(--pad)) / var(--stack-em)),
+      calc((100cqh - 2 * var(--pad) - var(--foot)) / (var(--stack-lines) * 0.82))
+    );
+  }
+
+  .countdown-poster-colon {
+    display: none;
+  }
+}
+
+/* The close button lies on the poster. */
+[data-grid-panel]:has(.countdown-poster) .panel-close {
+  background: var(--poster-ink);
+  color: var(--poster);
+}
