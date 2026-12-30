@@ -1,11 +1,11 @@
 import { writeStorageOrThrow } from './browserStorage.ts'
 import type { LayoutItem } from 'react-grid-layout'
-import { ROW_HEIGHT } from '../breakpoints.ts'
+import { ROW_HEIGHT, type BreakpointKey } from '../breakpoints.ts'
 
 export type PanelRect = Pick<LayoutItem, 'x' | 'y' | 'w' | 'h'>
 
-/** Where a panel was before it filled the screen, and the place it got. */
-export type FilledPanel = { before: PanelRect; filled: PanelRect }
+/** Where a panel was before it filled the screen, the place it got, and the panels that lay above it. */
+export type FilledPanel = { before: PanelRect; filled: PanelRect; above?: string[] }
 
 /** Gap between panels. */
 export const GRID_MARGIN = 8
@@ -73,16 +73,36 @@ function loadFilledPanels(): Record<string, unknown> {
   }
 }
 
-export function loadFilledPanel(panelId: string): FilledPanel | undefined {
-  const record = loadFilledPanels()[panelId] as Partial<FilledPanel> | null | undefined
+/** Each layout has places of its own; the wide one keeps the plain id. */
+function recordKey(panelId: string, breakpoint: BreakpointKey): string {
+  return breakpoint === 'lg' ? panelId : `${panelId}@${breakpoint}`
+}
+
+export function loadFilledPanel(
+  panelId: string,
+  breakpoint: BreakpointKey = 'lg',
+): FilledPanel | undefined {
+  const record = loadFilledPanels()[recordKey(panelId, breakpoint)] as
+    | Partial<FilledPanel>
+    | null
+    | undefined
   return record && isRect(record.before) && isRect(record.filled)
-    ? { before: record.before, filled: record.filled }
+    ? {
+        before: record.before,
+        filled: record.filled,
+        ...(Array.isArray(record.above) && { above: record.above }),
+      }
     : undefined
 }
 
-export function saveFilledPanel(panelId: string, record: FilledPanel | undefined): void {
+export function saveFilledPanel(
+  panelId: string,
+  record: FilledPanel | undefined,
+  breakpoint: BreakpointKey = 'lg',
+): void {
   const records = loadFilledPanels()
-  if (record) records[panelId] = record
-  else delete records[panelId]
+  const key = recordKey(panelId, breakpoint)
+  if (record) records[key] = record
+  else delete records[key]
   writeStorageOrThrow(FILLED_PANELS_STORAGE_KEY, JSON.stringify(records))
 }
