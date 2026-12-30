@@ -39,7 +39,8 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
 
 /**
  * The time that is left of the round, as a bar from the line at the live price to the right. Its
- * right end comes closer to that line until the round is over. `ref` is put at the line's place.
+ * right end comes closer to that line until the round is over; the time that has passed stays faint
+ * behind it. `ref` is put at the line's place.
  */
 export function BinaryRoundBand({ start, ref }: { start: number; ref: Ref<HTMLDivElement> }) {
   const { text, left } = useRoundCountdown(start)
@@ -53,10 +54,10 @@ export function BinaryRoundBand({ start, ref }: { start: number; ref: Ref<HTMLDi
       aria-valuenow={Math.floor(ROUND_SECONDS - left)}
       aria-valuetext={`${text} left`}
       title={`${text} left in this round`}
-      className="invisible relative h-4 shrink-0 overflow-hidden rounded-r-sm border-l-2 border-foreground font-['Playfair_Display_Variable',Georgia,serif] text-sm/4 font-bold text-foreground lining-nums tabular-nums"
+      className="invisible relative h-4 shrink-0 overflow-hidden rounded-r-sm border-l-2 border-foreground bg-foreground/8 font-['Playfair_Display_Variable',Georgia,serif] text-sm/4 font-bold text-foreground lining-nums tabular-nums"
     >
       <div
-        className="absolute inset-y-0 left-0 rounded-r-sm bg-foreground/40"
+        className="absolute inset-y-0 left-0 bg-foreground/40"
         style={{ width: `${(left / ROUND_SECONDS) * 100}%` }}
       />
       <span data-round-left className="relative pl-1">
