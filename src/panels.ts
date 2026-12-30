@@ -1,6 +1,6 @@
 import type { Layout, LayoutItem } from 'react-grid-layout'
 import { COLS } from '@/breakpoints'
-import { firstFreePlace } from '@/lib/placePanel'
+import { firstFreePlace, nearestFreePlace } from '@/lib/placePanel'
 import {
   WIDGET_REGISTRY,
   getWidgetDefinitionForInstance,
@@ -106,11 +106,14 @@ export function panelDisplayTitle(instance: PanelInstance, activeInstances: Pane
   return `${instance.title} ${index}`
 }
 
-/** A new panel in the first free place from row `fromY` down; without it below everything. */
+/** Row to search from downwards, or the panel to stay close to. */
+export type NewPanelPlace = number | LayoutItem
+
+/** A new panel in the first free place from a row down or closest to a panel; else below everything. */
 export function createLayoutItem(
   instanceId: string,
   layout: Layout,
-  fromY?: number,
+  from?: NewPanelPlace,
 ): LayoutItem | null {
   const definition = getWidgetDefinitionForInstance(instanceId)
   if (!definition) return null
@@ -118,6 +121,9 @@ export function createLayoutItem(
   const { minW = 1, minH = 1, maxW, maxH } = definition.grid
   const { w, h } = definition.openSize ?? { w: minW, h: minH }
   const bottom = layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
-  const place = firstFreePlace(layout, { w, h }, COLS.lg, fromY ?? bottom)
+  const place =
+    typeof from === 'object'
+      ? nearestFreePlace(layout, { w, h }, COLS.lg, from)
+      : firstFreePlace(layout, { w, h }, COLS.lg, from ?? bottom)
   return { i: instanceId, ...place, w, h, minW, minH, maxW, maxH }
 }

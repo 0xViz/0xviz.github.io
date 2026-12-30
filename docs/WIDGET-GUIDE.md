@@ -108,7 +108,7 @@ export function MyWidgetPanel({ panelId, headerSettings }: WidgetInstanceProps) 
 
 ### 3. Widget picker
 
-`WidgetSelect.tsx` lists `WIDGET_REGISTRY` — new entries appear automatically.
+`WidgetSelect.tsx` lists `WIDGET_REGISTRY` — new entries appear automatically. So does the gallery of the Widget Button (`WidgetGallery.tsx`): set `category` for its group and add a drawing to `WidgetPreview.tsx`.
 
 ---
 

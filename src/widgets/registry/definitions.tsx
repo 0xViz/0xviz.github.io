@@ -15,6 +15,7 @@ import { perpTickerChannel, TICKER_EXCHANGE_OPTIONS } from '@/market/perpTicker'
 import { CountdownPosterPanel } from '@/CountdownPosterPanel'
 import { MarketTimesPanel } from '@/MarketTimesPanel'
 import { NotesPanel } from '@/NotesPanel'
+import { WidgetButtonPanel } from '@/WidgetButtonPanel'
 import type { WidgetDefinition, WidgetInstanceProps } from '@/widgets/registry/types'
 
 export const WIDGET_REGISTRY = [
@@ -57,6 +58,7 @@ export const WIDGET_REGISTRY = [
     id: 'btc-perpetual-chart',
     title: 'Perp Chart',
     description: 'BTCUSDT perpetual · candles · EMA',
+    category: 'charts',
     /** Keep the header to the four dropdowns — no static title. */
     hideHeaderTitle: true,
     component: BtcPerpetualChartPanel,
@@ -102,6 +104,7 @@ export const WIDGET_REGISTRY = [
     id: 'polymarket-odds-card',
     title: 'BTC 15m Odds',
     description: 'Polymarket, Lighter or Hyperliquid · Up and Down price, time left',
+    category: 'btc-15m',
     component: Btc15mOddsCardPanel,
     hideHeaderTitle: true,
     headerSlot: true,
@@ -119,6 +122,7 @@ export const WIDGET_REGISTRY = [
     id: 'btc-15m-watchlist',
     title: 'BTC 15m Watchlist',
     description: 'Polymarket, Lighter, Hyperliquid · Up and Down price, volume, target',
+    category: 'btc-15m',
     component: Btc15mWatchlistPanel,
     hideHeaderTitle: true,
     headerSlot: true,
@@ -136,6 +140,7 @@ export const WIDGET_REGISTRY = [
     id: 'btc-15m-cheapest-pair',
     title: 'BTC 15m Cheapest Pair',
     description: 'Cheapest Up and Down across markets, against the 100¢ they pay',
+    category: 'btc-15m',
     component: Btc15mCheapestPairPanel,
     hideHeaderTitle: true,
     headerSlot: true,
@@ -153,6 +158,7 @@ export const WIDGET_REGISTRY = [
     id: 'btc-15m-up-down',
     title: 'BTC 15m Up vs Down',
     description: 'What every 15-minute BTC market expects, as bars',
+    category: 'btc-15m',
     component: Btc15mUpDownPanel,
     hideHeaderTitle: true,
     headerSlot: true,
@@ -170,6 +176,7 @@ export const WIDGET_REGISTRY = [
     id: 'btc-15m-orderbook',
     title: 'BTC 15m Orderbook',
     description: 'Buyers and sellers of one market, and what an order would cost',
+    category: 'btc-15m',
     component: Btc15mOrderbookPanel,
     hideHeaderTitle: true,
     headerSlot: true,
@@ -187,6 +194,7 @@ export const WIDGET_REGISTRY = [
     id: 'countdown-15m',
     title: '15min Countdown',
     description: 'Time left in the 15-minute round, as a poster',
+    category: 'btc-15m',
     component: CountdownPosterPanel,
     hideHeaderTitle: true,
     grid: { x: 0, y: 0, w: 2, h: 6, minW: 2, minH: 6 },
@@ -202,6 +210,7 @@ export const WIDGET_REGISTRY = [
     id: 'binary-wide-15m',
     title: '15min Binary Wide',
     description: 'BTC perp · 15-minute rounds with indicators',
+    category: 'charts',
     component: BinaryWidePanel,
     // Room for the strips below the chart.
     grid: { x: 0, y: 0, w: 8, h: 22, minW: 8, minH: 22 },
@@ -218,6 +227,20 @@ export const WIDGET_REGISTRY = [
       queries: ['candles'],
       channel: BINANCE_TRADES_CHANNEL,
     },
+  },
+  {
+    id: 'widget-button',
+    title: 'Widget Button',
+    description: 'A button on the canvas that opens the widget gallery',
+    component: WidgetButtonPanel,
+    bare: true,
+    grid: { x: 0, y: 0, w: 1, h: 2, minW: 1, minH: 2, maxW: 1, maxH: 2 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    data: { kind: 'none' },
   },
 ] as const satisfies readonly WidgetDefinition[]
 

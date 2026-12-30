@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { MoveIcon } from 'lucide-react'
+import { MoveIcon, XIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +17,15 @@ export function PanelHeaderMenu({
   place,
   onClose,
   onArrange,
+  onRemove,
 }: {
   place: PanelHeaderMenuPlace
   onClose: () => void
   onArrange: (panelId: string) => void
+  /** For a widget without a header, which has no close button. */
+  onRemove?: (panelId: string) => void
 }) {
-  const arrangeRef = useRef(false)
+  const chosenRef = useRef<((panelId: string) => void) | null>(null)
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
       <DropdownMenuTrigger asChild>
@@ -34,13 +37,19 @@ export function PanelHeaderMenu({
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           // Only now: an open menu would take the focus back from the bar.
-          if (arrangeRef.current) onArrange(place.panelId)
+          chosenRef.current?.(place.panelId)
         }}
       >
-        <DropdownMenuItem onSelect={() => (arrangeRef.current = true)}>
+        <DropdownMenuItem onSelect={() => (chosenRef.current = onArrange)}>
           <MoveIcon />
-          Move or resize
+          {onRemove ? 'Move' : 'Move or resize'}
         </DropdownMenuItem>
+        {onRemove && (
+          <DropdownMenuItem onSelect={() => (chosenRef.current = onRemove)}>
+            <XIcon />
+            Remove
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

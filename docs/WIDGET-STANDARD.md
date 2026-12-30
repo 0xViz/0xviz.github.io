@@ -14,6 +14,8 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 | `title` | Add widget menu label |
 | `description` | Short hint in catalog / docs |
 | `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Add widget menu and the close button. |
+| `category` | Optional group in the widget gallery: `charts`, `btc-15m` or `general` (the default). Its drawing is an entry in `src/WidgetPreview.tsx`; without one the card shows an empty panel |
+| `bare` | Optional; `true` renders the body alone: no panel, header or resize edges, above all panels, not in the gallery. The body brings its own `.panel-drag-handle`; right-click moves or removes it. Used by Widget Button |
 | `component` | React body implementing `WidgetInstanceProps` |
 | `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes, Stat Card, BTC 15m Odds and BTC 15m Watchlist. |
 | `grid` | Default position and **minimum** size (`minW`, `minH`) |
