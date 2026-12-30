@@ -92,6 +92,7 @@ Most market tools force a fixed workflow.
 - Notes
 - Market Times
 - Stat Card
+- Polymarket 15m Card
 
 ### Reusable widget model
 
