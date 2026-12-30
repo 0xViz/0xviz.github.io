@@ -23,9 +23,9 @@ const PREVIEWS: Record<string, ReactNode> = {
   'binary-zoom-15m': (
     <>
       <path d="M4 32H104" strokeDasharray="3 3" className="fill-none stroke-muted-foreground" />
-      <path d="M4 42 18 36 30 44 44 28 56 32 70 18" strokeWidth={1.5} className="fill-none stroke-up" />
+      <path d="M4 42 18 36 30 44 44 28 54 30 64 22" strokeWidth={1.5} className="fill-none stroke-up" />
+      <path d="M70 10V18M70 32V44M64 18H76V32H64Z" strokeWidth={1.5} className="fill-none stroke-up" />
       <circle cx={70} cy={18} r={3} className="fill-up" />
-      <path d="M104 10V18M104 32V44M98 18H110V32H98Z" strokeWidth={1.5} className="fill-none stroke-up" />
     </>
   ),
   'polymarket-odds-card': (

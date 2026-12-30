@@ -79,6 +79,13 @@ test('Binary Zoom has one time window, with the live price near the middle', asy
   const line = panel.locator('[data-pointer-line]')
   await expect(line).toBeVisible()
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
+  // The live price stands at the axis only; the past has its own here.
+  const readout = panel.locator('[data-line-readout]')
+  await expect(readout).toHaveText(/^\d\d:\d\d:\d\d$/)
+  await page.mouse.move(chart.x + chart.width * 0.45, chart.y + chart.height / 2)
+  await expect(readout).toHaveText(/^50,0\d\d(\.\d)?\s+·\s+\d\d:\d\d:\d\d$/)
+  await page.mouse.move(0, 0)
+  await expect(readout).toHaveText(/^\d\d:\d\d:\d\d$/)
   const part = ((await line.boundingBox())!.x - chart.x) / (chart.width - 66)
   const isWideEnough = chart.width >= 380
   expect(part).toBeGreaterThan(isWideEnough ? 0.57 : 0.47)
@@ -110,11 +117,37 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   }).toPass()
   await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
   // Neither an opening price nor a profile from the first trades alone.
-  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
+  await expect(panel.getByTitle('Distance from the opening price')).toHaveCount(0)
   await expect(panel.locator('[data-poc]')).toHaveCount(0)
   answer()
-  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
+  await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
+  // The opening price leaves the chart with the start of the round, after 2¼ minutes at most.
+  const opening = panel.getByTitle('Opening price of this round', { exact: true })
+  await expect(opening).toContainText('50,000.0')
+  const passed = (Date.now() % ROUND_MS) / 1000
+  if (passed < 60) await expect(opening).toBeVisible()
+  else if (passed > 140) await expect(opening).toBeHidden()
   await expect(panel.locator('[data-poc]')).toBeVisible()
+})
+
+test('Binary Zoom has a lane for profits, liquidations and stops, and can hide them', async ({ page }) => {
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  const lanes = panel.locator('[data-band]')
+  // The chart needs a second price, at least a second after the first.
+  await expect(async () => {
+    sockets[0].send(trade('50043'))
+    await expect(lanes).toHaveText(['TP', 'LIQ', 'SL'], { timeout: 1500 })
+  }).toPass()
+  // Nothing has been received for them.
+  await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
+  await expect(panel.locator('canvas[data-level-lanes]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Indicators' }).click()
+  await page.getByRole('menu').getByLabel(/^Hide Liquidation Levels/).click()
+  await expect(lanes).toHaveCount(0)
 })
 
 test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {
