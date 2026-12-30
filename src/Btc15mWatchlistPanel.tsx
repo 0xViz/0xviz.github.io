@@ -33,7 +33,8 @@ const MARKET_URLS: Record<WatchlistRowId, (start: number) => string> = {
   'outcome-mark': () => 'https://outcome.xyz/markets/crypto/out-btc-15m',
 }
 
-const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const exactTargetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
 /** The 15-minute BTC markets that are open now, one row each, with the time left in the header. */
 export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
@@ -139,7 +140,10 @@ function WatchlistRow({
       <TableCell className="hidden text-right text-muted-foreground @min-[300px]:table-cell">
         {spread === null ? '–' : `${spread.toFixed(1)}¢`}
       </TableCell>
-      <TableCell className="hidden text-right text-muted-foreground @min-[240px]:table-cell">
+      <TableCell
+        title={target === null ? undefined : `$${exactTargetFormat.format(target)}`}
+        className="hidden text-right text-muted-foreground @min-[240px]:table-cell"
+      >
         {target === null ? '–' : `$${targetFormat.format(target)}`}
       </TableCell>
     </TableRow>
