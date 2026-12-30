@@ -134,16 +134,12 @@ export function BinaryVolumeProfile({
     <>
       <canvas
         ref={canvas}
+        role="img"
+        aria-label={`Volume profile of the last ${candles} 15-minute candles`}
         data-levels
         data-volume-profile
         className="pointer-events-none absolute top-0 left-0"
       />
-      <span
-        title={`Volume profile of the last ${candles} 15-minute candles`}
-        className="pointer-events-none absolute top-0 left-0 text-[9px]/3 font-medium whitespace-nowrap text-muted-foreground tabular-nums"
-      >
-        VP {candles} × 15m
-      </span>
       {poc && (
         <span
           data-poc={poc.place}

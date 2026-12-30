@@ -13,6 +13,7 @@ export function BinaryBadge({
   title,
   tone = 'text-foreground',
   isStrong = false,
+  below,
   children,
 }: {
   ref: Ref<HTMLDivElement>
@@ -21,6 +22,8 @@ export function BinaryBadge({
   /** Color class of the value. */
   tone?: string
   isStrong?: boolean
+  /** Hangs below the badge and does not count for its size. */
+  below?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -59,6 +62,7 @@ export function BinaryBadge({
           {children}
         </span>
       </div>
+      {below}
     </div>
   )
 }

@@ -231,6 +231,8 @@ export const WIDGET_REGISTRY = [
   {
     id: 'binary-zoom-15m',
     title: '15min Binary Zoom',
+    hideHeaderTitle: true,
+    headerSlot: true,
     description: 'BTC perp · the last 1¾ minutes with the 15-minute candle',
     category: 'charts',
     component: BinaryZoomPanel,

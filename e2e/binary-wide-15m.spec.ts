@@ -48,6 +48,7 @@ test('the widget has the header of the Perp Chart and keeps its time window', as
 test('Binary Zoom has one time window, with the live price in the middle', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
+  await mockPolymarket(page)
   await open(page, [ZOOM])
   const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
   const header = panel.locator('.panel-drag-handle')
@@ -55,6 +56,12 @@ test('Binary Zoom has one time window, with the live price in the middle', async
   await expect(panel).toContainText('RSI 7')
   await expect(header.getByLabel('Interval')).toHaveCount(0)
   await expect(header.getByLabel('Exchange')).toHaveText('BN')
+  // The header has the change in this round, but no name, price or countdown.
+  await expect(header).not.toContainText('Binary Zoom')
+  await expect(header).toContainText('+$42.0')
+  await expect(header.getByTitle('Time left in this round')).toHaveCount(0)
+  await expect(panel).not.toContainText('$50,042.0')
+  await expect(panel.locator('[data-yes-price]')).toHaveText('Yes62¢')
   const line = panel.locator('[data-pointer-line]')
   await expect(line).toBeVisible()
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
@@ -68,18 +75,19 @@ test('Binary Zoom has one time window, with the live price in the middle', async
 test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
+  await mockPolymarket(page)
   await open(page, [ZOOM])
   const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
   const menu = page.getByRole('menu')
-  await expect(panel).toContainText('VP 16 × 15m')
+  await expect(panel.getByLabel('Volume profile of the last 16 15-minute candles')).toBeVisible()
   await expect(panel.locator('[data-poc]')).toContainText('$50,000')
   await panel.getByLabel('Indicators', { exact: true }).click()
   await menu.getByLabel('Volume Profile settings').click()
   await page.getByLabel('Number of 15m candles').fill('4')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(panel).toContainText('VP 4 × 15m')
+  await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
   await page.reload()
-  await expect(panel).toContainText('VP 4 × 15m')
+  await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
   await panel.getByLabel('Indicators', { exact: true }).click()
   await menu.getByLabel('Hide Volume Profile').click()
   await page.keyboard.press('Escape')
@@ -99,6 +107,7 @@ test('the widget switches every indicator on and off, and keeps that', async ({ 
   await expect(panel).toContainText(/Agg liq ≥ \$10K · Round/)
   await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
   await expect(panel).toContainText('Liquidation Levels · connecting')
+  await expect(panel.locator('[data-yes-price]')).toHaveCount(0)
   await panel.getByLabel('Indicators', { exact: true }).click()
   const menu = page.getByRole('menu')
   // Only the groups it has an indicator for, and no overlay to add.
@@ -277,6 +286,24 @@ test('the first trade of a new round becomes the reference', async ({ page }) =>
 const trade = (p: string, T = Date.now()) => JSON.stringify({ e: 'aggTrade', s: 'BTCUSDT', p, T })
 
 /** One long liquidation of $50K, a minute ago. */
+/** One market of Polymarket, with Up between 61 and 63¢. */
+async function mockPolymarket(page: Page) {
+  await page.route(/gamma-api\.polymarket\.com/, (route) =>
+    route.fulfill({
+      json: [{ outcomes: '["Up","Down"]', clobTokenIds: '["7","8"]', question: 'BTC Up or Down' }],
+    }),
+  )
+  await page.routeWebSocket(/ws-subscriptions-clob\.polymarket\.com/, (socket) => {
+    socket.onMessage((message) => {
+      if (message === 'PING') return socket.send('PONG')
+      const [token] = JSON.parse(String(message)).assets_ids
+      socket.send(
+        JSON.stringify({ event_type: 'best_bid_ask', asset_id: token, best_bid: '0.61', best_ask: '0.63' }),
+      )
+    })
+  })
+}
+
 async function mockLiquidations(page: Page) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(/liquidations\/history/, (route) => {

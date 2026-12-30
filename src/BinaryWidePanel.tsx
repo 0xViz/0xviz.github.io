@@ -1,7 +1,9 @@
 import { Liveline, type LivelineLayout } from 'liveline'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { BinaryWideDialogs } from '@/BinaryWideDialogs'
 import { BinaryVolumeProfile } from '@/BinaryVolumeProfile'
+import { BinaryYesPrice } from '@/BinaryYesPrice'
 import { BinaryStripPane } from '@/BinaryStripPane'
 import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
 import { BinaryBadge } from '@/BinaryBadge'
@@ -26,6 +28,7 @@ import {
 import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
 import { crosshairAt, valueAt, type ChartCrosshair, type StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
+import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { cn } from '@/lib/utils'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { AggregatedLiquidationEvent } from '@/market/aggregatedLiquidations'
@@ -75,6 +78,10 @@ type BinaryView = {
   leftGap?: number
   /** The nearest liquidation level on each side is named at the chart's edge, and three bands show them. */
   hasEdgeLevels: boolean
+  /** No row above the chart: only the change in this round stands in the panel's header. */
+  hasHeaderRow?: boolean
+  /** Polymarket's price of Yes stands at the live price. */
+  hasYesPrice?: boolean
   /** Instead of `RANGE_MARGIN`. */
   rangeMargin?: number
 }
@@ -93,6 +100,8 @@ const ZOOM_VIEW: BinaryView = {
   ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
+  hasHeaderRow: true,
+  hasYesPrice: true,
   // The line gets a quarter of the height.
   rangeMargin: 1.5,
 }
@@ -124,6 +133,12 @@ function BinaryRoundPanel({
   const colors = useBinaryChartColors()
   // The countdown stands at the end of the round, or in the first row while that is out of view.
   const [isAtEnd, setIsAtEnd] = useState(false)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  const findHeaderSlot = useCallback(
+    (body: HTMLDivElement | null) =>
+      setHeaderSlot(body && document.getElementById(panelHeaderSlotId(panelId))),
+    [panelId],
+  )
 
   const { price, tradeTime } = feed
   const points = useMemo(() => fillGaps(feed.points), [feed.points])
@@ -145,27 +160,32 @@ function BinaryRoundPanel({
   const live = connection === 'open'
   const change = reference ? price - reference.price : null
   const falling = change !== null && change < 0
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-1">
-      <div className="flex shrink-0 items-baseline gap-2 overflow-hidden whitespace-nowrap tabular-nums">
-        <span
-          role="img"
-          aria-label={live ? 'Live' : 'Reconnecting'}
-          className={cn('size-1.5 shrink-0 self-center rounded-full', live ? 'bg-up' : 'bg-down')}
-        />
+  const row = (
+    <div className="flex w-full shrink-0 items-baseline gap-2 overflow-hidden whitespace-nowrap tabular-nums">
+      <span
+        role="img"
+        aria-label={live ? 'Live' : 'Reconnecting'}
+        className={cn('size-1.5 shrink-0 self-center rounded-full', live ? 'bg-up' : 'bg-down')}
+      />
+      {!view.hasHeaderRow && (
         <span className={cn('text-lg font-semibold text-foreground', !live && 'opacity-50')}>
           ${formatPrice(price)}
         </span>
-        {change !== null && (
-          <span
-            title="Difference from the opening price of this round"
-            className={cn('text-xs', falling ? 'text-down' : 'text-win', !live && 'opacity-50')}
-          >
-            {falling ? '−' : '+'}${formatPrice(Math.abs(change))}
-          </span>
-        )}
-        {reference && !isAtEnd && <BinaryRoundCountdown start={reference.start} />}
-      </div>
+      )}
+      {change !== null && (
+        <span
+          title="Difference from the opening price of this round"
+          className={cn('text-xs', falling ? 'text-down' : 'text-win', !live && 'opacity-50')}
+        >
+          {falling ? '−' : '+'}${formatPrice(Math.abs(change))}
+        </span>
+      )}
+      {reference && !isAtEnd && !view.hasHeaderRow && <BinaryRoundCountdown start={reference.start} />}
+    </div>
+  )
+  return (
+    <div ref={findHeaderSlot} className="flex h-full min-h-0 flex-col gap-1">
+      {view.hasHeaderRow ? headerSlot && createPortal(row, headerSlot) : row}
       <BinaryChart
         // Never animates from the price of one exchange to the other.
         key={exchange}
@@ -195,7 +215,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  view: { past, ahead, isCandlePinned, leftGap, hasEdgeLevels, rangeMargin = RANGE_MARGIN },
+  view: { past, ahead, isCandlePinned, leftGap, hasEdgeLevels, hasYesPrice, rangeMargin = RANGE_MARGIN },
   start,
   referencePrice,
   range,
@@ -499,6 +519,7 @@ function BinaryChart({
             ref={dotBadge}
             title="Distance from the opening price of this round"
             tone={price < referencePrice ? 'text-down' : 'text-win'}
+            below={hasYesPrice && <BinaryYesPrice start={start} />}
           >
             {signed((price / referencePrice - 1) * 100, 2)}%
           </BinaryBadge>
