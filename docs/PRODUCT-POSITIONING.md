@@ -96,6 +96,7 @@ Most market tools force a fixed workflow.
 - BTC 15m Watchlist
 - BTC 15m Cheapest Pair
 - BTC 15m Up vs Down
+- BTC 15m Orderbook
 - 15min Countdown
 - 15min Binary Wide
 

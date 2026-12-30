@@ -1,4 +1,5 @@
 import { Btc15mCheapestPairPanel } from '@/Btc15mCheapestPairPanel'
+import { Btc15mOrderbookPanel } from '@/Btc15mOrderbookPanel'
 import { Btc15mUpDownPanel } from '@/Btc15mUpDownPanel'
 import { Btc15mWatchlistPanel } from '@/Btc15mWatchlistPanel'
 import { BinaryWidePanel } from '@/BinaryWidePanel'
@@ -163,6 +164,23 @@ export const WIDGET_REGISTRY = [
     },
     stateScope: 'instance',
     // Its channels change with every round (`btc15mWatchlistFeed.ts`).
+    data: { kind: 'none' },
+  },
+  {
+    id: 'btc-15m-orderbook',
+    title: 'BTC 15m Orderbook',
+    description: 'Buyers and sellers of one market, and what an order would cost',
+    component: Btc15mOrderbookPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 6, h: 14, minW: 6, minH: 14 },
+    openSize: { w: 8, h: 24 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    // Its channel changes with the chosen market and every round (`btc15mOrderbookFeed.ts`).
     data: { kind: 'none' },
   },
   {
