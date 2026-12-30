@@ -143,6 +143,7 @@ Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`)
 | Market Times | `market-times` | `marketSessions` lib | — |
 | Stat Card | `stat-card` | `useBtcPriceStat` (REST history + shared ticker stream) | exchange, in its own `headerSlot` |
 | Polymarket 15m Card | `polymarket-odds-card` | `polymarketOddsFeed.ts` (market lookup and quote stream of Polymarket, one for all cards) | — |
+| BTC 15m Watchlist | `btc-15m-watchlist` | `btc15mWatchlistFeed.ts` (market lookup and quote streams of Polymarket, Lighter and Hyperliquid, one for all watchlists) | — |
 | Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |
 
 Perp Chart tools (when `headerSettings.tools` is true): Fixed Range Volume Profile, Rectangle / Box, Line, Anchored VWAP — instances persist per `panelId` (`0xdeck-widget-fixed-range-vp-instances`, `0xdeck-widget-rectangle-instances`, `0xdeck-widget-line-instances`, `0xdeck-widget-anchored-vwap-instances`). Rolling VWAP overlay instances (settings embedded per instance) persist under `0xdeck-widget-rolling-vwap-instances`; `0xdeck-widget-rolling-vwap-settings` is legacy migration input only. See [README Perp Chart](../README.md#perp-chart-widget).
