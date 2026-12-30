@@ -24,6 +24,7 @@ test('the distance to the nearest large level ignores small ones and the sign of
   ]
   const { above, below } = nearestDistances(book, 10_000)
   assert.ok(Math.abs(above!.percent - 1) < 1e-9)
+  assert.equal(above!.price, 10_100)
   assert.equal(above!.usd, 202_000)
   assert.ok(Math.abs(below!.percent + 0.5) < 1e-9)
   assert.equal(below!.usd, 199_000)

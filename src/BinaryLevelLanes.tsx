@@ -140,12 +140,12 @@ export function BinaryLevelLanes({
           <span className="block text-[9px]/3 text-muted-foreground">{LANES[index].name}</span>
           <BandDistance
             level={lanes.distances[index].above}
-            isThin={width < 30}
+            width={width}
             style={{ top: lanes.top + 2 }}
           />
           <BandDistance
             level={lanes.distances[index].below}
-            isThin={width < 30}
+            width={width}
             style={{ bottom: 2 }}
           />
         </div>
@@ -224,18 +224,21 @@ function prepare(
   return context
 }
 
-/** Distance and size of the nearest large level. A thin band has no room for the signs. */
+/** Price, distance and size of the nearest large level. A thin lane has no room for the signs. */
 function BandDistance({
   level,
-  isThin,
+  width,
   style,
 }: {
   level: LevelDistance | null
-  isThin: boolean
+  /** Of the lane. */
+  width: number
   style: CSSProperties
 }) {
   if (!level) return null
-  const { percent, usd } = level
+  const { price, percent, usd } = level
+  const whole = Math.round(price)
+  const isThin = width < 30
   const amount = usd >= 999_500 ? `${(usd / 1e6).toFixed(1)}M` : `${Math.round(usd / 1000)}K`
   return (
     <span
@@ -246,6 +249,13 @@ function BandDistance({
         isThin ? 'text-[8px]/3' : 'text-[11px]/4',
       )}
     >
+      {/* The thinnest lane has no room for it. */}
+      {width > 20 && (
+        <>
+          {isThin ? whole : whole.toLocaleString('en-US')}
+          <br />
+        </>
+      )}
       {isThin ? Math.abs(percent).toFixed(1) : signed(percent, 2)}%
       <br />
       {isThin ? amount : `$${amount}`}

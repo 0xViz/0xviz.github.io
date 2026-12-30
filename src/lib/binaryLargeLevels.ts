@@ -32,8 +32,8 @@ export function nearestLargeLevels(
   })
 }
 
-/** A level's distance from the price in percent, and its worth. */
-export type LevelDistance = { percent: number; usd: number }
+/** A level's price, its distance from the current one in percent, and its worth. */
+export type LevelDistance = { price: number; percent: number; usd: number }
 
 /** The nearest large level above and below the price. The place of an order counts, not its sign. */
 export function nearestDistances(
@@ -47,7 +47,7 @@ export function nearestDistances(
   const levels = nearestLargeLevels(byPlace, price)
   const distance = (side: LargeLevel['side']) => {
     const level = levels.find((level) => level.side === side)
-    return level ? { percent: (level.price / price - 1) * 100, usd: level.usd } : null
+    return level ? { price: level.price, percent: (level.price / price - 1) * 100, usd: level.usd } : null
   }
   return { above: distance('short'), below: distance('long') }
 }

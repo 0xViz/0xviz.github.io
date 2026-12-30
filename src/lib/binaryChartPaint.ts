@@ -52,12 +52,16 @@ export const CANDLE_REACH = 17
 /** Three bands of levels stand between a pinned candle and the price axis. */
 const BAND_COUNT = 3
 const BAND_GAP = 3
-/** A narrower chart has thinner bands. */
-const WIDE_FROM = 500
+/** Width of a band by the chart's; one of 27 pixels just holds a price of five digits. */
+const BAND_WIDTHS = [
+  { from: 500, width: 2 * CANDLE_WIDTH },
+  { from: 280, width: 27 },
+  { from: 0, width: 20 },
+]
 
 /** Places of the bands from the left, in a chart that is `right` pixels wide without its price axis. */
 export function bandPlaces(right: number): { left: number; width: number }[] {
-  const width = right < WIDE_FROM ? 20 : 2 * CANDLE_WIDTH
+  const { width } = BAND_WIDTHS.find(({ from }) => right >= from) ?? BAND_WIDTHS[2]
   return Array.from({ length: BAND_COUNT }, (_, index) => ({
     left: right - (BAND_COUNT - index) * (width + BAND_GAP),
     width,
