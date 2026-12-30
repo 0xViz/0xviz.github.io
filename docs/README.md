@@ -78,6 +78,6 @@ measured values; never widen a Linux tolerance to make another platform pass.
 | BTC 15m Up vs Down | — | One bar per open 15-minute BTC market: the price of Up and of Down |
 | BTC 15m Orderbook | — | Buyers and sellers of the 15-minute BTC market chosen in its header, for Up or Down, and the average price of an order of the size you enter |
 | 15min Countdown | — | Time left in the 15-minute round, as an orange poster |
-| 15min Binary Zoom | Same as 15min Binary Wide | The last 2 minutes of 15min Binary Wide in one fixed window, with the candle of the round always in view |
+| 15min Binary Zoom | Same as 15min Binary Wide | The last 2¼ minutes of 15min Binary Wide in one fixed window, with the candle of the round always in view |
 | 15min Binary Wide | Trades and candles straight from Binance USD-M or Hyperliquid; stored Binance liquidations like the Perp Chart | BTC price against the opening price of the current 15-minute round, the time left and five Perp Chart indicators with their settings |
 | Perp Chart | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |

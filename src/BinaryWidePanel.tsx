@@ -13,7 +13,7 @@ import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { candleXAt, paintBinaryChart, PINNED_GAP, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import { candleXAt, paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
 import {
   currentReference,
   fillGaps,
@@ -68,8 +68,10 @@ type BinaryView = {
   /** Seconds before and after the live price. */
   past: number
   ahead: number
-  /** The candle of the round stands near the right edge, not on the end line; as much is free at the left. */
+  /** The candle of the round stands near the right edge, not on the end line. */
   isCandlePinned: boolean
+  /** Free space before the curve, as a part of the chart's width without the price axis. */
+  leftGap?: number
   /** The nearest liquidation level on each side stands at the chart's edge while it is out of view. */
   hasEdgeLevels: boolean
 }
@@ -82,8 +84,9 @@ function wideView(windowSecs: number): BinaryView {
 }
 
 const ZOOM_VIEW: BinaryView = {
-  // The free tenth at the left stands for another 30 seconds, so the live price is in the middle.
-  past: 2 * 60,
+  // The free space at the left stands for another 15 seconds, so the live price is in the middle.
+  past: 2.25 * 60,
+  leftGap: 0.05,
   ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
@@ -186,7 +189,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  view: { past, ahead, isCandlePinned, hasEdgeLevels },
+  view: { past, ahead, isCandlePinned, leftGap, hasEdgeLevels },
   start,
   referencePrice,
   range,
@@ -433,7 +436,7 @@ function BinaryChart({
           window={past + ahead}
           padding={{
             right: axisWidth,
-            ...(isCandlePinned && width > 0 && { left: PINNED_GAP * (width - axisWidth) }),
+            ...(leftGap && width > 0 && { left: leftGap * (width - axisWidth) }),
           }}
           tailSecs={ahead}
           rangeMargin={RANGE_MARGIN}
