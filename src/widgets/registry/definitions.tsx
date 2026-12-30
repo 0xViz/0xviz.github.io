@@ -171,7 +171,7 @@ export const WIDGET_REGISTRY = [
     description: 'Time left in the 15-minute round, as a poster',
     component: CountdownPosterPanel,
     hideHeaderTitle: true,
-    grid: { x: 0, y: 0, w: 4, h: 6, minW: 4, minH: 6 },
+    grid: { x: 0, y: 0, w: 2, h: 6, minW: 2, minH: 6 },
     openSize: { w: 8, h: 23 },
     headerSettings: {
       interval: false,

@@ -6,6 +6,10 @@ const SIZES = [
   { i: 'countdown-15m-tall01', x: 23, y: 0, w: 6, h: 24 },
   { i: 'countdown-15m-mini01', x: 29, y: 0, w: 4, h: 6 },
   { i: 'countdown-15m-flat01', x: 9, y: 12, w: 14, h: 6 },
+  { i: 'countdown-15m-three1', x: 33, y: 0, w: 3, h: 14 },
+  { i: 'countdown-15m-three2', x: 33, y: 14, w: 3, h: 6 },
+  { i: 'countdown-15m-two001', x: 33, y: 20, w: 2, h: 12 },
+  { i: 'countdown-15m-two002', x: 30, y: 24, w: 2, h: 6 },
 ]
 const START = Date.UTC(2026, 11, 30, 14, 30)
 
@@ -94,4 +98,24 @@ test('the countdown fills its poster at every size and turns over in the last mi
   await page.mouse.up()
   await page.clock.runFor(1_000)
   await expect.poll(async () => (await mini.boundingBox())!.y).toBeGreaterThan(before.y + 100)
+
+  // Two columns still leave room to drag the panel, resize it and close it.
+  const slim = page.locator(`[data-grid-panel="${SIZES.at(-1)!.i}"]`)
+  const place = (await slim.boundingBox())!
+  await page.mouse.move(place.x + 20, place.y + 16)
+  await page.mouse.down()
+  await page.mouse.move(place.x - 180, place.y + 16, { steps: 8 })
+  await page.mouse.up()
+  await page.clock.runFor(1_000)
+  await expect.poll(async () => (await slim.boundingBox())!.x).toBeLessThan(place.x - 100)
+  const moved = (await slim.boundingBox())!
+  await page.mouse.move(moved.x + moved.width - 2, moved.y + moved.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(moved.x + moved.width + 80, moved.y + moved.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await page.clock.runFor(1_000)
+  await expect.poll(async () => (await slim.boundingBox())!.width).toBeGreaterThan(moved.width + 30)
+  await slim.hover()
+  await slim.getByRole('button', { name: /^Close/ }).click()
+  await expect(slim).toHaveCount(0)
 })
