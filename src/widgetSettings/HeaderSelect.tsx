@@ -17,6 +17,13 @@ export const HEADER_CONTROL_TRIGGER_CLASS =
 export const HEADER_ICON_TRIGGER_CLASS =
   'flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-input/20 text-foreground/70 hover:text-foreground aria-expanded:text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-expanded:bg-input/50'
 
+type HeaderSelectOption = {
+  value: string
+  label: string
+  /** Shown on the closed control, where the label is too long. */
+  shortLabel?: string
+}
+
 type HeaderSelectProps = {
   id: string
   'aria-label': string
@@ -24,17 +31,18 @@ type HeaderSelectProps = {
   placeholder: string
   disabled?: boolean
   className?: string
-  options: { value: string; label: string }[]
+  options: HeaderSelectOption[]
   onValueChange?: (value: string) => void
 }
 
 function selectedLabel(
   value: string | undefined,
   placeholder: string,
-  options: { value: string; label: string }[],
+  options: HeaderSelectOption[],
 ) {
   if (!value) return placeholder
-  return options.find((option) => option.value === value)?.label ?? value
+  const option = options.find((item) => item.value === value)
+  return option?.shortLabel ?? option?.label ?? value
 }
 
 export function HeaderSelect({

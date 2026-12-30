@@ -4,7 +4,7 @@ Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everythin
 
 ## Build your workspace
 
-- **Add a panel:** the **Add widget** button at the top right. There are seven widgets: **Notes**, **Market Times**, **Stat Card**, **Polymarket 15m Card**, **BTC 15m Watchlist**, **15min Binary Wide** and **Perp Chart**. Each one can be added as often as you like.
+- **Add a panel:** the **Add widget** button at the top right. There are seven widgets: **Notes**, **Market Times**, **Stat Card**, **BTC 15m Odds**, **BTC 15m Watchlist**, **15min Binary Wide** and **Perp Chart**. Each one can be added as often as you like.
 - **Move or resize:** drag the panel's header or edges. Without dragging: right-click the header and choose **Move or resize**.
 - **Fill the screen:** double-click the header. Double-click again to go back.
 - **Close:** the X in the header. The **Add widget** menu brings it back with **Reopen closed …**, including its settings and drawings.

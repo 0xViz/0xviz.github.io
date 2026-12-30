@@ -1,6 +1,7 @@
 /**
  * Prices of the 15-minute BTC markets that are open right now, one row per market, shared by all
- * BTC 15m Watchlist widgets on the page. Moves on to the next markets when a round ends.
+ * BTC 15m Watchlist and BTC 15m Odds widgets on the page. Only the exchanges somebody looks at are
+ * read. Moves on to the next markets when a round ends.
  */
 import { roundStart } from '@/lib/polymarketRound'
 import {
@@ -12,6 +13,7 @@ import {
   type BinaryQuote,
   type BinaryVolume,
 } from '@/market/binaryMarkets'
+import { BTC_15M_MARKETS, type Btc15mMarketId } from '@/market/btc15mMarkets'
 import {
   fetchPolymarketTarget,
   fetchPolymarketVolume,
@@ -28,19 +30,11 @@ const PUBLISH_MS = 250
 /** Polymarket's stream has no volume, so it is asked for. */
 const POLYMARKET_VOLUME_MS = 15_000
 
-export const WATCHLIST_ROWS = [
-  { id: 'polymarket', name: 'Polymarket', detail: 'Chainlink' },
-  { id: 'lighter', name: 'Lighter', detail: 'Chainlink' },
-  { id: 'outfox-chainlink', name: 'Outfox', detail: 'Hyperliquid · Chainlink' },
-  { id: 'outfox-perp', name: 'Outfox', detail: 'Hyperliquid · BTC perp trades' },
-  { id: 'outcome-mark', name: 'Outcome', detail: 'Hyperliquid · BTC mark price' },
-] as const
-
-export type WatchlistRowId = (typeof WATCHLIST_ROWS)[number]['id']
-
 export type WatchlistReading = {
   /** Best prices of Up in cents; `null` until the first one arrives. */
   quote: { bid: number; ask: number } | null
+  /** The market's id on Lighter or Hyperliquid; known with the first quote. */
+  market: number | null
   /** BTC price Up has to reach. */
   target: number | null
   /** Contracts traded on this market so far; each one pays $1 if it wins. */
@@ -53,20 +47,20 @@ export type WatchlistReading = {
 export type WatchlistSnapshot = {
   /** Start of the round, epoch seconds. */
   start: number
-  rows: Record<WatchlistRowId, WatchlistReading>
+  rows: Record<Btc15mMarketId, WatchlistReading>
 }
 
 /** What a venue has for a round so far; it is asked again until `isComplete`. */
 type Found = {
   channel: string | null
   /** Row of each market in the channel; one entry without a key for a single market. */
-  rowOf: (market: number | null) => WatchlistRowId | undefined
-  targets: Partial<Record<WatchlistRowId, number | null>>
+  rowOf: (market: number | null) => Btc15mMarketId | undefined
+  targets: Partial<Record<Btc15mMarketId, number | null>>
   isComplete: boolean
 }
 
 type Venue = {
-  rows: readonly WatchlistRowId[]
+  rows: readonly Btc15mMarketId[]
   find: (start: number) => Promise<Found>
   found: Found | null
   channel: string | null
@@ -76,7 +70,7 @@ type Venue = {
 }
 
 async function findSingle(
-  row: WatchlistRowId,
+  row: Btc15mMarketId,
   start: number,
   channelOf: (start: number) => Promise<string | null>,
   targetOf: (start: number) => Promise<number | null>,
@@ -140,9 +134,9 @@ const venues: Venue[] = [
 const emptySnapshot = (start: number): WatchlistSnapshot => ({
   start,
   rows: Object.fromEntries(
-    WATCHLIST_ROWS.map(({ id }) => [
+    BTC_15M_MARKETS.map(({ id }) => [
       id,
-      { quote: null, target: null, volume: null, live: false, isMissing: false },
+      { quote: null, market: null, target: null, volume: null, live: false, isMissing: false },
     ]),
   ) as WatchlistSnapshot['rows'],
 })
@@ -152,19 +146,23 @@ let latest = snapshot
 let publishTimer: ReturnType<typeof setTimeout> | null = null
 let tickTimer: ReturnType<typeof setInterval> | null = null
 let polymarketVolumeAt = 0
-const listeners = new Set<() => void>()
+/** The markets each listener looks at. */
+const listeners = new Map<() => void, readonly Btc15mMarketId[]>()
 
 function publish() {
   if (publishTimer) clearTimeout(publishTimer)
   publishTimer = null
   snapshot = latest
-  for (const listener of [...listeners]) listener()
+  for (const listener of [...listeners.keys()]) listener()
 }
 
-function update(row: WatchlistRowId, change: Partial<WatchlistReading>) {
+function update(row: Btc15mMarketId, change: Partial<WatchlistReading>) {
   latest = { ...latest, rows: { ...latest.rows, [row]: { ...latest.rows[row], ...change } } }
   publishTimer ??= setTimeout(publish, PUBLISH_MS)
 }
+
+const isWanted = (item: Venue) =>
+  [...listeners.values()].some((markets) => markets.some((id) => item.rows.includes(id)))
 
 function leave(item: Venue) {
   item.leave?.()
@@ -185,7 +183,12 @@ function follow(item: Venue, { channel, rowOf }: Found) {
       const payload = message.payload as PolymarketQuote | BinaryQuote | BinaryVolume
       const row = rowOf('market' in payload ? payload.market : null)
       if (!row) return
-      if ('bid' in payload) update(row, { quote: { bid: payload.bid, ask: payload.ask } })
+      if ('bid' in payload) {
+        update(row, {
+          quote: { bid: payload.bid, ask: payload.ask },
+          market: 'market' in payload ? payload.market : null,
+        })
+      }
       if ('volume' in payload && payload.volume !== latest.rows[row].volume) {
         update(row, { volume: payload.volume })
       }
@@ -196,7 +199,7 @@ function follow(item: Venue, { channel, rowOf }: Found) {
 function ask(item: Venue, start: number) {
   item.askAt = Date.now() + Math.min(RETRY_MS * 2 ** item.attempts, MAX_RETRY_MS)
   item.attempts += 1
-  const isCurrent = () => latest.start === start && tickTimer !== null
+  const isCurrent = () => latest.start === start
   item.find(start).then(
     (found) => {
       if (!isCurrent()) return
@@ -208,7 +211,7 @@ function ask(item: Venue, start: number) {
           ...(target ? { target } : {}),
         })
       }
-      follow(item, found)
+      if (isWanted(item)) follow(item, found)
     },
     () => {
       if (!isCurrent()) return
@@ -240,8 +243,11 @@ function tick() {
     polymarketVolumeAt = 0
     publish()
   }
-  if (Date.now() >= polymarketVolumeAt) askPolymarketVolume(start)
   for (const item of venues) {
+    if (!isWanted(item)) continue
+    if (item.rows.includes('polymarket') && Date.now() >= polymarketVolumeAt) {
+      askPolymarketVolume(start)
+    }
     if (item.found && !item.leave) follow(item, item.found)
     if (!item.found?.isComplete && Date.now() >= item.askAt) ask(item, start)
   }
@@ -251,17 +257,26 @@ export function readWatchlist(): WatchlistSnapshot {
   return snapshot
 }
 
-export function subscribeWatchlist(listener: () => void): () => void {
-  listeners.add(listener)
-  if (!tickTimer) {
-    tickTimer = setInterval(tick, TICK_MS)
-    tick()
-  }
+const ALL_MARKETS = BTC_15M_MARKETS.map(({ id }) => id)
+
+/** `listener` must be a function of its own for every subscription. */
+export function subscribeWatchlist(
+  listener: () => void,
+  markets: readonly Btc15mMarketId[] = ALL_MARKETS,
+): () => void {
+  listeners.set(listener, markets)
+  tickTimer ??= setInterval(tick, TICK_MS)
+  tick()
   return () => {
     listeners.delete(listener)
+    for (const item of venues) {
+      if (!item.leave || isWanted(item)) continue
+      leave(item)
+      // Who comes back later must not see an old price as a live one.
+      for (const row of item.rows) update(row, { quote: null, live: false })
+    }
     if (listeners.size > 0) return
     if (tickTimer) clearInterval(tickTimer)
     tickTimer = null
-    venues.forEach(leave)
   }
 }

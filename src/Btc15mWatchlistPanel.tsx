@@ -11,21 +11,17 @@ import {
 import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { formatOdds } from '@/lib/polymarketRound'
 import { cn } from '@/lib/utils'
+import { BTC_15M_MARKETS, middlePrice, type Btc15mMarketId } from '@/market/btc15mMarkets'
 import {
   readWatchlist,
   subscribeWatchlist,
-  WATCHLIST_ROWS,
   type WatchlistReading,
-  type WatchlistRowId,
 } from '@/market/btc15mWatchlistFeed'
 import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
-/** With a wider spread the middle says little. Outfox is often near 10¢, so the limit is above that. */
-const MAX_SPREAD = 20
-
-const MARKET_URLS: Record<WatchlistRowId, (start: number) => string> = {
+const MARKET_URLS: Record<Btc15mMarketId, (start: number) => string> = {
   polymarket: (start) => `https://polymarket.com/event/btc-updown-15m-${start}`,
   lighter: (start) => `https://app.lighter.xyz/binary-options/btc-updown-15m-${start}`,
   'outfox-chainlink': () => 'https://outfox.trade/',
@@ -80,7 +76,7 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {WATCHLIST_ROWS.map(({ id, name, detail }) => (
+            {BTC_15M_MARKETS.map(({ id, name, detail }) => (
               <WatchlistRow
                 key={id}
                 name={name}
@@ -124,8 +120,8 @@ function WatchlistRow({
 }) {
   const { quote, target, volume, live } = reading
   const spread = quote && quote.ask - quote.bid
-  const odds =
-    quote && quote.ask - quote.bid <= MAX_SPREAD ? formatOdds((quote.bid + quote.ask) / 2) : null
+  const up = quote && middlePrice(quote)
+  const odds = up === null ? null : formatOdds(up)
   return (
     <TableRow
       title={rowNote(reading, odds !== null)}

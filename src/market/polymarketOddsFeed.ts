@@ -1,6 +1,6 @@
 /**
  * The price of Up in the 15-minute BTC market that is open on Polymarket right now, shared by all
- * Polymarket 15m Card widgets on the page. Moves on to the next market when a round ends.
+ * BTC 15m Odds widgets on the page that show Polymarket. Moves on to the next market when a round ends.
  */
 import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
 import {
@@ -23,6 +23,8 @@ export type PolymarketOddsReading = {
   start: number
   /** Polymarket's name of the market. */
   name: string | null
+  /** Token of Up. */
+  token: string | null
   /** Price of Up in cents. */
   up: number | null
   connection: WidgetStreamConnectionState
@@ -33,6 +35,7 @@ export type PolymarketOddsReading = {
 const emptyReading = (start: number): PolymarketOddsReading => ({
   start,
   name: null,
+  token: null,
   up: null,
   connection: 'connecting',
   isMissing: false,
@@ -72,7 +75,7 @@ function leave() {
 }
 
 function follow({ token, name }: UpMarket) {
-  update({ name })
+  update({ name, token })
   unsubscribeQuotes = subscribeWidgetStream(polymarketQuotesChannel(token), {
     onStateChange: (connection) => update({ connection }),
     onMessage: (message) => {
