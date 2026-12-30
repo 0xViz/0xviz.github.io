@@ -11,6 +11,7 @@ import {
 } from '@/market/types'
 import { BINANCE_TRADES_CHANNEL } from '@/market/binanceTrades'
 import { perpTickerChannel, TICKER_EXCHANGE_OPTIONS } from '@/market/perpTicker'
+import { CountdownPosterPanel } from '@/CountdownPosterPanel'
 import { MarketTimesPanel } from '@/MarketTimesPanel'
 import { NotesPanel } from '@/NotesPanel'
 import type { WidgetDefinition, WidgetInstanceProps } from '@/widgets/registry/types'
@@ -162,6 +163,21 @@ export const WIDGET_REGISTRY = [
     },
     stateScope: 'instance',
     // Its channels change with every round (`btc15mWatchlistFeed.ts`).
+    data: { kind: 'none' },
+  },
+  {
+    id: 'countdown-15m',
+    title: '15min Countdown',
+    description: 'Time left in the 15-minute round, as a poster',
+    component: CountdownPosterPanel,
+    hideHeaderTitle: true,
+    grid: { x: 0, y: 0, w: 4, h: 6, minW: 4, minH: 6 },
+    openSize: { w: 8, h: 23 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
     data: { kind: 'none' },
   },
   {

@@ -39,6 +39,9 @@ body,
   --fill-foreground: var(--card);
   --profit: #e5ae38;
   --profit-foreground: #171717;
+  /* 15min Countdown: a printed poster, the same in every theme. */
+  --poster: #f39f33;
+  --poster-ink: #0d0c0a;
 }
 
 :root:not([data-theme]),
@@ -866,6 +869,8 @@ body,
   --color-fill-up: var(--fill-up);
   --color-fill-down: var(--fill-down);
   --color-fill-foreground: var(--fill-foreground);
+  --color-poster: var(--poster);
+  --color-poster-ink: var(--poster-ink);
   --color-profit: var(--profit);
   --color-profit-foreground: var(--profit-foreground);
   --color-long: var(--long);
