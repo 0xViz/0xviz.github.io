@@ -100,6 +100,50 @@ test('settings of the indicators change the chart and survive a reload', async (
   await expect(panel).toContainText('Agg liq ≥ $40K')
 })
 
+test('the price can come from Hyperliquid, and the widget keeps that', async ({ page }) => {
+  await mockBinance(page)
+  const hyperliquid = await mockHyperliquid(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  const header = panel.locator('.panel-drag-handle')
+  await expect(panel).toContainText('$50,042.0')
+  expect(hyperliquid).toHaveLength(0)
+  await expect(header.getByLabel('Exchange')).toHaveText('BN')
+  await header.getByLabel('Exchange').click()
+  await page.getByRole('menuitemradio', { name: 'HL', exact: true }).click()
+  await expect(panel).toContainText('$49,020.0')
+  await expect(panel).toContainText('+$20.0')
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('49,000.0')
+  await expect(panel).toContainText('RSI 7')
+  // Several trades in one message: the last one is the price.
+  hyperliquid.at(-1)!.send(hyperliquidTrades(['49010', '48995']))
+  await expect(panel).toContainText('−$5.0')
+
+  // Another setting leaves the exchange as it is.
+  await header.getByLabel('Interval').click()
+  await page.getByRole('menuitemradio', { name: '5m', exact: true }).click()
+  await page.reload()
+  await expect(header.getByLabel('Exchange')).toHaveText('HL')
+  await expect(header.getByLabel('Interval')).toHaveText('5m')
+  await expect(panel).toContainText('$49,020.0')
+  await header.getByLabel('Chart settings').click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
+})
+
+test('the exchange can be changed while the other one cannot be reached', async ({ page }) => {
+  await mockBinance(page)
+  await page.routeWebSocket(/fstream\.binance\.com/, (socket) => socket.close())
+  await mockHyperliquid(page)
+  await mockLiquidations(page)
+  await open(page)
+  const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
+  await expect(panel).toContainText('Binance cannot be reached')
+  await panel.getByLabel('Exchange').click()
+  await page.getByRole('menuitemradio', { name: 'HL', exact: true }).click()
+  await expect(panel).toContainText('$49,020.0')
+})
+
 test('a strip border can be dragged, and keeps its place', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
@@ -190,6 +234,33 @@ async function mockBinance(page: Page) {
     const rows = []
     for (let at = start - 80 * 60_000; at <= now; at += 60_000) {
       rows.push([at, '50000', '50000', '50000', '50000', '1', at + 59_999])
+    }
+    return route.fulfill({ json: rows })
+  })
+  return sockets
+}
+
+const hyperliquidTrades = (prices: string[]) =>
+  JSON.stringify({
+    channel: 'trades',
+    data: prices.map((px, index) => ({ coin: 'BTC', px, sz: '1', time: Date.now() + index })),
+  })
+
+async function mockHyperliquid(page: Page) {
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(/api\.hyperliquid\.xyz/, (socket) => {
+    socket.onMessage((message) => {
+      if (!String(message).includes('"trades"')) return
+      sockets.push(socket)
+      socket.send(hyperliquidTrades(['49015', '49020']))
+    })
+  })
+  await page.route(/api\.hyperliquid\.xyz\/info/, (route) => {
+    const now = Date.now()
+    const start = Math.floor(now / ROUND_MS) * ROUND_MS
+    const rows = []
+    for (let t = start - 80 * 60_000; t <= now; t += 60_000) {
+      rows.push({ s: 'BTC', i: '1m', t, T: t + 59_999, o: '49000', h: '49000', l: '49000', c: '49000', v: '1' })
     }
     return route.fulfill({ json: rows })
   })

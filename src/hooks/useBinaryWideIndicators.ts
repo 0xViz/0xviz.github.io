@@ -15,9 +15,9 @@ import { BINARY_WINDOWS, binaryWideSettingsStore } from '@/binaryWidgetSettings'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { useWidgetSettingsRegistration } from '@/hooks/useWidgetSettingsRegistration'
 import { rsiStrip, vwapDistanceStrip } from '@/lib/binaryStrips'
-import { needBinaryMinutes } from '@/market/binaryRoundFeed'
+import { binaryRoundFeed } from '@/market/binaryRoundFeed'
 import { buildMarketIndicatorOptions } from '@/market/indicators'
-import type { CandleInterval } from '@/market/types'
+import type { CandleInterval, MarketExchange } from '@/market/types'
 import type { WidgetSettingsFields } from '@/widgetSettings/types'
 
 const INTERVAL_OPTIONS = BINARY_WINDOWS.map(({ label }) => ({ value: label, label }))
@@ -25,13 +25,13 @@ const INTERVAL_OPTIONS = BINARY_WINDOWS.map(({ label }) => ({ value: label, labe
 /** Indicators and header controls of the 15min Binary Wide widget. The header is the one of the Perp Chart. */
 export function useBinaryWideIndicators({
   panelId,
-  isLoading,
   fields,
+  exchange,
   windowSecs,
 }: {
   panelId: string
-  isLoading: boolean
   fields: WidgetSettingsFields
+  exchange: MarketExchange
   windowSecs: number
 }) {
   const active = usePanelSetting(wideIndicatorsStore, panelId)
@@ -54,23 +54,30 @@ export function useBinaryWideIndicators({
     strips.rsi?.minutesNeeded ?? 0,
     strips.vwapDistance?.minutesNeeded ?? 0,
   )
-  useEffect(() => needBinaryMinutes(minutesNeeded), [minutesNeeded])
+  useEffect(
+    () => binaryRoundFeed(exchange).needMinutes(minutesNeeded),
+    [exchange, minutesNeeded],
+  )
 
   const registration = useMemo(() => {
     const interval: CandleInterval =
       BINARY_WINDOWS.find(({ secs }) => secs === windowSecs)?.label ?? '15m'
     return {
       panelId,
-      disabled: isLoading,
+      // Also while loading: the other exchange may be the one that can be reached.
+      disabled: false,
       fields,
+      marketExchange: exchange,
+      onMarketExchangeChange: (next: MarketExchange) =>
+        binaryWideSettingsStore.set(panelId, { exchange: next, windowSecs }),
       marketInterval: interval,
       marketIntervalOptions: INTERVAL_OPTIONS,
       onMarketIntervalChange: (next: CandleInterval) => {
         const secs = BINARY_WINDOWS.find(({ label }) => label === next)?.secs
-        if (secs) binaryWideSettingsStore.set(panelId, { windowSecs: secs })
+        if (secs) binaryWideSettingsStore.set(panelId, { exchange, windowSecs: secs })
       },
       marketIndicators: active,
-      marketIndicatorOptions: buildMarketIndicatorOptions(interval, 'binance').filter(
+      marketIndicatorOptions: buildMarketIndicatorOptions(interval, exchange).filter(
         ({ value }) => isBinaryWideIndicatorId(value),
       ),
       onMarketIndicatorsChange: (next: readonly string[]) =>
@@ -82,7 +89,7 @@ export function useBinaryWideIndicators({
         if (isBinaryWideIndicatorId(id)) setEditing(id)
       },
     }
-  }, [isLoading, panelId, fields, windowSecs, active])
+  }, [panelId, fields, exchange, windowSecs, active])
   useWidgetSettingsRegistration(registration)
 
   const isOn = (id: BinaryWideIndicatorId) => active.includes(id)

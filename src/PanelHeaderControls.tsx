@@ -154,7 +154,7 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
         <>
           <HeaderChartSettingsMenu
             panelId={panelId}
-            hasCandles={settings.fields.exchange === true}
+            hasCandles={settings.fields.chartMenu !== true}
             onClone={onClone}
           />
           <HeaderChartNote panelId={panelId} />
