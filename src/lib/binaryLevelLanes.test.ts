@@ -61,3 +61,14 @@ test('in the order book half of the largest wall is still faint', () => {
   assert.equal(strength(9_000), 0)
   assert.equal(wallStrength([])(9_000), 0)
 })
+
+test('one huge wall leaves the other walls of the order book bright', () => {
+  const rows = Array.from({ length: 100 }, (_, index) => ({
+    low: index, high: index + 1, above: index < 10 ? 1_000_000 : 100_000, below: 0,
+  }))
+  rows[99].above = 50_000_000
+  const strength = wallStrength(rows)
+  assert.ok(Math.abs(strength(50_000_000) - 0.88) < 1e-9)
+  assert.ok(Math.abs(strength(1_000_000) - 0.88) < 1e-9)
+  assert.ok(strength(100_000) < 0.06)
+})
