@@ -134,7 +134,7 @@ test('Binary Heat has a lane for profits, liquidations and stops, and can hide t
   await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
   await expect(panel.locator('canvas[data-level-lanes]')).toBeVisible()
   await panel.getByRole('button', { name: 'Indicators' }).click()
-  await page.getByRole('menuitemcheckbox', { name: /Liquidation Levels/ }).click()
+  await page.getByRole('menu').getByLabel(/^Hide Liquidation Levels/).click()
   await expect(lanes).toHaveCount(0)
 })
 
