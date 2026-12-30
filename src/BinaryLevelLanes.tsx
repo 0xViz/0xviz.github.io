@@ -1,7 +1,7 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { LevelPointer } from '@/BinaryLiquidationLevels'
-import { bandPlaces, CANDLE_REACH, candleXAt } from '@/lib/binaryChartPaint'
+import { bandPlaces } from '@/lib/binaryChartPaint'
 import { LANE_FLOOR_USD, laneRows, laneStep, laneStrength, paintLane, type LaneRow } from '@/lib/binaryLevelLanes'
 import { LEVEL_REACH, nearestDistances, type LevelDistance } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
@@ -178,13 +178,11 @@ function staleLanes(): boolean[] {
   ]
 }
 
-/** Left of the candle. Without room for it the faint lanes say it. */
+/** Left of the lanes. Without room for it the faint lanes say it. */
 function readNote(layout: LivelineLayout): Lanes['note'] {
   const status = liquidationLevelsFeed.status()
   if (describeLiquidationLevelsStatus({ enabled: true, status }) === null) return null
-  const candleX = candleXAt(layout, { roundEnd: 0, isCandlePinned: true })
-  if (candleX === null) return null
-  const end = candleX - CANDLE_REACH - 4
+  const end = bandPlaces(layout.w - layout.pad.right)[0].left - 4
   if (end < NOTE_WIDTH) return null
   const state = status.phase === 'stale' ? 'stale' : status.lastAppliedAt ? 'reconnecting' : 'connecting'
   return { text: `Liq levels · ${state}`, right: layout.w - end }

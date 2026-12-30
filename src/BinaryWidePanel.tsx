@@ -18,7 +18,7 @@ import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import {
-  bandPlaces, CANDLE_REACH, candleXAt, DOT_BADGE_GAP, paintBinaryChart, pinnedDotBadgePlace, type BinaryChartStyle,
+  bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, type BinaryChartStyle,
 } from '@/lib/binaryChartPaint'
 import {
   currentReference,
@@ -78,8 +78,8 @@ type BinaryView = {
   ahead: number
   /** In a chart at least this wide the live price stands so many seconds further to the right. */
   shift?: { seconds: number; minWidth: number }
-  /** The candle of the round stands near the right edge, not on the end line. */
-  isCandlePinned: boolean
+  /** The candle of the round stands at the live price, not on the end line. */
+  isCandleLive: boolean
   /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
   /** Three lanes beside the price axis show the levels at their prices. */
@@ -100,7 +100,7 @@ type BinaryView = {
 
 /** The live price stays in the middle; 15m has a longer past. */
 function wideView(windowSecs: number): BinaryView {
-  const common = { isCandlePinned: false, hasBands: false }
+  const common = { isCandleLive: false, hasBands: false }
   if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, ...common }
   return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, ...common }
 }
@@ -110,9 +110,9 @@ const ZOOM_VIEW: BinaryView = {
   past: 1.75 * 60,
   leftGap: 0.15,
   ahead: 2.5 * 60,
-  // In a narrower one the live dot would be on the candle.
+  // A narrower one needs the room right of it for the bands.
   shift: { seconds: 30, minWidth: 380 },
-  isCandlePinned: true,
+  isCandleLive: true,
   hasBands: true,
   hasHeaderRow: true,
   hasRoundBand: true,
@@ -277,7 +277,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasBands, openPriceLeaves, hidesLivePrice = false, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandleLive, leftGap, hasBands, openPriceLeaves, hidesLivePrice = false, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -292,6 +292,8 @@ function BinaryChart({
   /** Pointer on the chart or a strip, from their left edge. */
   const pointerX = useRef<number | null>(null)
   const line = useRef<HTMLDivElement>(null)
+  /** Height of the candle at the live price, from the chart's top. */
+  const candleSpan = useRef<{ top: number; bottom: number } | null>(null)
   const readout = useRef<HTMLDivElement>(null)
   const stripPainters = useRef(new Set<StripPainter>())
   const addStripPainter = useCallback((paint: StripPainter) => {
@@ -304,7 +306,7 @@ function BinaryChart({
   const style = {
     ...colors,
     roundStart: start, roundEnd: start + ROUND_SECONDS,
-    isCandlePinned,
+    isCandleLive,
     candle: range ? { price, high: range.high, low: range.low } : null,
     liquidations,
     liquidationAnchor: marks?.minNotionalUsd ?? 0,
@@ -376,6 +378,10 @@ function BinaryChart({
     if (line.current) {
       line.current.style.visibility = crosshair ? 'visible' : 'hidden'
       if (crosshair) line.current.style.transform = `translateX(${crosshair.x - 0.5}px)`
+      const span = crosshair?.isLive ? candleSpan.current : null
+      line.current.style.maskImage = span
+        ? `linear-gradient(#000 ${span.top}px, transparent 0 ${span.bottom}px, #000 0)`
+        : ''
     }
     if (readout.current) placeReadout(readout.current, next, crosshair, latestReadout.current, latestStyle.current)
     for (const paint of stripPainters.current) {
@@ -404,10 +410,13 @@ function BinaryChart({
         let y = dot.y - height / 2
         let side = 'right'
         // Beside the dot, or behind the candle when that is in the way.
-        if (dot.candle && latestStyle.current.isCandlePinned) {
+        const isLive = dot.candle && latestStyle.current.isCandleLive
+        // The line leaves the candle at the live price free: its wick stands in the same place.
+        candleSpan.current = isLive ? dot.candle : null
+        if (isLive) {
           const size = { width, height, hang: element.scrollHeight - height }
-          const chart = { candleLeft: dot.candle.left, top: pad.top, bottom }
-          ;({ x, y, side } = pinnedDotBadgePlace(dot, size, chart))
+          const chart = { right: bandPlaces(right)[0].left, top: pad.top, bottom }
+          ;({ x, y, side } = liveCandleBadgePlace(dot, size, chart))
         } else if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
         if (x + width > right) {
           // No room for either: before the candle, on the side away from the opening price.
@@ -652,9 +661,8 @@ function placeReadout(
     if (part.textContent !== text) part.textContent = text
   })
   const width = element.offsetWidth
-  // Not over a candle that always stands there.
-  const candleX = style.isCandlePinned ? candleXAt(layout, style) : null
-  const right = candleX === null ? w - pad.right : candleX - CANDLE_REACH - 4
+  // Not over the bands, which a chart with the candle at the live price has.
+  const right = style.isCandleLive ? bandPlaces(w - pad.right)[0].left - 4 : w - pad.right
   let x = Math.max(pad.left + 4, Math.min(right - width, crosshair.x - width / 2))
   // The line would run through its digits.
   if (isTimeOnly) {
