@@ -1,7 +1,12 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { bandPlaces, CANDLE_REACH, candleXAt, needsLevelRow } from '@/lib/binaryChartPaint'
-import { BAND_REACH, cumulativeLevels, nearestDistances, nearestLargeLevels, type LevelDistance } from '@/lib/binaryLargeLevels'
+import {
+  bandPart,
+  nearestDistances,
+  nearestLargeLevels,
+  type LevelDistance,
+} from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
 import { rgbaFromResolvedCssColor } from '@/lib/resolveCssColor'
@@ -45,7 +50,8 @@ type Hovered = Pick<
   right: number
 }
 
-const BAND_OPACITY = 0.9
+/** Of the smallest and the largest level. */
+const BAND_OPACITY = { min: 0.06, max: 0.9 }
 
 /**
  * The bands from the left. Above the price are the liquidations and stops of shorts and the profits
@@ -168,12 +174,13 @@ export function BinaryLiquidationLevels({
       const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
       // Behind the levels, which start at the same edge.
       if (hasEdgeLevels) {
-        paintBands(context, ratio, area, price, settings)
+        const distances = bandBooks(price).map((book) => nearestDistances(book, price))
+        paintBands(context, ratio, area, distances, settings)
         setBands({
           plotWidth: area.width,
           top: area.top,
           bottom: area.top + area.height,
-          distances: bandBooks(price, EDGE_LEVEL_REACH).map((book) => nearestDistances(book, price)),
+          distances,
         })
       }
       paintLiquidationLevels(
@@ -265,48 +272,50 @@ export function BinaryLiquidationLevels({
 }
 
 /**
- * Three bands beside the price axis, each from no color at the live price to the strongest at the
- * chart's top and bottom, `BAND_REACH` away: the more USD the price meets on the way there, the
- * stronger. A feed that is not there yet leaves its band empty.
+ * Three bands beside the price axis, each with a bar from the chart's top and one from its bottom:
+ * the nearest large level above and below the price. Length and color both tell its USD on one
+ * fixed scale, so equal bars are worth the same in every band, panel and moment. A full bar is half
+ * the chart high wherever the price is. The rest of the band has a faint background.
  */
 function paintBands(
   context: CanvasRenderingContext2D,
   ratio: number,
-  { width: plotWidth, height, topPrice, bottomPrice }: PlotArea,
-  price: number,
+  { width: plotWidth, height }: PlotArea,
+  distances: ReturnType<typeof nearestDistances>[],
   settings: LiquidationLevelsSettings,
 ) {
-  const amounts = cumulativeLevels(bandBooks(price, BAND_REACH), price)
   const colors = { long: settings.longColor, short: settings.shortColor }
-  const priceY = (height * (topPrice - price)) / (topPrice - bottomPrice)
   context.save()
   context.setTransform(ratio, 0, 0, ratio, 0, 0)
   bandPlaces(plotWidth).forEach(({ left, width }, band) => {
-    for (const [direction, end] of [['above', 0], ['below', height]] as const) {
+    for (const [direction, end, inward] of [['above', 0, 1], ['below', height, -1]] as const) {
       const color = colors[BANDS[band][direction]]
-      const gradient = context.createLinearGradient(0, priceY, 0, end)
-      gradient.addColorStop(0, rgbaFromResolvedCssColor(color, 0))
-      amounts[band][direction].forEach((amount, index, { length }) => {
-        // Almost in proportion: a tenth of the USD has a sixth of the color, and is still seen.
-        gradient.addColorStop(
-          (index + 1) / length,
-          rgbaFromResolvedCssColor(color, BAND_OPACITY * amount ** 0.8),
-        )
-      })
+      context.fillStyle = rgbaFromResolvedCssColor(color, BAND_OPACITY.min)
+      context.fillRect(left, end, width, (inward * height) / 2)
+      const level = distances[band][direction]
+      if (!level) continue
+      const part = bandPart(level.usd)
+      const length = Math.max(2, (part * height) / 2)
+      const opacity = BAND_OPACITY.min + (BAND_OPACITY.max - BAND_OPACITY.min) * part
+      const gradient = context.createLinearGradient(0, end, 0, end + inward * length)
+      gradient.addColorStop(0, rgbaFromResolvedCssColor(color, opacity))
+      gradient.addColorStop(1, rgbaFromResolvedCssColor(color, opacity * 0.6))
       context.fillStyle = gradient
-      context.fillRect(left, Math.min(priceY, end), width, Math.abs(end - priceY))
+      context.fillRect(left, end, width, inward * length)
     }
   })
   context.restore()
 }
 
-/** What each band is about, as far as `reach` from the price. */
-function bandBooks(price: number, reach: number) {
+/** What each band is about. */
+function bandBooks(price: number) {
   return [
     liquidationLevelsFeed.index(),
     tpslLevelsFeed.index('stop_losses'),
     tpslLevelsFeed.index('take_profits'),
-  ].map((index) => index.iterateRange(price * (1 - reach), price * (1 + reach)))
+  ].map((index) => 
+    index.iterateRange(price * (1 - EDGE_LEVEL_REACH), price * (1 + EDGE_LEVEL_REACH)),
+  )
 }
 
 /** Distance and size of the nearest large level. A thin band has no room for the signs. */

@@ -29,33 +29,12 @@ export function nearestLargeLevels(
   })
 }
 
-/** The bands reach this far from the price on each side, as a part of it: a round rarely moves further. */
-export const BAND_REACH = 0.01
-const BAND_STEPS = 40
+/** A level of this worth fills its half of a band and has the strongest color, on every band. */
+const FULL_BAND_USD = 10_000_000
 
-type Book = Iterable<{ price: number; size: number }>
-
-/**
- * How much of each book the price meets until it has moved each step of the way to `BAND_REACH`,
- * from 0 to 1 of the largest total of them all, so the bands can be compared. A level already
- * counts in part on the way to it, so a band gets stronger towards it instead of starting there.
- * It only grows, so its ends are the strongest.
- */
-export function cumulativeLevels(books: Book[], price: number): Record<'above' | 'below', number[]>[] {
-  const totals = books.map((book) => {
-    const usd = {
-      above: new Array<number>(BAND_STEPS).fill(0),
-      below: new Array<number>(BAND_STEPS).fill(0),
-    }
-    for (const { price: at, size } of book) {
-      const step = Math.floor((Math.abs(at / price - 1) / BAND_REACH) * BAND_STEPS)
-      if (step < BAND_STEPS) usd[at > price ? 'above' : 'below'][step] += Math.abs(size) * at
-    }
-    return { above: sumOnTheWay(usd.above), below: sumOnTheWay(usd.below) }
-  })
-  const highest = Math.max(1, ...totals.flatMap(({ above, below }) => [above.at(-1)!, below.at(-1)!]))
-  const toPart = (value: number) => value / highest
-  return totals.map(({ above, below }) => ({ above: above.map(toPart), below: below.map(toPart) }))
+/** Length and strength of a level in a band, from 0 to 1: always the same for the same USD. */
+export function bandPart(usd: number): number {
+  return Math.min(1, usd / FULL_BAND_USD)
 }
 
 /** A level's distance from the price in percent, and its worth. */
@@ -63,7 +42,7 @@ export type LevelDistance = { percent: number; usd: number }
 
 /** The nearest large level above and below the price. The place of an order counts, not its sign. */
 export function nearestDistances(
-  book: Book,
+  book: Iterable<{ price: number; size: number }>,
   price: number,
 ): Record<'above' | 'below', LevelDistance | null> {
   const byPlace = Array.from(book, ({ price: at, size }) => ({
@@ -76,13 +55,4 @@ export function nearestDistances(
     return level ? { percent: (level.price / price - 1) * 100, usd: level.usd } : null
   }
   return { above: distance('short'), below: distance('long') }
-}
-
-function sumOnTheWay(values: number[]): number[] {
-  return values.map((_, step) =>
-    values.reduce(
-      (total, value, at) => total + value * Math.min(1, (step + 1) / (at + 1)) ** 2,
-      0,
-    ),
-  )
 }

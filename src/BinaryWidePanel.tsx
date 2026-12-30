@@ -46,7 +46,7 @@ const minuteFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute:
 const secondFormat = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' })
 const formatMinute = (time: number) => minuteFormat.format(time * 1000)
 const formatSecond = (time: number) => secondFormat.format(time * 1000)
-/** The line's own height is left empty above and below it: it gets the middle third. */
+/** So much of the line's own height is left empty above and below it: it gets the middle third. */
 const RANGE_MARGIN = 1
 /** The price axis shows whole dollars, unless everything in view is closer together than this. */
 const WHOLE_FROM_SPAN = 10
@@ -72,8 +72,10 @@ type BinaryView = {
   isCandlePinned: boolean
   /** Free space before the curve, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** The nearest liquidation level on each side is named at the chart's edge, and a band sums them up. */
+  /** The nearest liquidation level on each side is named at the chart's edge, and three bands show them. */
   hasEdgeLevels: boolean
+  /** Instead of `RANGE_MARGIN`. */
+  rangeMargin?: number
 }
 
 /** The live price stays in the middle; 15m has a longer past. */
@@ -90,6 +92,8 @@ const ZOOM_VIEW: BinaryView = {
   ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
+  // The line gets a quarter of the height.
+  rangeMargin: 1.5,
 }
 
 export function BinaryWidePanel(props: WidgetInstanceProps) {
@@ -189,7 +193,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  view: { past, ahead, isCandlePinned, leftGap, hasEdgeLevels },
+  view: { past, ahead, isCandlePinned, leftGap, hasEdgeLevels, rangeMargin = RANGE_MARGIN },
   start,
   referencePrice,
   range,
@@ -444,7 +448,7 @@ function BinaryChart({
             ...(leftGap && width > 0 && { left: leftGap * (width - axisWidth) }),
           }}
           tailSecs={ahead}
-          rangeMargin={RANGE_MARGIN}
+          rangeMargin={rangeMargin}
           onLayout={keepLayout}
           referenceLine={referenceLine}
           theme={colors.theme}
