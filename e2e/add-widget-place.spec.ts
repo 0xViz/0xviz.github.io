@@ -86,6 +86,14 @@ test('Market Times opens large enough for all its exchanges', async ({ page }) =
   expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
 })
 
+test('Notes and Market Times open at their smallest width', async ({ page }) => {
+  await open(page, [])
+  const notes = await add(page, 'Notes')
+  const times = await add(page, 'Market Times')
+  expect(notes.place).toEqual({ x: 0, y: 0, w: 5, h: 18 })
+  expect(times.place).toEqual({ x: 5, y: 0, w: 5, h: 18 })
+})
+
 test('Screen Lock keeps the workspace still', async ({ page }) => {
   await open(page, [{ i: 'notes-aaa111', x: 0, y: 0, w: 36, h: 36 }])
   await page.getByRole('button', { name: /lock/i }).click()
