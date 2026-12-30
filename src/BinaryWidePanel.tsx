@@ -88,8 +88,8 @@ type BinaryView = {
   hasHeaderRow?: boolean
   /** A band below everything shows how much of the round has passed. */
   hasRoundBand?: boolean
-  /** Only the line of the opening price, without its number. */
-  hidesOpenPrice?: boolean
+  /** The opening price leaves with the start of the round, instead of staying at the left edge. */
+  openPriceLeaves?: boolean
   /** Polymarket's price of Yes stands at the live price. */
   hasYesPrice?: boolean
   /** Instead of `RANGE_MARGIN`. */
@@ -114,7 +114,7 @@ const ZOOM_VIEW: BinaryView = {
   hasBands: true,
   hasHeaderRow: true,
   hasRoundBand: true,
-  hidesOpenPrice: true,
+  openPriceLeaves: true,
   hasYesPrice: true,
   // The line gets a fifth of the height, with 40 % free above and below it.
   rangeMargin: 2,
@@ -274,7 +274,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandlePinned, leftGap, hasBands, hidesOpenPrice, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandlePinned, leftGap, hasBands, openPriceLeaves, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -327,9 +327,17 @@ function BinaryChart({
       if (open) {
         const start = toX(latestStyle.current.roundStart)
         const isOut = start < pad.left
-        // Outside the round, unless the panel ends there.
-        const side = isOut ? 'none' : start < open.offsetWidth ? 'right' : 'left'
-        place(open, side, isOut ? 0 : start)
+        if (openPriceLeaves) {
+          // It goes out of the curve's left edge together with its line.
+          place(open, 'left', start)
+          const cut = Math.max(0, pad.left - (start - open.offsetWidth))
+          open.style.clipPath = cut > 0 ? `inset(-1rem -1rem -1rem ${cut}px)` : ''
+          if (isOut) open.style.visibility = 'hidden'
+        } else {
+          // Outside the round, unless the panel ends there.
+          const side = isOut ? 'none' : start < open.offsetWidth ? 'right' : 'left'
+          place(open, side, isOut ? 0 : start)
+        }
       }
       const end = endBadge.current
       if (!end) return
@@ -347,7 +355,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > limit)
       place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel, hasBands],
+    [onEndLabel, hasBands, openPriceLeaves],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
@@ -527,7 +535,7 @@ function BinaryChart({
           // Its arrows and glow have fixed colors that ignore the theme.
           momentum={false}
         />
-        {referencePrice !== undefined && !hidesOpenPrice && (
+        {referencePrice !== undefined && (
           <BinaryBadge ref={openBadge} word="Open" title="Opening price of this round">
             {formatPrice(referencePrice)}
           </BinaryBadge>

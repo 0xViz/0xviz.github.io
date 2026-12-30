@@ -114,8 +114,12 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   await expect(panel.locator('[data-poc]')).toHaveCount(0)
   answer()
   await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
-  // The line alone shows the opening price.
-  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
+  // The opening price leaves the chart with the start of the round, after 2¼ minutes at most.
+  const opening = panel.getByTitle('Opening price of this round', { exact: true })
+  await expect(opening).toContainText('50,000.0')
+  const passed = (Date.now() % ROUND_MS) / 1000
+  if (passed < 60) await expect(opening).toBeVisible()
+  else if (passed > 140) await expect(opening).toBeHidden()
   await expect(panel.locator('[data-poc]')).toBeVisible()
 })
 
