@@ -23,7 +23,7 @@ import {
   type RoundFeed,
 } from '@/lib/binaryRound'
 import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
-import { crosshairAt, type StripPainter } from '@/lib/binaryStripFrame'
+import { crosshairAt, valueAt, type ChartCrosshair, type StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
 import { cn } from '@/lib/utils'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
@@ -54,6 +54,10 @@ const WHOLE_FROM_SPAN = 10
 const MARK_REACH = { x: 12, y: 5 }
 /** Where the badges on the start and end line begin: a part of the chart's height, in pixels. */
 const BADGE_TOP = { part: 0.08, min: 8, max: 36 }
+/** The price and time at the line stand above those badges; a narrower chart has no room for them. */
+const READOUT = { top: 4, height: 18, minWidth: 300 }
+/** Moves Liveline's own readout out of the chart: it is there only while the pointer is. */
+const NO_TOOLTIP_Y = -100
 /** Between two badges, one above the other. */
 const BADGE_GAP = 2
 /** Between the live dot and its badge. */
@@ -201,7 +205,8 @@ function BinaryChart({
   const pointer = useRef<LevelPointer>(null)
   /** Pointer on the chart or a strip, from their left edge. */
   const pointerX = useRef<number | null>(null)
-  const pointerLine = useRef<HTMLDivElement>(null)
+  const line = useRef<HTMLDivElement>(null)
+  const readout = useRef<HTMLDivElement>(null)
   const stripPainters = useRef(new Set<StripPainter>())
   const addStripPainter = useCallback((paint: StripPainter) => {
     const painters = stripPainters.current
@@ -223,7 +228,8 @@ function BinaryChart({
   const latestStyle = useRef<BinaryChartStyle>(style)
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
-      const y = Math.min(BADGE_TOP.max, Math.max(BADGE_TOP.min, h * BADGE_TOP.part))
+      const top = w < READOUT.minWidth ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
+      const y = Math.max(top, Math.min(BADGE_TOP.max, h * BADGE_TOP.part))
       const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
         element.dataset.side = side
         element.style.visibility = 'visible'
@@ -252,21 +258,32 @@ function BinaryChart({
     },
     [onEndLabel],
   )
+  const is15m = windowSecs === ROUND_SECONDS
+  const { past, ahead } = shownTime(windowSecs)
+  const shownFrom = (points.at(-1)?.time ?? 0) - past
+  const shownPrices = [price, referencePrice ?? price]
+  for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
+  const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
+  const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
+  const formatValue = isWhole ? formatWhole : formatPrice
+  const formatTime = is15m ? formatMinute : formatSecond
+  const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime })
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
     placeBadges(next)
     const crosshair = crosshairAt(pointerX.current, next)
-    const line = pointerLine.current
-    if (line) {
-      line.style.opacity = String(crosshair?.opacity ?? 0)
-      if (crosshair) line.style.transform = `translateX(${crosshair.x - 0.5}px)`
+    if (line.current) {
+      line.current.style.visibility = crosshair ? 'visible' : 'hidden'
+      if (crosshair) line.current.style.transform = `translateX(${crosshair.x - 0.5}px)`
     }
+    if (readout.current) placeReadout(readout.current, next, crosshair, latestReadout.current)
     for (const paint of stripPainters.current) {
       paint(next, area.current?.offsetTop ?? 0, crosshair)
     }
   }, [placeBadges])
   useEffect(() => {
     latestStyle.current = style
+    latestReadout.current = { points, formatValue, formatTime }
   })
   useEffect(() => {
     const canvas = area.current?.querySelector<HTMLCanvasElement>('canvas:not([data-levels])')
@@ -313,13 +330,6 @@ function BinaryChart({
     () => (referencePrice === undefined ? undefined : { value: referencePrice }),
     [referencePrice],
   )
-  const is15m = windowSecs === ROUND_SECONDS
-  const { past, ahead } = shownTime(windowSecs)
-  const shownFrom = (points.at(-1)?.time ?? 0) - past
-  const shownPrices = [price, referencePrice ?? price]
-  for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
-  const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
-  const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
   /** Liveline only follows the pointer on its own chart; this tells it about the strips. */
   const tellLiveline = (type: 'mousemove' | 'mouseleave', clientX = 0) => {
     area.current
@@ -342,9 +352,9 @@ function BinaryChart({
     >
       {/* First, so that the badges and labels stay above it. */}
       <div
-        ref={pointerLine}
+        ref={line}
         data-pointer-line
-        className="pointer-events-none absolute inset-y-0 left-0 w-px bg-[repeating-linear-gradient(to_bottom,currentColor_0_2px,transparent_2px_5px)] text-foreground/60 opacity-0"
+        className="pointer-events-none absolute inset-y-0 left-0 invisible w-px bg-foreground/70"
       />
       <div
         ref={area}
@@ -390,11 +400,10 @@ function BinaryChart({
           referenceLine={referenceLine}
           theme={colors.theme}
           color={referencePrice !== undefined && price < referencePrice ? colors.down : colors.up}
-          formatValue={isWhole ? formatWhole : formatPrice}
-          formatTime={is15m ? formatMinute : formatSecond}
+          formatValue={formatValue}
+          formatTime={formatTime}
           badgeVariant="minimal"
-          // Above the badges on the start and end line.
-          tooltipY={4}
+          tooltipY={NO_TOOLTIP_Y}
           // Its arrows and glow have fixed colors that ignore the theme.
           momentum={false}
         />
@@ -403,6 +412,15 @@ function BinaryChart({
             {formatPrice(referencePrice)}
           </BinaryBadge>
         )}
+        <div
+          ref={readout}
+          data-line-readout
+          aria-hidden
+          className="pointer-events-none invisible absolute top-0 left-0 font-mono text-[13px]/4 whitespace-pre text-foreground [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]"
+        >
+          <span />
+          <span className="text-muted-foreground" />
+        </div>
         {hoveredMark && <MarkReadout mark={hoveredMark} />}
         <BinaryEndCountdown ref={endBadge} start={start} />
         {referencePrice !== undefined && (
@@ -469,6 +487,36 @@ function BinaryChart({
       )}
     </div>
   )
+}
+
+type ReadoutSource = {
+  points: FeedPoint[]
+  formatValue: (value: number) => string
+  formatTime: (time: number) => string
+}
+
+/** Writes the price and time at the line above it, inside the chart. */
+function placeReadout(
+  element: HTMLDivElement,
+  { w, pad }: LivelineLayout,
+  crosshair: ChartCrosshair | null,
+  { points, formatValue, formatTime }: ReadoutSource,
+) {
+  const value = crosshair && valueAt(points, crosshair.time)
+  if (!crosshair || value === null || w < READOUT.minWidth) {
+    element.style.visibility = 'hidden'
+    return
+  }
+  const texts = [formatValue(value), `  ·  ${formatTime(crosshair.time)}`]
+  texts.forEach((text, index) => {
+    const part = element.children[index]
+    // Runs every frame: most of them change nothing.
+    if (part.textContent !== text) part.textContent = text
+  })
+  const width = element.offsetWidth
+  const x = Math.max(pad.left + 4, Math.min(w - pad.right - width, crosshair.x - width / 2))
+  element.style.visibility = 'visible'
+  element.style.transform = `translate(${x}px, ${pad.top + READOUT.top}px)`
 }
 
 type HoveredMark = AggregatedLiquidationEvent & { x: number; y: number; width: number }

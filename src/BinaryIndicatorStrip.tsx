@@ -158,9 +158,6 @@ function paintStrip(
   drawDot(place(last)[0], last.value, 2.5)
   const value = crosshair && valueAt(points, crosshair.time)
   if (!crosshair || value === null) return
-  context.save()
-  context.globalAlpha = crosshair.opacity
   drawDot(crosshair.x, value, 3)
-  context.restore()
   readout(crosshair, [{ text: indicator.format(value), color: colors.text }])
 }

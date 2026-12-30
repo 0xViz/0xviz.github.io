@@ -189,26 +189,29 @@ test('a strip border can be dragged, and keeps its place', async ({ page }) => {
   expect(Math.abs((await strip.boundingBox())!.height - after.height)).toBeLessThan(2)
 })
 
-test('the pointer line runs through the chart and every strip', async ({ page }) => {
+test('the line follows the live price, and the pointer over the past', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
   await open(page)
   const panel = page.locator(`[data-grid-panel="${WIDE}"]`)
   const line = panel.locator('[data-pointer-line]')
   await expect(panel).toContainText('RSI 7')
-  await expect(line).toHaveCSS('opacity', '0')
+  const readout = panel.locator('[data-line-readout]')
+  await expect(line).toBeVisible()
+  await expect(readout).toContainText(/50,042.*\d\d:\d\d/)
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
   const last = (await panel.locator('[data-pane="aggregated-liquidations"]').boundingBox())!
+  const live = (await line.boundingBox())!
+  expect(live.x).toBeGreaterThan(chart.x + 100)
   for (const y of [chart.y + 60, last.y + 20]) {
     await page.mouse.move(chart.x + 90, y, { steps: 3 })
-    await expect(line).toHaveCSS('opacity', '1')
+    await expect.poll(async () => Math.abs((await line.boundingBox())!.x - chart.x - 90)).toBeLessThan(2)
     const box = (await line.boundingBox())!
-    expect(Math.abs(box.x - chart.x - 90)).toBeLessThan(2)
     expect(box.y).toBeLessThanOrEqual(chart.y + 1)
     expect(box.y + box.height).toBeGreaterThanOrEqual(last.y + last.height - 1)
   }
   await page.mouse.move(chart.x + 90, chart.y - 60)
-  await expect(line).toHaveCSS('opacity', '0')
+  await expect.poll(async () => Math.abs((await line.boundingBox())!.x - live.x)).toBeLessThan(3)
 })
 
 test('the first trade of a new round becomes the reference', async ({ page }) => {

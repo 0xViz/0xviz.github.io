@@ -55,7 +55,8 @@ const MARK_GAP = 1.5
 const REFERENCE_DASH = '4,4'
 const FAR_OPACITY = 0.3
 const NEAR_OPACITY = 0.05
-const MARKER_OPACITY = 0.5
+/** Fainter than the line at the live price, which is the one to read. */
+const MARKER_OPACITY = 0.3
 /** Strength of the curve before the round. */
 const PAST_OPACITY = 0.6
 const TIME_LEFT_OPACITY = 0.7
@@ -237,7 +238,7 @@ export function paintBinaryChart(
         drawRound(referenceY, layout)
         return
       }
-      // The panel draws the pointer's line itself, down through the strips.
+      // The panel draws this line itself, down through the strips.
       const isPointerLine = !dash && layout && pathStart.x === pathEndX && pathStart.y === layout.pad.top
       if (isPointerLine) return
       const isAxis = !dash && layout && pathStart.y === layout.h - layout.pad.bottom
