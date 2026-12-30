@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parsePolymarketQuote, parsePolymarketQuotesChannel, parsePolymarketTarget, parseUpMarket, polymarketQuotesChannel } from './polymarketQuotes.ts'
+import { parsePolymarketQuote, parsePolymarketQuotesChannel, parsePolymarketTarget, parsePolymarketVolume, parseUpMarket, polymarketQuotesChannel } from './polymarketQuotes.ts'
 
 const quote = (fields: object) => parsePolymarketQuote(JSON.stringify({ asset_id: '7', ...fields }), '7')
 const best = (best_bid: string, best_ask: string) => quote({ event_type: 'best_bid_ask', best_bid, best_ask })
@@ -45,4 +45,10 @@ test('the channel carries the token', () => {
 test('the target is the price at the start of the round', () => {
   assert.equal(parsePolymarketTarget([{ eventMetadata: { priceToBeat: 48156.19 } }]), 48156.19)
   for (const events of [[], [{}], [{ eventMetadata: null }], null]) assert.equal(parsePolymarketTarget(events), null)
+})
+
+test('the volume is a number of contracts, and unknown without a market', () => {
+  assert.equal(parsePolymarketVolume([{ volumeNum: 10278.4 }]), 10278.4)
+  assert.equal(parsePolymarketVolume([{ volumeNum: 0 }]), 0)
+  for (const markets of [[], [{}], [{ volumeNum: null }], null]) assert.equal(parsePolymarketVolume(markets), null)
 })

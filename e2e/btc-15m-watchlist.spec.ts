@@ -19,7 +19,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
     return route.fulfill({
       json: url.includes('/events')
         ? [{ eventMetadata: targetUrls.size > 1 && url !== [...targetUrls][0] ? { priceToBeat: 48156.19 } : null }]
-        : [{ outcomes: '["Up","Down"]', clobTokenIds: '["1","2"]', question: 'BTC' }],
+        : [{ outcomes: '["Up","Down"]', clobTokenIds: '["1","2"]', question: 'BTC', volumeNum: 10278.4 }],
     })
   })
   await page.routeWebSocket(/ws-subscriptions-clob\.polymarket\.com/, (socket) => {
@@ -46,7 +46,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
     socket.onMessage((message) => {
       if (!String(message).includes('bo_market_stats/5')) return
       socket.send(
-        JSON.stringify({ bo_market_stats: { market_id: 5, best_bid_price: '0.40', best_ask_price: '0.42' } }),
+        JSON.stringify({ bo_market_stats: { market_id: 5, best_bid_price: '0.40', best_ask_price: '0.42', lifetime_base_token_volume: 5 } }),
       )
     })
   })
@@ -69,6 +69,10 @@ test('lists the open markets of every exchange and moves on to the next round', 
   await page.routeWebSocket(/api\.hyperliquid\.xyz\/ws/, (socket) => {
     socket.onMessage((message) => {
       const { type, coin } = JSON.parse(String(message)).subscription ?? {}
+      if (type === 'activeAssetCtx') {
+        const data = { coin, ctx: { dayBaseVlm: '504.0' } }
+        return socket.send(JSON.stringify({ channel: 'activeSpotAssetCtx', data }))
+      }
       // `bbo` stays silent until the best price changes.
       if (type !== 'l2Book') return
       const isYes = String(coin).endsWith('0')
@@ -91,13 +95,14 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   const panel = page.locator(`[data-grid-panel="${ID}"]`)
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
-  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢–')
+  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢10.3K–')
   for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
-  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢$48,156')
+  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢10.3K$48,156')
   await expect(row('Polymarket').getByTitle('$48,156.19')).toBeVisible()
+  await expect(row('Polymarket').getByTitle('10,278 contracts')).toBeVisible()
   // The No bid of 43¢ is an offer of Yes at 57¢.
-  await expect(row('Outcome')).toContainText('56¢44¢2.0¢$48,189')
-  await expect(row('Lighter')).toContainText('––––')
+  await expect(row('Outcome')).toContainText('56¢44¢2.0¢504$48,189')
+  await expect(row('Lighter')).toContainText('–––––')
   await expect(row('Lighter')).toHaveAttribute('title', 'No open market for this round')
   await expect(panel.getByTitle('Time left in this round')).toHaveText(/^[45]:\d\d$/)
   await expect(row('Polymarket').getByRole('link')).toHaveAttribute(
@@ -107,7 +112,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   now += 301
   await page.clock.fastForward(301_000)
-  await expect(row('Lighter')).toContainText('41¢59¢2.0¢$48,301')
+  await expect(row('Lighter')).toContainText('41¢59¢2.0¢5$48,301')
   await expect(row('Outcome')).toContainText('56¢44¢')
   expect(errors).toEqual([])
 })

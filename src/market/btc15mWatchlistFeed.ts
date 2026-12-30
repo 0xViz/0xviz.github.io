@@ -10,9 +10,11 @@ import {
   fetchLighterTarget,
   HYPERLIQUID_SERIES,
   type BinaryQuote,
+  type BinaryVolume,
 } from '@/market/binaryMarkets'
 import {
   fetchPolymarketTarget,
+  fetchPolymarketVolume,
   fetchUpMarket,
   polymarketQuotesChannel,
   type PolymarketQuote,
@@ -23,6 +25,8 @@ const TICK_MS = 1_000
 const RETRY_MS = 5_000
 const MAX_RETRY_MS = 60_000
 const PUBLISH_MS = 250
+/** Polymarket's stream has no volume, so it is asked for. */
+const POLYMARKET_VOLUME_MS = 15_000
 
 export const WATCHLIST_ROWS = [
   { id: 'polymarket', name: 'Polymarket', detail: 'Chainlink' },
@@ -39,6 +43,8 @@ export type WatchlistReading = {
   quote: { bid: number; ask: number } | null
   /** BTC price Up has to reach. */
   target: number | null
+  /** Contracts traded on this market so far; each one pays $1 if it wins. */
+  volume: number | null
   live: boolean
   /** The exchange could not be asked for the market, or has none for this round. */
   isMissing: boolean
@@ -136,7 +142,7 @@ const emptySnapshot = (start: number): WatchlistSnapshot => ({
   rows: Object.fromEntries(
     WATCHLIST_ROWS.map(({ id }) => [
       id,
-      { quote: null, target: null, live: false, isMissing: false },
+      { quote: null, target: null, volume: null, live: false, isMissing: false },
     ]),
   ) as WatchlistSnapshot['rows'],
 })
@@ -145,6 +151,7 @@ let snapshot = emptySnapshot(0)
 let latest = snapshot
 let publishTimer: ReturnType<typeof setTimeout> | null = null
 let tickTimer: ReturnType<typeof setInterval> | null = null
+let polymarketVolumeAt = 0
 const listeners = new Set<() => void>()
 
 function publish() {
@@ -175,10 +182,13 @@ function follow(item: Venue, { channel, rowOf }: Found) {
     },
     onMessage: (message) => {
       if (message.type !== 'event') return
-      const quote = message.payload as PolymarketQuote | BinaryQuote
-      if (!('bid' in quote)) return
-      const row = rowOf('market' in quote ? quote.market : null)
-      if (row) update(row, { quote: { bid: quote.bid, ask: quote.ask } })
+      const payload = message.payload as PolymarketQuote | BinaryQuote | BinaryVolume
+      const row = rowOf('market' in payload ? payload.market : null)
+      if (!row) return
+      if ('bid' in payload) update(row, { quote: { bid: payload.bid, ask: payload.ask } })
+      if ('volume' in payload && payload.volume !== latest.rows[row].volume) {
+        update(row, { volume: payload.volume })
+      }
     },
   })
 }
@@ -207,6 +217,18 @@ function ask(item: Venue, start: number) {
   )
 }
 
+function askPolymarketVolume(start: number) {
+  polymarketVolumeAt = Date.now() + POLYMARKET_VOLUME_MS
+  fetchPolymarketVolume(start).then(
+    (volume) => {
+      if (volume === null || latest.start !== start || !tickTimer) return
+      update('polymarket', { volume })
+    },
+    // The last volume stays until the next answer.
+    () => undefined,
+  )
+}
+
 function tick() {
   const start = roundStart(Date.now() / 1000)
   if (latest.start !== start) {
@@ -215,8 +237,10 @@ function tick() {
       leave(item)
       Object.assign(item, { found: null, attempts: 0, askAt: 0 })
     }
+    polymarketVolumeAt = 0
     publish()
   }
+  if (Date.now() >= polymarketVolumeAt) askPolymarketVolume(start)
   for (const item of venues) {
     if (item.found && !item.leave) follow(item, item.found)
     if (!item.found?.isComplete && Date.now() >= item.askAt) ask(item, start)

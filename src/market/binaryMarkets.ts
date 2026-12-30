@@ -18,6 +18,9 @@ export type BinaryVenue = 'lighter' | 'hyperliquid'
 /** An empty side counts as 0 or 100, because nobody offers a better price than that. */
 export type BinaryQuote = { market: number; bid: number; ask: number }
 
+/** Contracts traded on a market so far; each one pays $1 if it wins. */
+export type BinaryVolume = { market: number; volume: number }
+
 /** One connection for all `markets` of a venue: Hyperliquid allows only a few per visitor. */
 export function binaryQuotesChannel(venue: BinaryVenue, markets: readonly number[]): string {
   return `${venue}.binary.${markets.join('-')}`
@@ -145,14 +148,21 @@ function parseMessage(data: unknown): Record<string, unknown> | null {
   }
 }
 
-export function parseLighterQuote(data: unknown): BinaryQuote | null {
+function toVolume(value: unknown): number | null {
+  const volume = Number(value ?? NaN)
+  return volume >= 0 ? volume : null
+}
+
+export function parseLighterQuote(data: unknown): (BinaryQuote & Partial<BinaryVolume>) | null {
   const stats = parseMessage(data)?.bo_market_stats as Record<string, unknown> | undefined
   if (typeof stats?.market_id !== 'number') return null
-  return toQuote(
+  const quote = toQuote(
     stats.market_id,
     Number(stats.best_bid_price || 0),
     Number(stats.best_ask_price || 1) || 1,
   )
+  const volume = toVolume(stats.lifetime_base_token_volume)
+  return quote && volume !== null ? { ...quote, volume } : quote
 }
 
 type Level = { px?: unknown } | null | undefined
@@ -193,6 +203,19 @@ export function createHyperliquidQuoteParser(): (data: unknown) => BinaryQuote |
   }
 }
 
+/**
+ * Every trade counts for Yes and for No with the same size, so only Yes is read. The volume is that
+ * of the last 24 hours, which is all of it: a market opens shortly before its round.
+ */
+export function parseHyperliquidVolume(data: unknown): BinaryVolume | null {
+  const message = parseMessage(data)
+  if (message?.channel !== 'activeSpotAssetCtx') return null
+  const { coin, ctx } = (message.data ?? {}) as { coin?: unknown; ctx?: { dayBaseVlm?: unknown } }
+  const market = Number(/^#(\d+)0$/.exec(String(coin))?.[1])
+  const volume = toVolume(ctx?.dayBaseVlm)
+  return Number.isNaN(market) || volume === null ? null : { market, volume }
+}
+
 export function createBinaryQuotesStream({
   venue,
   markets,
@@ -202,7 +225,8 @@ export function createBinaryQuotesStream({
   venue: BinaryVenue
   markets: readonly number[]
   createSocket?: (url: string) => WebSocket
-}): DirectStreamClient<BinaryQuote> {
+}): DirectStreamClient<BinaryQuote | BinaryVolume> {
+  const parseHyperliquidQuote = createHyperliquidQuoteParser()
   return new DirectStreamClient({
     ...options,
     source:
@@ -218,17 +242,21 @@ export function createBinaryQuotesStream({
         : {
             url: HYPERLIQUID_WS_URL,
             subscribeMessage: markets.flatMap((market) =>
-              [0, 1].flatMap((side) =>
-                ['l2Book', 'bbo'].map((type) =>
-                  JSON.stringify({
-                    method: 'subscribe',
-                    subscription: { type, coin: `#${market * 10 + side}` },
-                  }),
-                ),
+              [
+                ['l2Book', 0],
+                ['bbo', 0],
+                ['l2Book', 1],
+                ['bbo', 1],
+                ['activeAssetCtx', 0],
+              ].map(([type, side]) =>
+                JSON.stringify({
+                  method: 'subscribe',
+                  subscription: { type, coin: `#${market * 10 + Number(side)}` },
+                }),
               ),
             ),
             heartbeatMessage: JSON.stringify({ method: 'ping' }),
-            parse: createHyperliquidQuoteParser(),
+            parse: (data) => parseHyperliquidQuote(data) ?? parseHyperliquidVolume(data),
           },
   })
 }

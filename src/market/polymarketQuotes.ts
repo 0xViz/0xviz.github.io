@@ -138,3 +138,17 @@ export async function fetchPolymarketTarget(start: number): Promise<number | nul
     await getJson(`https://gamma-api.polymarket.com/events?slug=btc-updown-15m-${start}&at=${at}`),
   )
 }
+
+export function parsePolymarketVolume(markets: unknown): number | null {
+  const volume = Number((Array.isArray(markets) ? markets[0]?.volumeNum : null) ?? NaN)
+  return volume >= 0 ? volume : null
+}
+
+/** Contracts traded on the market of the round; Polymarket calls it dollars, but counts contracts. */
+export async function fetchPolymarketVolume(start: number): Promise<number | null> {
+  return parsePolymarketVolume(
+    await getJson(
+      `https://gamma-api.polymarket.com/markets?slug=btc-updown-15m-${start}&at=${Date.now()}`,
+    ),
+  )
+}
