@@ -1,11 +1,12 @@
 /** The 15-minute BTC markets the BTC 15m Watchlist lists and a BTC 15m Odds card can show. */
 
+/** `code` and `label` are the short names of the card. */
 export const BTC_15M_MARKETS = [
-  { id: 'polymarket', name: 'Polymarket', shortName: 'Poly', detail: 'Chainlink' },
-  { id: 'lighter', name: 'Lighter', shortName: 'Lighter', detail: 'Chainlink' },
-  { id: 'outfox-chainlink', name: 'Outfox', shortName: 'Outfox', detail: 'Hyperliquid · Chainlink' },
-  { id: 'outfox-perp', name: 'Outfox', shortName: 'Outfox', detail: 'Hyperliquid · BTC perp trades' },
-  { id: 'outcome-mark', name: 'Outcome', shortName: 'Outcome', detail: 'Hyperliquid · BTC mark price' },
+  { id: 'polymarket', name: 'Polymarket', detail: 'Chainlink', code: 'PM', label: 'Polymarket' },
+  { id: 'lighter', name: 'Lighter', detail: 'Chainlink', code: 'LT', label: 'Lighter' },
+  { id: 'outfox-chainlink', name: 'Outfox', detail: 'Hyperliquid · Chainlink', code: 'HL', label: 'HL Outfox · Chainlink' },
+  { id: 'outfox-perp', name: 'Outfox', detail: 'Hyperliquid · BTC perp trades', code: 'HL', label: 'HL Outfox · Perp trades' },
+  { id: 'outcome-mark', name: 'Outcome', detail: 'Hyperliquid · BTC mark price', code: 'HL', label: 'HL Outcome · Mark price' },
 ] as const
 
 export type Btc15mMarketId = (typeof BTC_15M_MARKETS)[number]['id']

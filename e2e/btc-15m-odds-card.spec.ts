@@ -111,17 +111,17 @@ test('shows the market chosen in the header, also after a reload', async ({ page
 
   const card = page.locator(`[data-grid-panel="${ID}"]`)
   const select = card.getByRole('button', { name: 'Market', exact: true })
-  await expect(select).toHaveText('Poly')
+  await expect(select).toHaveText('PM')
   await select.click()
   await expect(page.getByRole('menuitemradio')).toHaveCount(5)
-  await page.getByRole('menuitemradio', { name: 'Lighter · Chainlink' }).click()
-  await expect(card).toContainText('Up41¢Down59¢Lighter · Chainlink')
+  await page.getByRole('menuitemradio', { name: 'Lighter' }).click()
+  await expect(card).toContainText('Up41¢Down59¢Lighter')
   await expect(card.locator('svg path[fill=none]')).toHaveCount(1)
   await expect(card.getByTitle('Time left in this round')).toHaveText(/^[45]:\d\d$/)
 
   asked.clear()
   await page.reload()
-  await expect(select).toHaveText('Lighter')
+  await expect(select).toHaveText('LT')
   await expect(card).toContainText('Up41¢Down59¢')
   // Only the chosen market is read.
   expect([...asked].filter((host) => /polymarket|hyperliquid/.test(host))).toEqual([])

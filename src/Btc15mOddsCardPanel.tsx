@@ -15,10 +15,10 @@ import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 import { HeaderSelect } from '@/widgetSettings/HeaderSelect'
 
-const MARKET_OPTIONS = BTC_15M_MARKETS.map(({ id, name, shortName, detail }) => ({
+const MARKET_OPTIONS = BTC_15M_MARKETS.map(({ id, code, label }) => ({
   value: id,
-  label: `${name} · ${detail}`,
-  shortLabel: shortName,
+  label,
+  shortLabel: code,
 }))
 
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -41,7 +41,7 @@ export function Btc15mOddsCardPanel({ panelId }: WidgetInstanceProps) {
             <HeaderSelect
               id={`${panelId}-market`}
               aria-label="Market"
-              className="w-auto cursor-pointer"
+              className="w-[3.25rem] cursor-pointer"
               value={market}
               placeholder="Market"
               options={MARKET_OPTIONS}
@@ -88,8 +88,8 @@ function Odds({
   const [pointed, setPointed] = useState<TrendPoint | null>(null)
   // The pointer can rest on the line while the next round starts.
   const hovered = pointed && pointed.time >= start ? pointed : null
-  const { name: exchange, detail } = BTC_15M_MARKETS.find(({ id }) => id === market)!
-  const name = odds.name ?? `${exchange} · ${detail}`
+  const { name: exchange, label } = BTC_15M_MARKETS.find(({ id }) => id === market)!
+  const name = odds.name ?? label
   const shownUp = hovered?.value ?? up
   const shown = shownUp === null ? null : formatOdds(shownUp)
   return (
