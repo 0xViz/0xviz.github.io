@@ -1,5 +1,5 @@
 /**
- * Round markings and two-colored paint for the Liveline chart of the 15min Binary Wide widget.
+ * Round markings and two-colored paint for the Liveline chart of the 15min Binary Wide and 15min Binary Zoom widgets.
  *
  * Liveline draws one color and has no hook for more. So the calls it makes on its own canvas
  * context are adjusted as they happen: its reference line is replaced by the opening price
@@ -26,7 +26,9 @@ export type BinaryChartStyle = {
   /** Epoch seconds. */
   roundStart: number
   roundEnd: number
-  /** The round as a hollow candle on its end line; it opens at the reference line. */
+  /** The candle always stands at the right edge, not on the end line. */
+  isCandlePinned: boolean
+  /** The round as a hollow candle; it opens at the reference line. */
   candle: { price: number; high: number; low: number } | null
   /** Marks at their real time and price, and on the candle; sized like the ones of the BTC Perpetual chart. */
   liquidations: readonly AggregatedLiquidationEvent[]
@@ -43,6 +45,8 @@ const CANDLE_WIDTH = 22
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
 const CANDLE_REACH = 17
+/** Between a pinned candle's reach and the price axis. */
+const PINNED_GAP = 4
 /** Only the live dot is drawn with this radius. */
 const DOT_RADIUS = 6.5
 /** Part of the way to the live price per frame, close to how Liveline moves its dot. */
@@ -60,6 +64,17 @@ const MARKER_OPACITY = 0.3
 /** Strength of the curve before the round. */
 const PAST_OPACITY = 0.6
 const TIME_LEFT_OPACITY = 0.7
+
+/** Middle of the round's candle; `null` while its end line is out of view. */
+export function candleXAt(
+  { w, pad, toX }: Pick<LivelineLayout, 'w' | 'pad' | 'toX'>,
+  { roundEnd, isCandlePinned }: Pick<BinaryChartStyle, 'roundEnd' | 'isCandlePinned'>,
+): number | null {
+  const right = w - pad.right
+  if (isCandlePinned) return right - PINNED_GAP - CANDLE_REACH
+  const x = toX(roundEnd)
+  return x >= pad.left && x <= right ? x : null
+}
 
 export function paintBinaryChart(
   canvas: HTMLCanvasElement,
@@ -104,9 +119,11 @@ export function paintBinaryChart(
     const priceY = layout.toY(candlePrice)
     const top = Math.min(openY, priceY)
     const height = Math.max(1, Math.abs(openY - priceY))
-    const highY = Math.min(top, layout.toY(candle.high))
-    const lowY = Math.max(top + height, layout.toY(candle.low))
-    // Takes the place of the dotted end line.
+    // A short window may not reach the highest and lowest price of the round.
+    const { pad, h } = layout
+    const highY = Math.min(top, Math.max(pad.top, layout.toY(candle.high)))
+    const lowY = Math.max(top + height, Math.min(h - pad.bottom, layout.toY(candle.low)))
+    // Takes the place of the dotted lines.
     native.clearRect.call(context, x - CANDLE_WIDTH / 2, highY - 2, CANDLE_WIDTH, lowY - highY + 4)
     context.strokeStyle = priceY <= openY ? up : down
     context.lineWidth = 1.5
@@ -175,7 +192,7 @@ export function paintBinaryChart(
   }
 
   const drawRound = (y: number, layout: LivelineLayout) => {
-    const { text, roundStart, roundEnd, continuesBelow } = readStyle()
+    const { text, roundStart, roundEnd, continuesBelow, isCandlePinned } = readStyle()
     const left = layout.pad.left
     const right = layout.w - layout.pad.right
     const endX = layout.toX(roundEnd)
@@ -191,7 +208,9 @@ export function paintBinaryChart(
     native.setLineDash.call(context, [])
     context.lineWidth = 1.5
     const from = Math.max(left, startX)
-    const to = Math.min(right, endX)
+    const x = candleXAt(layout, readStyle())
+    // On to a pinned candle, which opens at this price.
+    const to = isCandlePinned && x !== null ? x : Math.min(right, endX)
     // Solid until now, dotted until the end. Liveline's time axis follows the local clock too.
     const now = Math.min(to, Math.max(from, layout.toX(Date.now() / 1000)))
     context.strokeStyle = text
@@ -202,7 +221,7 @@ export function paintBinaryChart(
       line(now, y, to, y)
     }
     native.setLineDash.call(context, [])
-    if (endX >= left && endX <= right) drawCandle(endX, y, layout)
+    if (x !== null) drawCandle(x, y, layout)
     context.restore()
   }
 

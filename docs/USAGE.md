@@ -4,7 +4,7 @@ Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everythin
 
 ## Build your workspace
 
-- **Add a panel:** the **Add widget** button at the top right. There are twelve widgets: **Notes**, **Market Times**, **Stat Card**, **BTC 15m Odds**, **BTC 15m Watchlist**, **BTC 15m Cheapest Pair**, **BTC 15m Up vs Down**, **BTC 15m Orderbook**, **15min Countdown**, **15min Binary Wide**, **Perp Chart** and **Widget Button**. Each one can be added as often as you like.
+- **Add a panel:** the **Add widget** button at the top right. There are thirteen widgets: **Notes**, **Market Times**, **Stat Card**, **BTC 15m Odds**, **BTC 15m Watchlist**, **BTC 15m Cheapest Pair**, **BTC 15m Up vs Down**, **BTC 15m Orderbook**, **15min Countdown**, **15min Binary Wide**, **15min Binary Zoom**, **Perp Chart** and **Widget Button**. Each one can be added as often as you like.
 - **Add from the canvas:** **Widget Button** is a small button you drag to any place. Click it for a gallery with a drawing of every widget; the one you choose opens in the closest free place. Type to search, use the arrow keys and Enter, or hold Shift to add several. Right-click the button to move or remove it.
 - **Move or resize:** drag the panel's header or edges. Without dragging: right-click the header and choose **Move or resize**.
 - **Fill the screen:** double-click the header. Double-click again to go back, also below the widgets that were on top of it.
@@ -16,6 +16,8 @@ Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everythin
 ## Follow a 15-minute round
 
 **15min Binary Wide** shows the BTC price against the opening price of the current 15-minute round, and the time left. Choose the exchange in its header: Binance (BN) or Hyperliquid (HL). The liquidations are always those of Binance. Hyperliquid gives no past trades, so on the first visit the line starts with one point per minute and gets finer while the widget is open; a reload keeps that detail. The solid line at the live price shows the price and every strip's value now; point anywhere on the past, in the chart or the strips below it, and it shows that moment instead. Its header also has the interval, **Indicators**, **Chart settings** and **Chart note** of a Perp Chart. Double-click a strip below the chart, or the liquidation levels at the price axis, for its settings; drag the top border of a strip to resize it.
+
+**15min Binary Zoom** is the same widget closer to the live price, with one fixed time window: the last 3 minutes, and 2 minutes ahead. The candle of the current 15-minute round always stands at the right edge.
 
 ## Use the chart
 

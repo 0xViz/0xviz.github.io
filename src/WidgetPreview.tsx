@@ -20,6 +20,14 @@ const PREVIEWS: Record<string, ReactNode> = {
       <circle cx={60} cy={18} r={3} className="fill-up" />
     </>
   ),
+  'binary-zoom-15m': (
+    <>
+      <path d="M4 32H104" strokeDasharray="3 3" className="fill-none stroke-muted-foreground" />
+      <path d="M4 42 18 36 30 44 44 28 56 32 70 18" strokeWidth={1.5} className="fill-none stroke-up" />
+      <circle cx={70} cy={18} r={3} className="fill-up" />
+      <path d="M104 10V18M104 32V44M98 18H110V32H98Z" strokeWidth={1.5} className="fill-none stroke-up" />
+    </>
+  ),
   'polymarket-odds-card': (
     <g textAnchor="middle" fontWeight={500}>
       <text x={30} y={31} fontSize={18} className="fill-up">62¢</text>

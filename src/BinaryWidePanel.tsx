@@ -13,7 +13,7 @@ import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import { candleXAt, paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
 import {
   currentReference,
   fillGaps,
@@ -64,13 +64,38 @@ const BADGE_GAP = 2
 const DOT_BADGE_GAP = 9
 const AXIS_WIDTH = { whole: 66, decimal: 80 }
 
-/** Seconds before and after the live price, which stays in the middle; 15m has a longer past. */
-function shownTime(windowSecs: number): { past: number; ahead: number } {
-  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs }
-  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS }
+type BinaryView = {
+  /** Seconds before and after the live price. */
+  past: number
+  ahead: number
+  /** The candle of the round stands at the right edge, not on the end line. */
+  isCandlePinned: boolean
 }
 
-export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps) {
+/** The live price stays in the middle; 15m has a longer past. */
+function wideView(windowSecs: number): BinaryView {
+  const isCandlePinned = false
+  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, isCandlePinned }
+  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, isCandlePinned }
+}
+
+const ZOOM_VIEW: BinaryView = { past: 3 * 60, ahead: 2 * 60, isCandlePinned: true }
+
+export function BinaryWidePanel(props: WidgetInstanceProps) {
+  const { windowSecs } = usePanelSetting(binaryWideSettingsStore, props.panelId)
+  return <BinaryRoundPanel {...props} view={wideView(windowSecs)} />
+}
+
+/** 15min Binary Wide with one fixed time window, close to the live price. */
+export function BinaryZoomPanel(props: WidgetInstanceProps) {
+  return <BinaryRoundPanel {...props} view={ZOOM_VIEW} />
+}
+
+function BinaryRoundPanel({
+  panelId,
+  headerSettings,
+  view,
+}: WidgetInstanceProps & { view: BinaryView }) {
   const { exchange, windowSecs } = usePanelSetting(binaryWideSettingsStore, panelId)
   const { feed, connection } = useBinaryRound(exchange)
   const indicators = useBinaryWideIndicators({
@@ -129,7 +154,7 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
         key={exchange}
         points={points}
         price={price}
-        windowSecs={windowSecs}
+        view={view}
         start={start}
         referencePrice={reference?.price}
         range={feed.range?.start === start ? feed.range : null}
@@ -153,7 +178,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  windowSecs,
+  view: { past, ahead, isCandlePinned },
   start,
   referencePrice,
   range,
@@ -165,7 +190,7 @@ function BinaryChart({
   panelId: string
   points: FeedPoint[]
   price: number
-  windowSecs: number
+  view: BinaryView
   /** Start of the round being traded. */
   start: number
   referencePrice: number | undefined
@@ -218,6 +243,7 @@ function BinaryChart({
   const style = {
     ...colors,
     roundStart: start, roundEnd: start + ROUND_SECONDS,
+    isCandlePinned,
     candle: range ? { price, high: range.high, low: range.low } : null,
     liquidations,
     liquidationAnchor: marks?.minNotionalUsd ?? 0,
@@ -258,15 +284,13 @@ function BinaryChart({
     },
     [onEndLabel],
   )
-  const is15m = windowSecs === ROUND_SECONDS
-  const { past, ahead } = shownTime(windowSecs)
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
   for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
   const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
   const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
   const formatValue = isWhole ? formatWhole : formatPrice
-  const formatTime = is15m ? formatMinute : formatSecond
+  const formatTime = past > 5 * 60 ? formatMinute : formatSecond
   const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime })
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
@@ -365,7 +389,7 @@ function BinaryChart({
           const { left, top } = currentTarget.getBoundingClientRect()
           pointer.current = { x: clientX - left, y: clientY - top }
           setHoveredMark(
-            markAt(liquidations, layout.current, pointer.current, start, Boolean(style.candle)),
+            markAt(liquidations, layout.current, pointer.current, style),
           )
         }}
         onDoubleClick={() => {
@@ -526,18 +550,18 @@ function markAt(
   liquidations: readonly AggregatedLiquidationEvent[],
   layout: LivelineLayout | null,
   pointer: { x: number; y: number },
-  start: number,
-  hasCandle: boolean,
+  style: BinaryChartStyle,
 ): HoveredMark | null {
   if (!layout) return null
+  const candleX = style.candle && candleXAt(layout, style)
   let nearest: HoveredMark | null = null
   let shortest = Infinity
   for (const event of liquidations) {
     const time = event.tradeTime / 1000
     const y = layout.toY(event.price)
     const places = [layout.toX(time)]
-    if (hasCandle && time >= start && time < start + ROUND_SECONDS) {
-      places.push(layout.toX(start + ROUND_SECONDS))
+    if (candleX !== null && time >= style.roundStart && time < style.roundEnd) {
+      places.push(candleX)
     }
     for (const x of places) {
       const away = { x: Math.abs(x - pointer.x), y: Math.abs(y - pointer.y) }
