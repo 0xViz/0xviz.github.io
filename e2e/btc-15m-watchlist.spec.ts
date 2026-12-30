@@ -11,13 +11,17 @@ test('lists the open markets of every exchange and moves on to the next round', 
   await page.clock.install({ time: now * 1000 })
   const round = () => (now < start + ROUND ? 0 : 1)
 
-  await page.route(/gamma-api\.polymarket\.com/, (route) =>
-    route.fulfill({
-      json: route.request().url().includes('/events')
-        ? [{ eventMetadata: { priceToBeat: 48156.19 } }]
+  // Polymarket's servers repeat the first answer for an address, which has no target yet.
+  const targetUrls = new Set<string>()
+  await page.route(/gamma-api\.polymarket\.com/, (route) => {
+    const url = route.request().url()
+    if (url.includes('/events')) targetUrls.add(url)
+    return route.fulfill({
+      json: url.includes('/events')
+        ? [{ eventMetadata: targetUrls.size > 1 && url !== [...targetUrls][0] ? { priceToBeat: 48156.19 } : null }]
         : [{ outcomes: '["Up","Down"]', clobTokenIds: '["1","2"]', question: 'BTC' }],
-    }),
-  )
+    })
+  })
   await page.routeWebSocket(/ws-subscriptions-clob\.polymarket\.com/, (socket) => {
     socket.onMessage((message) => {
       if (message === 'PING') return socket.send('PONG')
@@ -86,6 +90,8 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   const panel = page.locator(`[data-grid-panel="${ID}"]`)
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
+  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢–')
+  for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
   await expect(row('Polymarket')).toContainText('63¢37¢2.0¢$48,156.19')
   // The No bid of 43¢ is an offer of Yes at 57¢.
   await expect(row('Outcome')).toContainText('56¢44¢2.0¢$48,189')

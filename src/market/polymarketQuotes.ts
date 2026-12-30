@@ -125,9 +125,16 @@ export function parsePolymarketTarget(events: unknown): number | null {
   return price > 0 ? price : null
 }
 
-/** The Chainlink price at `start`, which Up has to reach; `null` until Polymarket has it. */
+/** Polymarket's servers keep an answer for 5 minutes, also one without the target. */
+const TARGET_CACHE_MS = 15_000
+
+/**
+ * The Chainlink price at `start`, which Up has to reach; `null` until Polymarket has it, about a
+ * minute into the round. `at` only makes the address new, so that an older answer is not repeated.
+ */
 export async function fetchPolymarketTarget(start: number): Promise<number | null> {
+  const at = Math.floor(Date.now() / TARGET_CACHE_MS)
   return parsePolymarketTarget(
-    await getJson(`https://gamma-api.polymarket.com/events?slug=btc-updown-15m-${start}`),
+    await getJson(`https://gamma-api.polymarket.com/events?slug=btc-updown-15m-${start}&at=${at}`),
   )
 }
