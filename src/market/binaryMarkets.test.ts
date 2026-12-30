@@ -5,6 +5,7 @@ import {
   createHyperliquidQuoteParser,
   parseBinaryQuotesChannel,
   parseHyperliquidMarkets,
+  parseHyperliquidVolume,
   parseLighterMarket,
   parseLighterQuote,
   parseLighterTarget,
@@ -78,7 +79,20 @@ test('Lighter: market, target and prices', () => {
     parseLighterQuote(JSON.stringify({ bo_market_stats: { market_id: 5, best_bid_price, best_ask_price } }))
   assert.deepEqual(stats('0.25', '0.5'), { market: 5, bid: 25, ask: 50 })
   assert.deepEqual(stats('', ''), { market: 5, bid: 0, ask: 100 })
+  const traded = { market_id: 5, best_bid_price: '0.25', best_ask_price: '0.5', lifetime_base_token_volume: 12.5 }
+  assert.deepEqual(parseLighterQuote(JSON.stringify({ bo_market_stats: traded })), { market: 5, bid: 25, ask: 50, volume: 12.5 })
   assert.equal(parseLighterQuote('{"type":"pong"}'), null)
+})
+
+test('Hyperliquid volume counts every trade once', () => {
+  const read = (coin: string, dayBaseVlm?: string) =>
+    parseHyperliquidVolume(JSON.stringify({ channel: 'activeSpotAssetCtx', data: { coin, ctx: { dayBaseVlm } } }))
+  assert.deepEqual(read('#938510', '504.0'), { market: 93851, volume: 504 })
+  assert.deepEqual(read('#70', '0'), { market: 7, volume: 0 })
+  assert.equal(read('#71', '504.0'), null)
+  assert.equal(read('#70'), null)
+  assert.equal(read('BTC', '1'), null)
+  assert.equal(parseHyperliquidVolume('{"channel":"pong"}'), null)
 })
 
 test('the channel carries the venue and its markets', () => {

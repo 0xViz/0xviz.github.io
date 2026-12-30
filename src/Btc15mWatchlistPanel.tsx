@@ -34,6 +34,10 @@ const MARKET_URLS: Record<WatchlistRowId, (start: number) => string> = {
 }
 
 const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const volumeFormat = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+})
 const exactTargetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
 /** The 15-minute BTC markets that are open now, one row each, with the time left in the header. */
@@ -66,6 +70,12 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
               <TableHead className="text-right">Up</TableHead>
               <TableHead className="text-right">Down</TableHead>
               <TableHead className="hidden text-right @min-[300px]:table-cell">Spread</TableHead>
+              <TableHead
+                title="Contracts traded on this market. Each one pays $1 if it wins."
+                className="hidden text-right @min-[350px]:table-cell"
+              >
+                Vol
+              </TableHead>
               <TableHead className="hidden text-right @min-[240px]:table-cell">Target</TableHead>
             </TableRow>
           </TableHeader>
@@ -112,7 +122,7 @@ function WatchlistRow({
   url: string
   reading: WatchlistReading
 }) {
-  const { quote, target, live } = reading
+  const { quote, target, volume, live } = reading
   const spread = quote && quote.ask - quote.bid
   const odds =
     quote && quote.ask - quote.bid <= MAX_SPREAD ? formatOdds((quote.bid + quote.ask) / 2) : null
@@ -139,6 +149,12 @@ function WatchlistRow({
       <TableCell className="text-right font-semibold text-down">{odds?.down ?? '–'}</TableCell>
       <TableCell className="hidden text-right text-muted-foreground @min-[300px]:table-cell">
         {spread === null ? '–' : `${spread.toFixed(1)}¢`}
+      </TableCell>
+      <TableCell
+        title={volume === null ? undefined : `${targetFormat.format(volume)} contracts`}
+        className="hidden text-right text-muted-foreground @min-[350px]:table-cell"
+      >
+        {volume === null ? '–' : volumeFormat.format(volume)}
       </TableCell>
       <TableCell
         title={target === null ? undefined : `$${exactTargetFormat.format(target)}`}

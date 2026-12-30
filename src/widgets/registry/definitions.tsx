@@ -114,7 +114,7 @@ export const WIDGET_REGISTRY = [
   {
     id: 'btc-15m-watchlist',
     title: 'BTC 15m Watchlist',
-    description: 'Polymarket, Lighter, Hyperliquid · Up and Down price, target',
+    description: 'Polymarket, Lighter, Hyperliquid · Up and Down price, volume, target',
     component: Btc15mWatchlistPanel,
     hideHeaderTitle: true,
     headerSlot: true,
