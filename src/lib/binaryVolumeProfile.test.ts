@@ -24,7 +24,7 @@ test('the profile counts the last candles, the one of the round included', () =>
 
 test('without candles there is no point of control', () => {
   assert.equal(binaryVolumeProfile([], START, 16).pocPrice, null)
-  assert.equal(profileMinutes(16), 240)
+  assert.equal(profileMinutes(16), 241)
 })
 
 test('the profile waits for its candles', () => {

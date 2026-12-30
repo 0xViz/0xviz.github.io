@@ -13,8 +13,8 @@ export const PROFILE_CANDLES = { min: 1, max: 96, default: 16 }
 const ROW_COUNT = 120
 const TICK_SIZE = 0.1
 
-/** How many one-minute candles `candles` candles are made of. */
-export const profileMinutes = (candles: number) => (candles * ROUND_SECONDS) / 60
+/** How many one-minute candles `candles` candles need: the one before them has the first opening price. */
+export const profileMinutes = (candles: number) => (candles * ROUND_SECONDS) / 60 + 1
 
 /** Whether the one-minute candles reach back to the first of `candles` candles, give or take one. */
 export function hasProfileMinutes(

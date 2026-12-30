@@ -50,8 +50,6 @@ const priceFormat = new Intl.NumberFormat('en-US', {
 const formatPrice = (value: number) => priceFormat.format(value)
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const formatWhole = (value: number) => wholeFormat.format(value)
-/** Finished rounds left of the candle at the live price. */
-const PAST_CANDLES = 15
 
 /** Close to the opening price two digits would only say −0.00%. */
 const formatDistance = (percent: number) =>
@@ -272,7 +270,8 @@ function BinaryChart({
   onLiveX: (x: number) => void
   colors: BinaryChartColors
 }) {
-  const { strips, marks, levels, volumeProfile, liquidations: bars, setEditing } = indicators
+  const { strips, marks, levels, volumeProfile, candleCount, liquidations: bars, setEditing } =
+    indicators
   const recent = useBinaryLiquidations(marks?.minNotionalUsd ?? null)
   const liquidations = useMemo(
     () => (marks ? recent.filter(({ side }) => liquidationEventMarkSideVisible(side, marks)) : []),
@@ -317,8 +316,9 @@ function BinaryChart({
     }
   }, [])
   const pastCandles = useMemo(
-    () => (isCandleLive ? pastRoundCandles(minutes, start, PAST_CANDLES) : []),
-    [isCandleLive, minutes, start],
+    // The one at the live price counts too.
+    () => (isCandleLive ? pastRoundCandles(minutes, start, candleCount - 1) : []),
+    [isCandleLive, minutes, start, candleCount],
   )
   const style = {
     ...colors,
@@ -513,6 +513,7 @@ function BinaryChart({
         data-pane="candle"
         className="@container relative min-h-0 flex-1 overflow-hidden"
         data-reference-price={referencePrice}
+        data-candles={isCandleLive ? pastCandles.length + 1 : undefined}
         onPointerMove={({ currentTarget, clientX, clientY }) => {
           const { left, top } = currentTarget.getBoundingClientRect()
           pointer.current = { x: clientX - left, y: clientY - top }
