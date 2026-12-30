@@ -4,6 +4,7 @@ import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
   resolvePanelInstance,
+  type NewPanelPlace,
 } from './panels'
 import { COLS, type NarrowBreakpoint } from './breakpoints'
 import { placeClone } from './lib/clonePanel'
@@ -227,15 +228,15 @@ function mapNarrowLayouts(
   return { ...(md && { md: change(md, 'md') }), ...(sm && { sm: change(sm, 'sm') }) }
 }
 
-/** Adds a new panel in the first free place from row `fromY` down; without it below everything. */
+/** Adds a new panel in the first free place from a row down or closest to a panel; else below everything. */
 export function appendPanel(
   state: WorkspaceState,
   instanceId: string,
-  fromY?: number,
+  from?: NewPanelPlace,
 ): WorkspaceState | null {
   // Preserved (unresolvable) items stay in the payload and keep their place.
   const lg = [...(state.layouts.lg ?? []), ...state.preservedLayout]
-  const item = createLayoutItem(instanceId, lg, fromY)
+  const item = createLayoutItem(instanceId, lg, from)
   if (!item) return null
   return workspaceStorage.patch(
     [...state.activePanels, instanceId],

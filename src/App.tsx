@@ -55,6 +55,7 @@ import {
   type WidgetDefinition,
 } from '@/widgets/registry'
 import { WidgetSettingsProvider } from './context/WidgetSettingsContext'
+import { AddWidgetContext } from './context/addWidgetContextValue'
 import { WorkspaceScopeProvider } from './context/WorkspaceScopeContext'
 import { shellButtonClass } from './shellButtonClass'
 import { AboutMenu } from './AboutMenu'
@@ -526,7 +527,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const [openedPanel, setOpenedPanel] = useState<{ id: string } | null>(null)
 
   const handleAddPanel = useCallback(
-    (templateId: string) => {
+    (templateId: string, nearPanelId?: string) => {
       const instance = createPanelInstance(templateId)
       if (!instance) return
       // From the visible part of the workspace down. A narrow window shows a layout of its own,
@@ -538,7 +539,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         const next = updateWorkspaceState(
           prev,
           prev.activeWorkspaceId,
-          (state) => appendPanel(state, instance.id, fromY) ?? state,
+          (state) => {
+            const near =
+              fromY === undefined
+                ? undefined
+                : state.layouts.lg?.find((item) => item.i === nearPanelId)
+            return appendPanel(state, instance.id, near ?? fromY) ?? state
+          },
         )
         if (next === prev) return prev
         trySaveWorkspaces(next)
@@ -755,6 +762,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   return (
     <WidgetSettingsProvider>
     <WorkspaceScopeProvider workspaceId={activeWorkspaceId}>
+    <AddWidgetContext value={handleAddPanel}>
     <div className="flex h-screen min-h-screen flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 md:flex-nowrap">
         <div className="flex min-w-0 grow shrink basis-auto items-center gap-2">
@@ -812,6 +820,43 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                 {visiblePanels.map((panel) => {
                   const definition = getWidgetDefinitionForInstance(panel.id)
                   if (!definition) return null
+
+                  if (definition.bare) {
+                    return (
+                      <div
+                        key={panel.id}
+                        data-grid-panel={panel.id}
+                        className={cn(
+                          'panel-bare flex scroll-my-2 items-center justify-center rounded-md',
+                          arranging?.panelId === panel.id && 'ring-2 ring-ring',
+                        )}
+                        // Above every panel, so one it lies on never hides it.
+                        style={{ zIndex: visiblePanels.length + panelZIndex(panel.id) }}
+                        onContextMenu={(event) => {
+                          if (!event.currentTarget.contains(event.target as Element)) return
+                          event.preventDefault()
+                          setHeaderMenu({ panelId: panel.id, x: event.clientX, y: event.clientY })
+                        }}
+                      >
+                        <PanelWidgetBody
+                          component={definition.component}
+                          panelId={panel.id}
+                          headerSettings={definition.headerSettings}
+                        />
+                        {/* For the keyboard: on the widget itself while focused. */}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon-sm"
+                          className="panel-arrange panel-controls pointer-events-none absolute opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                          aria-label={`Move ${panel.title}`}
+                          onClick={() => handleStartArranging(panel.id)}
+                        >
+                          <MoveIcon />
+                        </Button>
+                      </div>
+                    )
+                  }
 
                   return (
                   <Card
@@ -972,6 +1017,14 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
           place={headerMenu}
           onClose={() => setHeaderMenu(null)}
           onArrange={handleStartArranging}
+          onRemove={
+            getWidgetDefinitionForInstance(headerMenu.panelId)?.bare
+              ? (panelId) => {
+                  focusAfterClosing(panelId)
+                  handleRemovePanel(panelId)
+                }
+              : undefined
+          }
         />
       )}
       {arranging && (
@@ -985,6 +1038,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         />
       )}
     </div>
+    </AddWidgetContext>
     </WorkspaceScopeProvider>
     </WidgetSettingsProvider>
   )

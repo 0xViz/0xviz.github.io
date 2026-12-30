@@ -27,3 +27,31 @@ export function firstFreePlace(
   }
   return { x: firstX, y: end }
 }
+
+/**
+ * The free place closest to `near`. Of equally close ones the one level with it, then the one
+ * whose left edge is closer, which is the one to its right. A column is about two rows wide.
+ */
+export function nearestFreePlace(
+  layout: Layout,
+  { w, h }: Size,
+  cols: number,
+  near: Place & Size,
+): Place {
+  const end = layout.reduce((max, item) => Math.max(max, item.y + item.h), near.y + near.h)
+  let best: Place = { x: 0, y: end }
+  let bestScore = [Infinity]
+  for (let y = 0; y <= end; y += 1) {
+    for (let x = 0; x <= Math.max(0, cols - w); x += 1) {
+      const dx = Math.max(0, near.x - (x + w), x - (near.x + near.w))
+      const dy = Math.max(0, near.y - (y + h), y - (near.y + near.h))
+      const score = [Math.hypot(dx * 2, dy), Math.abs(y - near.y), Math.abs(x - near.x), -x]
+      const differs = score.findIndex((value, index) => value !== bestScore[index])
+      if (differs === -1 || score[differs] >= (bestScore[differs] ?? Infinity)) continue
+      if (layout.some((item) => overlaps({ x, y, w, h }, item))) continue
+      best = { x, y }
+      bestScore = score
+    }
+  }
+  return best
+}

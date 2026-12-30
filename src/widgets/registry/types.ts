@@ -25,6 +25,9 @@ export type WidgetDataMetadata =
 
 export type WidgetStateScope = 'instance' | 'workspace'
 
+/** Group in the widget gallery. */
+export type WidgetCategory = 'charts' | 'btc-15m' | 'general'
+
 export type WidgetInstanceProps = {
   panelId: string
   headerSettings: WidgetSettingsFields
@@ -44,6 +47,13 @@ export type WidgetDefinition = {
    * (`panelHeaderSlotId`). Wrap its controls in `.panel-controls`; the rest drags the panel.
    */
   headerSlot?: boolean
+  /** Group in the widget gallery; `general` when it is missing. */
+  category?: WidgetCategory
+  /**
+   * Render the body alone, without panel, header or resize edges. The body brings its own
+   * `.panel-drag-handle`, stays above the panels and is not offered in the widget gallery.
+   */
+  bare?: boolean
   component: ComponentType<WidgetInstanceProps>
   /** Place on the first visit and minimum size. */
   grid: WidgetGrid
