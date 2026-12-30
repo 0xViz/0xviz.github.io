@@ -51,7 +51,7 @@ const formatPrice = (value: number) => priceFormat.format(value)
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const formatWhole = (value: number) => wholeFormat.format(value)
 /** Finished rounds left of the candle at the live price. */
-const PAST_CANDLES = 4
+const PAST_CANDLES = 8
 
 /** Close to the opening price two digits would only say −0.00%. */
 const formatDistance = (percent: number) =>
