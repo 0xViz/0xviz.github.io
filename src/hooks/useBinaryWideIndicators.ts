@@ -11,14 +11,22 @@ import {
   wideVwapDistanceStore,
   type BinaryWideIndicatorId,
 } from '@/binaryWideIndicators'
-import { BINARY_WINDOWS, binaryWideSettingsStore } from '@/binaryWidgetSettings'
+import {
+  BINARY_WINDOWS,
+  binaryVolumeProfileStore,
+  binaryWideSettingsStore,
+} from '@/binaryWidgetSettings'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { useWidgetSettingsRegistration } from '@/hooks/useWidgetSettingsRegistration'
 import { rsiStrip, vwapDistanceStrip } from '@/lib/binaryStrips'
+import { profileMinutes } from '@/lib/binaryVolumeProfile'
 import { binaryRoundFeed } from '@/market/binaryRoundFeed'
 import { buildMarketIndicatorOptions } from '@/market/indicators'
 import type { CandleInterval, MarketExchange } from '@/market/types'
 import type { WidgetSettingsFields } from '@/widgetSettings/types'
+
+/** What a settings dialog can be open for. */
+export type BinaryWideEditing = BinaryWideIndicatorId | 'volume-profile'
 
 const INTERVAL_OPTIONS = BINARY_WINDOWS.map(({ label }) => ({ value: label, label }))
 
@@ -28,11 +36,14 @@ export function useBinaryWideIndicators({
   fields,
   exchange,
   windowSecs,
+  hasVolumeProfile,
 }: {
   panelId: string
   fields: WidgetSettingsFields
   exchange: MarketExchange
   windowSecs: number
+  /** Whether the widget has room for it. */
+  hasVolumeProfile: boolean
 }) {
   const active = usePanelSetting(wideIndicatorsStore, panelId)
   const rsi = usePanelSetting(wideRsiStore, panelId)
@@ -41,7 +52,8 @@ export function useBinaryWideIndicators({
   const liquidations = usePanelSetting(wideLiquidationsStore, panelId)
   const levels = usePanelSetting(wideLevelsStore, panelId)
   const marks = usePanelSetting(wideMarksStore, panelId)
-  const [editing, setEditing] = useState<BinaryWideIndicatorId | null>(null)
+  const profile = usePanelSetting(binaryVolumeProfileStore, panelId)
+  const [editing, setEditing] = useState<BinaryWideEditing | null>(null)
 
   const strips = useMemo(
     () => ({
@@ -53,6 +65,7 @@ export function useBinaryWideIndicators({
   const minutesNeeded = Math.max(
     strips.rsi?.minutesNeeded ?? 0,
     strips.vwapDistance?.minutesNeeded ?? 0,
+    hasVolumeProfile && profile.isShown ? profileMinutes(profile.candles) : 0,
   )
   useEffect(
     () => binaryRoundFeed(exchange).needMinutes(minutesNeeded),
@@ -88,8 +101,17 @@ export function useBinaryWideIndicators({
       onMarketIndicatorSettingsClick: (id: string) => {
         if (isBinaryWideIndicatorId(id)) setEditing(id)
       },
+      volumeProfile: hasVolumeProfile
+        ? {
+            label: 'Volume Profile',
+            isShown: profile.isShown,
+            onToggle: () =>
+              binaryVolumeProfileStore.set(panelId, { ...profile, isShown: !profile.isShown }),
+            onSettings: () => setEditing('volume-profile'),
+          }
+        : undefined,
     }
-  }, [panelId, fields, exchange, windowSecs, active])
+  }, [panelId, fields, exchange, windowSecs, active, hasVolumeProfile, profile])
   useWidgetSettingsRegistration(registration)
 
   const isOn = (id: BinaryWideIndicatorId) => active.includes(id)
@@ -98,6 +120,7 @@ export function useBinaryWideIndicators({
     liquidations: isOn('aggregated-liquidations') ? liquidations : null,
     levels: isOn('liquidation-levels') ? levels : null,
     marks: isOn('liquidation-event-marks') ? marks : null,
+    volumeProfile: hasVolumeProfile && profile.isShown ? profile : null,
     editing,
     setEditing,
   }

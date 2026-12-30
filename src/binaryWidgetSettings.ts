@@ -1,3 +1,4 @@
+import { PROFILE_CANDLES } from './lib/binaryVolumeProfile.ts'
 import { createPanelSettingStore } from './lib/panelSettingStore.ts'
 import { normalizeMarketExchange } from './market/marketExchange.ts'
 import type { MarketExchange } from './market/types.ts'
@@ -22,6 +23,29 @@ export const binaryWideSettingsStore = createPanelSettingStore<BinaryWidgetSetti
     return {
       exchange: normalizeMarketExchange(saved?.exchange),
       windowSecs: BINARY_WINDOWS.find(({ secs }) => secs === saved?.windowSecs)?.secs ?? 900,
+    }
+  },
+})
+
+export type BinaryVolumeProfileSettings = {
+  isShown: boolean
+  /** How many 15-minute candles, the one of the round included. */
+  candles: number
+}
+
+/** Volume profile of 15min Binary Zoom. */
+export const binaryVolumeProfileStore = createPanelSettingStore<BinaryVolumeProfileSettings>({
+  storageKey: '0xdeck-widget-binary-volume-profile',
+  sanitize: (value) => {
+    const saved = value as Partial<BinaryVolumeProfileSettings> | null
+    const { min, max, default: standard } = PROFILE_CANDLES
+    const candles = saved?.candles
+    return {
+      isShown: saved?.isShown !== false,
+      candles:
+        typeof candles === 'number' && Number.isFinite(candles)
+          ? Math.min(max, Math.max(min, Math.round(candles)))
+          : standard,
     }
   },
 })

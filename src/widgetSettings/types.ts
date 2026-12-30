@@ -17,6 +17,14 @@ export type WidgetSettingsFields = {
   chartMenu?: boolean
 }
 
+/** An indicator only one widget has. */
+export type IndicatorMenuRow = {
+  label: string
+  isShown: boolean
+  onToggle: () => void
+  onSettings: () => void
+}
+
 export type WidgetSettingsRegistration = {
   panelId: string
   disabled: boolean
@@ -37,6 +45,8 @@ export type WidgetSettingsRegistration = {
     disabled?: boolean
   }[]
   onMarketIndicatorsChange?: (indicators: MarketIndicatorId[]) => void
+  /** Volume profile of 15min Binary Zoom; the one of the Perp Chart is a tool. */
+  volumeProfile?: IndicatorMenuRow
   rollingVwapInstances?: RollingVwapInstance[]
   onRollingVwapAdd?: () => void
   onRollingVwapToggle?: (instanceId: string, enabled: boolean) => void

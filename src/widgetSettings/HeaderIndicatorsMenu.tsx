@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChartLineIcon, CrosshairIcon, PlusIcon } from 'lucide-react'
+import { ChartBarIcon, ChartLineIcon, CrosshairIcon, PlusIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +29,7 @@ import {
 import { HeaderIconTooltip } from '@/widgetSettings/HeaderIconTooltip'
 import { HEADER_ICON_TRIGGER_CLASS } from '@/widgetSettings/HeaderSelect'
 import { MenuMoreBelow } from '@/widgetSettings/MenuMoreBelow'
+import type { IndicatorMenuRow } from '@/widgetSettings/types'
 
 const GROUP_HEADING_CLASS =
   'flex min-h-6 items-center justify-between gap-1 pt-1 pl-1.5 text-xs font-medium text-muted-foreground'
@@ -57,6 +58,7 @@ type HeaderIndicatorsMenuProps = {
   onRollingVwapDelete?: (instanceId: string) => void
   onRollingVwapLockToggle?: (instanceId: string, locked: boolean) => void
   onMarketIndicatorSettingsClick?: (indicatorId: MarketIndicatorId) => void
+  volumeProfile?: IndicatorMenuRow
 }
 
 export function HeaderIndicatorsMenu({
@@ -77,6 +79,7 @@ export function HeaderIndicatorsMenu({
   onRollingVwapDelete,
   onRollingVwapLockToggle,
   onMarketIndicatorSettingsClick,
+  volumeProfile,
 }: HeaderIndicatorsMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const activeSet = new Set(activeIndicators)
@@ -217,6 +220,25 @@ export function HeaderIndicatorsMenu({
               .map(renderOption)}
           </DropdownMenuGroup>
         ))}
+
+        {volumeProfile && (
+          <DropdownMenuGroup aria-label="Volume">
+            <div className={GROUP_HEADING_CLASS}>Volume</div>
+            <ChartObjectListRow
+              icon={ChartBarIcon}
+              label={volumeProfile.label}
+              hidden={!volumeProfile.isShown}
+              disabled={disabled}
+              onToggleHidden={volumeProfile.onToggle}
+              onSettings={() =>
+                runMenuSettingsClick({
+                  closeDropdown: () => setMenuOpen(false),
+                  onSettingsClick: volumeProfile.onSettings,
+                })
+              }
+            />
+          </DropdownMenuGroup>
+        )}
 
         {onPositionMarkersChange && (
           <DropdownMenuGroup aria-label="Wallet">

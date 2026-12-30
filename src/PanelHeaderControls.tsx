@@ -95,6 +95,7 @@ export function PanelHeaderControls({ panelId, onClone }: PanelHeaderControlsPro
             onRollingVwapDelete={settings.onRollingVwapDelete}
             onRollingVwapLockToggle={settings.onRollingVwapLockToggle}
             onMarketIndicatorSettingsClick={settings.onMarketIndicatorSettingsClick}
+            volumeProfile={settings.volumeProfile}
           />
         )}
 

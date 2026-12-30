@@ -1,6 +1,7 @@
 import { Liveline, type LivelineLayout } from 'liveline'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BinaryWideDialogs } from '@/BinaryWideDialogs'
+import { BinaryVolumeProfile } from '@/BinaryVolumeProfile'
 import { BinaryStripPane } from '@/BinaryStripPane'
 import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
 import { BinaryBadge } from '@/BinaryBadge'
@@ -70,7 +71,7 @@ type BinaryView = {
   ahead: number
   /** The candle of the round stands near the right edge, not on the end line. */
   isCandlePinned: boolean
-  /** Free space before the curve, as a part of the chart's width without the price axis. */
+  /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
   /** The nearest liquidation level on each side is named at the chart's edge, and three bands show them. */
   hasEdgeLevels: boolean
@@ -118,6 +119,7 @@ function BinaryRoundPanel({
     fields: headerSettings,
     exchange,
     windowSecs,
+    hasVolumeProfile: view.leftGap !== undefined,
   })
   const colors = useBinaryChartColors()
   // The countdown stands at the end of the round, or in the first row while that is out of view.
@@ -219,7 +221,7 @@ function BinaryChart({
   onEndLabel: (isShown: boolean) => void
   colors: BinaryChartColors
 }) {
-  const { strips, marks, levels, liquidations: bars, setEditing } = indicators
+  const { strips, marks, levels, volumeProfile, liquidations: bars, setEditing } = indicators
   const recent = useBinaryLiquidations(marks?.minNotionalUsd ?? null)
   const liquidations = useMemo(
     () => (marks ? recent.filter(({ side }) => liquidationEventMarkSideVisible(side, marks)) : []),
@@ -269,6 +271,7 @@ function BinaryChart({
     continuesBelow: Boolean(strips.rsi || strips.vwapDistance || bars),
   }
   const latestStyle = useRef<BinaryChartStyle>(style)
+  const hasProfile = volumeProfile !== null
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
       // Below the readout, or the level at the top edge.
@@ -285,7 +288,8 @@ function BinaryChart({
       const open = openBadge.current
       if (open) {
         const x = toX(latestStyle.current.roundStart)
-        if (x < pad.left) place(open, 'none', 0)
+        // Beside the volume profile, unless a narrow chart needs that place for the countdown.
+        if (x < pad.left) place(open, 'none', hasProfile && hasReadout ? pad.left : 0)
         // Outside the round, unless the panel ends there.
         else place(open, x < open.offsetWidth ? 'right' : 'left', x)
       }
@@ -305,7 +309,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > limit)
       place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel, hasEdgeLevels],
+    [onEndLabel, hasEdgeLevels, hasProfile],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
@@ -432,6 +436,16 @@ function BinaryChart({
           setHoveredMark(null)
         }}
       >
+        {volumeProfile && (
+          <BinaryVolumeProfile
+            addPainter={addStripPainter}
+            minutes={minutes}
+            start={start}
+            price={price}
+            candles={volumeProfile.candles}
+            colors={colors}
+          />
+        )}
         {levels && (
           <BinaryLiquidationLevels
             addPainter={addStripPainter}
