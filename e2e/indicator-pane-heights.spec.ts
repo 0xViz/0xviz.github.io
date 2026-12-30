@@ -30,8 +30,14 @@ async function openChart(page: Page, position: 'top' | 'bottom', rows = 60) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
-    (route) =>
-      route.request().url().includes('/klines')
+    (route) => {
+      // An error here would put a notice over the chart.
+      if (route.request().url().includes('/liquidations/buckets')) {
+        return route.fulfill({
+          json: { exchange: 'binance', symbol: 'BTCUSDT', interval: '15m', buckets: [], truncated: false },
+        })
+      }
+      return route.request().url().includes('/klines')
         ? route.fulfill({
             contentType: 'application/json',
             body: JSON.stringify({
@@ -42,7 +48,8 @@ async function openChart(page: Page, position: 'top' | 'bottom', rows = 60) {
               available_from: null,
             }),
           })
-        : route.fulfill({ status: 503, body: 'not mocked' }),
+        : route.fulfill({ status: 503, body: 'not mocked' })
+    },
   )
   await page.addInitScript(
     ({ panel, position, rows }) => {

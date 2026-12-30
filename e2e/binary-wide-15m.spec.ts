@@ -3,6 +3,16 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 const WIDE = 'binary-wide-15m-e2e001'
 const ZOOM = 'binary-zoom-15m-e2e001'
 const ROUND_MS = 15 * 60_000
+/** Longer than any of these tests takes. */
+const ROUND_LEFT_MS = 20_000
+
+// The prices of these tests belong to one round: a new one would open at the price just sent.
+test.beforeEach(async ({ page }, testInfo) => {
+  const left = ROUND_MS - (Date.now() % ROUND_MS)
+  if (left > ROUND_LEFT_MS) return
+  testInfo.setTimeout(testInfo.timeout + left + 500)
+  await page.waitForTimeout(left + 500)
+})
 
 test('shows the price against the opening price, and reconnects', async ({ page }) => {
   const errors: string[] = []
