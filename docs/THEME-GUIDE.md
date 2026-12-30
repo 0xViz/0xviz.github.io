@@ -72,7 +72,7 @@ A theme is either dark or light, and `THEME_APPEARANCES` in `src/themeStorage.ts
 | `--muted` / `--muted-foreground` | Secondary text; `--muted-foreground` is also the Perp Chart's axis and value-scale label gray, so it needs 4.5:1 on the chart background |
 | `--border` / `--input` / `--ring` | Borders and focus |
 | `--bid`, `--ask`, `--up`, `--down`, `--long`, `--short` | Market semantics |
-| `--win` | The winning side of a market (Polymarket 15m Card, BTC 15m Watchlist, 15min Binary Wide): `--up`, or green in the six neutral dark themes, where `--up` is gray |
+| `--win` | The winning side of a market (BTC 15m Odds, BTC 15m Watchlist, 15min Binary Wide): `--up`, or green in the six neutral dark themes, where `--up` is gray |
 | `--chart-glow` | Chart placeholder gradient |
 | `--chart-background` | Chart canvas/pane background (`transparent` by default so the card shows through; Cream and the publication themes paint the color of their panels) |
 

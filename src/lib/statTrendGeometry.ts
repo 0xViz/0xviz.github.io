@@ -5,16 +5,29 @@ export type PlacedPoint = { x: number; y: number; point: TrendPoint }
 /** Room for the dot at the live end. */
 const INSET = 6
 
-/** The last point sits at the right edge; the left edge is one trend window earlier. */
-export function placeTrend(points: TrendPoint[], width: number, height: number): PlacedPoint[] {
+/** Fixed edges of a line, for values whose limits are known. */
+export type TrendFrame = { from: number; to: number; min: number; max: number }
+
+/**
+ * Without a `frame` the last point sits at the right edge, the left edge is one trend window
+ * earlier, and the values fill the height.
+ */
+export function placeTrend(
+  points: TrendPoint[],
+  width: number,
+  height: number,
+  frame?: TrendFrame,
+): PlacedPoint[] {
   const last = points.at(-1)
   if (!last || width <= INSET || height <= 2 * INSET) return []
   const values = points.map((point) => point.value)
-  const min = Math.min(...values)
-  const range = Math.max(...values) - min
+  const min = frame?.min ?? Math.min(...values)
+  const range = (frame?.max ?? Math.max(...values)) - min
+  const to = frame?.to ?? last.time
+  const seconds = frame ? frame.to - frame.from : STAT_TREND_SECONDS
   const right = width - INSET
   return points.map((point) => ({
-    x: right - ((last.time - point.time) / STAT_TREND_SECONDS) * right,
+    x: right - ((to - point.time) / seconds) * right,
     y:
       range > 0
         ? INSET + (1 - (point.value - min) / range) * (height - 2 * INSET)

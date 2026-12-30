@@ -15,7 +15,7 @@ Every template is one entry in `src/widgets/registry/definitions.tsx` with these
 | `description` | Short hint in catalog / docs |
 | `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Add widget menu and the close button. |
 | `component` | React body implementing `WidgetInstanceProps` |
-| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes, Stat Card, Polymarket 15m Card and BTC 15m Watchlist. |
+| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes, Stat Card, BTC 15m Odds and BTC 15m Watchlist. |
 | `grid` | Default position and **minimum** size (`minW`, `minH`) |
 | `openSize` | Optional `{ w, h }` for a panel added from the Add widget menu; without it the minimum size. A new panel takes the first free place from the visible part of the workspace down and is scrolled into view (not while Screen Lock is on) |
 | `headerSettings` | Which header controls this widget supports (see below) |

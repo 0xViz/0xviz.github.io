@@ -53,7 +53,7 @@ measured values; never widen a Linux tolerance to make another platform pass.
 
 **Build a workspace** (for users: [USAGE.md](./USAGE.md))
 
-1. Add a widget: Notes, Market Times, Stat Card, Polymarket 15m Card, BTC 15m Watchlist, 15min Binary Wide, **Perp Chart**
+1. Add a widget: Notes, Market Times, Stat Card, BTC 15m Odds, BTC 15m Watchlist, 15min Binary Wide, **Perp Chart**
 2. Use the dropdowns in the Perp Chart header for exchange, interval, indicators and tools
 3. Drag, resize, stack panels — layout persists in `localStorage`
 4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the **Screen Lock** button in the right-side bar to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
@@ -72,7 +72,7 @@ measured values; never widen a Linux tolerance to make another platform pass.
 | Notes | localStorage | Markdown edit + preview |
 | Market Times | — | Exchange sessions, open/close countdown |
 | Stat Card | — | BTC price, 24h change and the last hour, read from the exchange |
-| Polymarket 15m Card | — | Up and Down price, time left and name of the 15-minute BTC market that is open now, read from Polymarket |
+| BTC 15m Odds | — | Up and Down price, time left and the course of this round of the 15-minute BTC market that is open now, on the market chosen in its header: Polymarket, Lighter, Outfox or Outcome |
 | BTC 15m Watchlist | — | The open 15-minute BTC markets of Polymarket, Lighter and Hyperliquid (Outfox, Outcome): Up and Down price, spread, target and time left |
 | 15min Binary Wide | Trades and candles straight from Binance USD-M; stored liquidations like the Perp Chart | BTC price against the opening price of the current 15-minute round, the time left and five Perp Chart indicators with their settings |
 | Perp Chart | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |

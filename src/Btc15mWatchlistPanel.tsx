@@ -11,20 +11,18 @@ import {
 import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { formatOdds } from '@/lib/polymarketRound'
 import { cn } from '@/lib/utils'
+import { BTC_15M_MARKETS, middlePrice, type Btc15mMarketId } from '@/market/btc15mMarkets'
 import {
   readWatchlist,
   subscribeWatchlist,
-  upPrice,
-  WATCHLIST_ROWS,
   type WatchlistReading,
-  type WatchlistRowId,
 } from '@/market/btc15mWatchlistFeed'
 import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
 import { RoundTrendLine } from '@/RoundTrendLine'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
-const MARKET_URLS: Record<WatchlistRowId, (start: number) => string> = {
+const MARKET_URLS: Record<Btc15mMarketId, (start: number) => string> = {
   polymarket: (start) => `https://polymarket.com/event/btc-updown-15m-${start}`,
   lighter: (start) => `https://app.lighter.xyz/binary-options/btc-updown-15m-${start}`,
   'outfox-chainlink': () => 'https://outfox.trade/',
@@ -85,7 +83,7 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {WATCHLIST_ROWS.map(({ id, name, detail }) => (
+            {BTC_15M_MARKETS.map(({ id, name, detail }) => (
               <WatchlistRow
                 key={id}
                 name={name}
@@ -129,7 +127,7 @@ function WatchlistRow({
 }) {
   const { quote, target, volume, trend, live } = reading
   const spread = quote && quote.ask - quote.bid
-  const up = upPrice(quote)
+  const up = quote && middlePrice(quote)
   const odds = up === null ? null : formatOdds(up)
   return (
     <TableRow

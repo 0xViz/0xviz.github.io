@@ -43,3 +43,13 @@ test('hovering picks the closest point', () => {
   assert.equal(nearestPlaced(placed, 999)?.point.value, 3)
   assert.equal(nearestPlaced([], 5), null)
 })
+
+test('a frame fixes both axes, whatever the values are', () => {
+  const placed = placeTrend(
+    [{ time: 100, value: 50 }, { time: 150, value: 100 }],
+    106,
+    112,
+    { from: 100, to: 200, min: 0, max: 100 },
+  )
+  assert.deepEqual(placed.map(({ x, y }) => [x, y]), [[0, 56], [50, 6]])
+})
