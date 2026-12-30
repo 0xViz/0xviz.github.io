@@ -1,7 +1,7 @@
 /** Liquidation levels around the price, for the bands of 15min Binary Zoom. */
 
 /** Smaller levels are left out: the nearest one is often worth a few dollars. */
-const LARGE_LEVEL_USD = 100_000
+export const LARGE_LEVEL_USD = 100_000
 
 /** How far from the price a level is looked for, as a part of it. */
 export const LEVEL_REACH = 0.1

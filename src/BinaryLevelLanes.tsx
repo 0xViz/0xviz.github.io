@@ -2,11 +2,14 @@ import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { LevelPointer } from '@/BinaryLiquidationLevels'
 import { bandPlaces } from '@/lib/binaryChartPaint'
-import { LANE_FLOOR_USD, laneRows, laneStep, laneStrength, paintLane, type LaneRow } from '@/lib/binaryLevelLanes'
+import {
+  bookLaneRows, LANE_FLOOR_USD, laneRows, laneStep, laneStrength, largestWalls, paintLane, wallStrength, type LaneRow,
+} from '@/lib/binaryLevelLanes'
 import { LEVEL_REACH, nearestDistances, type LevelDistance } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
 import { cn } from '@/lib/utils'
+import { binanceSpotBookFeed } from '@/market/binanceSpotBookFeed'
 import { formatLiquidationLevelsCumulativeUsd } from '@/market/liquidationLevelsCumulative'
 import { liquidationLevelsFeed } from '@/market/liquidationLevelsFeed'
 import { describeLiquidationLevelsStatus } from '@/market/liquidationLevelsNotice'
@@ -15,23 +18,30 @@ import { tpslLevelsFeed } from '@/market/tpslLevelsFeed'
 
 /**
  * The lanes from the left. A color tells what the orders do when the price gets there: a short above
- * the price is closed by buying, a long's profit above it is taken by selling.
+ * the price is closed by buying, a long's profit above it is taken by selling. The order book is
+ * already waiting there; it comes first because a narrow chart leaves it out.
  */
 const LANES = [
-  { name: 'TP', title: 'Take profits', above: 'sell', below: 'buy' },
-  { name: 'LIQ', title: 'Liquidations', above: 'buy', below: 'sell' },
-  { name: 'SL', title: 'Stop losses', above: 'buy', below: 'sell' },
+  { name: 'BOOK', title: 'Order book', source: 'Binance spot', above: 'sell', below: 'buy' },
+  { name: 'TP', title: 'Take profits', source: 'Hyperliquid', above: 'sell', below: 'buy' },
+  { name: 'LIQ', title: 'Liquidations', source: 'Hyperliquid', above: 'buy', below: 'sell' },
+  { name: 'SL', title: 'Stop losses', source: 'Hyperliquid', above: 'buy', below: 'sell' },
 ] as const
-const TAKE_PROFITS = 0
+const BOOK = 0
+const TAKE_PROFITS = 1
+/** Part of the way the order book follows the difference between spot and chart price, per reading. */
+const OFFSET_EASING = 0.1
 
 /** The note on the connection needs this many pixels. */
 const NOTE_WIDTH = 145
 
 type Lanes = {
+  /** Lanes left out at the start of `LANES`. All lists here are without them. */
+  first: number
   places: ReturnType<typeof bandPlaces>
   top: number
   bottom: number
-  /** The nearest large level of each lane, also out of view. */
+  /** The nearest large level of each lane, also out of view; the largest one in view of the order book. */
   distances: ReturnType<typeof nearestDistances>[]
   stale: boolean[]
   /** Said while the liquidations are not up to date. */
@@ -40,7 +50,7 @@ type Lanes = {
 
 type Hovered = { title: string; row: LaneRow; right: number; y: number }
 
-/** Liquidations, stops and profits at their prices, as three lanes beside the price axis. */
+/** The order book, profits, liquidations and stops at their prices, as lanes beside the price axis. */
 export function BinaryLevelLanes({
   addPainter,
   pointer,
@@ -64,13 +74,26 @@ export function BinaryLevelLanes({
   // The feeds are read on each frame; this keeps their connections open.
   useEffect(() => liquidationLevelsFeed.subscribeData(() => {}), [])
   useEffect(() => tpslLevelsFeed.subscribeData('stop_losses', () => {}), [])
+  const hasBook = lanes?.first === BOOK
+  useEffect(() => (hasBook ? binanceSpotBookFeed.open() : undefined), [hasBook])
   useEffect(() => {
     let painted = ''
+    /** What the chart's price has over the spot price. */
+    let offset: number | null = null
+    let bookRevision = -1
     return addPainter((layout) => {
       const element = canvas.current
       if (!element) return
       const { price, settings } = latest.current
       const stale = staleLanes()
+      const { middle, revision } = binanceSpotBookFeed.read()
+      if (middle === null) offset = null
+      else if (revision !== bookRevision) {
+        const difference = price - middle
+        offset = offset === null ? difference : offset + (difference - offset) * OFFSET_EASING
+      }
+      bookRevision = revision
+      const bookOffset = Math.round(offset ?? 0)
       const at = pointer.current
       const { w, h, pad, toY } = layout
       const ratio = window.devicePixelRatio || 1
@@ -79,6 +102,7 @@ export function BinaryLevelLanes({
         liquidationLevelsFeed.status().phase,
         settings.longColor, settings.shortColor, liquidationLevelsFeed.revision(),
         tpslLevelsFeed.revision('stop_losses'), tpslLevelsFeed.revision('take_profits'),
+        revision, bookOffset,
       ].join()
       // The price axis stands still most of the time.
       if (next === painted) return
@@ -87,39 +111,52 @@ export function BinaryLevelLanes({
       const width = w - pad.right
       const height = h - pad.bottom - pad.top
       const places = bandPlaces(width)
-      const books = readBooks(layout, price)
+      const first = LANES.length - places.length
+      const { rows: books, view } = readBooks(layout, price, bookOffset)
       const context = prepare(element, { top: pad.top, width, height, ratio })
       if (!context) return
-      // Liquidations and stops are the same traders' dollars and share a scale; profits have their own.
-      const closing = laneStrength(books.filter((_, index) => index !== TAKE_PROFITS).flat())
-      const taking = laneStrength(books[TAKE_PROFITS])
+      // Liquidations and stops are the same traders' dollars and share a scale; the others have their own.
+      const closing = laneStrength(books.slice(TAKE_PROFITS + 1).flat())
+      const strengths = [wallStrength(books[BOOK]), laneStrength(books[TAKE_PROFITS]), closing, closing]
       const colors = { buy: settings.longColor, sell: settings.shortColor }
       LANES.forEach(({ above, below }, index) => {
+        if (index < first) return
         const isDashed = index === TAKE_PROFITS
         paintLane(
           context,
           books[index],
-          isDashed ? taking : closing,
-          { ...places[index], height, toY: (price) => toY(price) - pad.top },
+          strengths[index],
+          { ...places[index - first], height, toY: (price) => toY(price) - pad.top },
           { above: colors[above], below: colors[below] },
           { isDashed, opacity: stale[index] ? 0.4 : 1 },
         )
       })
-      const distances = laneBooks().map((book) =>
-        nearestDistances(
-          book.iterateRange(price * (1 - LEVEL_REACH), price * (1 + LEVEL_REACH)),
-          price,
+      const distances = [
+        largestWalls(books[BOOK], price, view),
+        ...levelBooks().map((book) =>
+          nearestDistances(
+            book.iterateRange(price * (1 - LEVEL_REACH), price * (1 + LEVEL_REACH)),
+            price,
+          ),
         ),
-      )
-      setLanes({ places, top: pad.top, bottom: h - pad.bottom, distances, stale, note: readNote(layout) })
+      ]
+      setLanes({
+        first,
+        places,
+        top: pad.top,
+        bottom: h - pad.bottom,
+        distances: distances.slice(first),
+        stale: stale.slice(first),
+        note: readNote(layout),
+      })
 
       const lane = at
         ? places.findIndex(({ left, width }) => at.x >= left && at.x <= left + width)
         : -1
-      const row = at && books[lane]?.find(({ low, high }) => at.y >= toY(high) && at.y < toY(low))
+      const row = at && lane >= 0 && books[lane + first].find(({ low, high }) => at.y >= toY(high) && at.y < toY(low))
       setHovered(
         row && at.y <= h - pad.bottom && Math.max(row.above, row.below) >= LANE_FLOOR_USD
-          ? { title: LANES[lane].title, row, right: w - places[0].left + 4, y: at.y }
+          ? { title: LANES[lane + first].title, row, right: w - places[0].left + 4, y: at.y }
           : null,
       )
     })
@@ -130,14 +167,14 @@ export function BinaryLevelLanes({
       <canvas ref={canvas} data-levels data-level-lanes className="pointer-events-none absolute left-0" />
       {lanes?.places.map(({ left, width }, index) => (
         <div
-          key={LANES[index].name}
-          data-band={LANES[index].name}
+          key={LANES[index + lanes.first].name}
+          data-band={LANES[index + lanes.first].name}
           data-stale={lanes.stale[index]}
-          title={`${LANES[index].title} · Hyperliquid data`}
+          title={`${LANES[index + lanes.first].title} · ${LANES[index + lanes.first].source} data`}
           style={{ left, width, height: lanes.bottom }}
           className="pointer-events-none absolute top-0 z-10 text-center font-medium tabular-nums data-[stale=true]:opacity-40"
         >
-          <span className="block text-[9px]/3 text-muted-foreground">{LANES[index].name}</span>
+          <span className="block text-[9px]/3 text-muted-foreground">{LANES[index + lanes.first].name}</span>
           <BandDistance
             level={lanes.distances[index].above}
             width={width}
@@ -172,6 +209,7 @@ function staleLanes(): boolean[] {
     return orders.phase !== 'live' || !ready || resyncing
   })
   return [
+    !binanceSpotBookFeed.read().live,
     profits,
     describeLiquidationLevelsStatus({ enabled: true, status: liquidationLevelsFeed.status() }) !== null,
     stops,
@@ -189,7 +227,7 @@ function readNote(layout: LivelineLayout): Lanes['note'] {
 }
 
 /** The rows of each lane, in view and half a view beyond it, so that a small move changes no strength. */
-function readBooks({ h, pad, toY }: LivelineLayout, price: number) {
+function readBooks({ h, pad, toY }: LivelineLayout, price: number, offset: number) {
   const pixelsPerDollar = toY(price) - toY(price + 1)
   const step = laneStep(pixelsPerDollar)
   const height = h - pad.bottom - pad.top
@@ -197,10 +235,17 @@ function readBooks({ h, pad, toY }: LivelineLayout, price: number) {
   // Whole rows, so that the outermost ones do not grow and shrink.
   const low = Math.floor(toPrice(h - pad.bottom + height / 2) / step) * step
   const high = Math.ceil(toPrice(pad.top - height / 2) / step) * step
-  return laneBooks().map((index) => laneRows(index.iterateRange(low, high), price, step))
+  return {
+    rows: [
+      bookLaneRows(binanceSpotBookFeed.read().rows, { low, high, step, offset }),
+      ...levelBooks().map((index) => laneRows(index.iterateRange(low, high), price, step)),
+    ],
+    view: { low: toPrice(h - pad.bottom), high: toPrice(pad.top) },
+  }
 }
 
-function laneBooks() {
+/** Of the lanes after the order book. */
+function levelBooks() {
   return [
     tpslLevelsFeed.index('take_profits'),
     liquidationLevelsFeed.index(),

@@ -55,7 +55,7 @@ test('the widget has the header of the Perp Chart and keeps its time window', as
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
 
-test('Binary Zoom has one time window, with the live price near the middle', async ({ page }) => {
+test('Binary Zoom has one time window, with the whole round in view', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
   await mockPolymarket(page)
@@ -100,15 +100,15 @@ test('Binary Zoom has one time window, with the live price near the middle', asy
   expect(apart).toBeLessThan(3)
   // The live price stands at the axis only; the past has its own here.
   const readout = panel.locator('[data-line-readout]')
-  await expect(readout).toHaveText(/^\d\d:\d\d:\d\d$/)
+  await expect(readout).toHaveText(/^\d\d:\d\d$/)
   await page.mouse.move(chart.x + chart.width * 0.45, chart.y + chart.height / 2)
-  await expect(readout).toHaveText(/^50,0\d\d(\.\d)?\s+·\s+\d\d:\d\d:\d\d$/)
+  await expect(readout).toHaveText(/^50,0\d\d(\.\d)?\s+·\s+\d\d:\d\d$/)
   await page.mouse.move(0, 0)
-  await expect(readout).toHaveText(/^\d\d:\d\d:\d\d$/)
+  await expect(readout).toHaveText(/^\d\d:\d\d$/)
   const part = ((await line.boundingBox())!.x - chart.x) / (chart.width - 66)
-  const isWideEnough = chart.width >= 380
-  expect(part).toBeGreaterThan(isWideEnough ? 0.57 : 0.47)
-  expect(part).toBeLessThan(isWideEnough ? 0.65 : 0.55)
+  // 16 minutes back and 8 ahead, or 12 and 12, after 15 % of the width.
+  const expected = chart.width >= 446 ? 0.717 : 0.575
+  expect(Math.abs(part - expected)).toBeLessThan(0.04)
   // The profile goes on beside the strips, down to the band.
   const profile = (await panel.locator('[data-volume-profile]').boundingBox())!
   expect(profile.height).toBeGreaterThan(chart.height + 50)
@@ -140,12 +140,9 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   await expect(panel.locator('[data-poc]')).toHaveCount(0)
   answer()
   await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
-  // The opening price leaves the chart with the start of the round, after 2¼ minutes at most.
   const opening = panel.getByTitle('Opening price of this round', { exact: true })
   await expect(opening).toContainText('50,000.0')
-  const passed = (Date.now() % ROUND_MS) / 1000
-  if (passed < 60) await expect(opening).toBeVisible()
-  else if (passed > 140) await expect(opening).toBeHidden()
+  await expect(opening).toBeVisible()
   await expect(panel.locator('[data-poc]')).toBeVisible()
 })
 
@@ -167,6 +164,44 @@ test('Binary Zoom has a lane for profits, liquidations and stops, and can hide t
   await panel.getByRole('button', { name: 'Indicators' }).click()
   await page.getByRole('menu').getByLabel(/^Hide Liquidation Levels/).click()
   await expect(lanes).toHaveCount(0)
+})
+
+test('a wide Binary Zoom also has the order book, moved to the price of the chart', async ({ page }) => {
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  // The spot price is $20 above the one of the chart, and so are its walls.
+  await page.route(/data-api\.binance\.vision/, (route) =>
+    route.fulfill({
+      json: {
+        lastUpdateId: 10,
+        bids: [['50062', '0.1'], ['50055', '10'], ['49000', '0.1']],
+        asks: [['50064', '0.1'], ['50075', '20'], ['51000', '0.1']],
+      },
+    }),
+  )
+  const books: WebSocketRoute[] = []
+  await page.routeWebSocket(/data-stream\.binance\.vision/, (socket) => {
+    books.push(socket)
+    // One every second, like the exchange.
+    const send = () => socket.send(JSON.stringify({ e: 'depthUpdate', s: 'BTCUSDT', U: 9, u: 11, b: [], a: [] }))
+    send()
+    const timer = setInterval(send, 1000)
+    socket.onClose(() => clearInterval(timer))
+  })
+  await open(page, [ZOOM], 24)
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  const book = panel.locator('[data-band="BOOK"]')
+  await expect(async () => {
+    sockets[0].send(trade('50043'))
+    await expect(panel.locator('[data-band]')).toHaveCount(4, { timeout: 1500 })
+  }).toPass()
+  await expect(book).toHaveAttribute('data-stale', 'false')
+  await expect(book).toHaveText(/^BOOK50,05\d\+0\.0\d%\$1\.0M50,03\d−0\.0\d%\$50\dK$/)
+  await books[0].close()
+  await expect(book).toHaveAttribute('data-stale', 'true')
+  await expect(book).toHaveAttribute('data-stale', 'false')
+  expect(books).toHaveLength(2)
 })
 
 test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {
@@ -422,6 +457,7 @@ async function mockBinance(page: Page) {
     socket.send(trade('50042'))
   })
   await page.routeWebSocket(/marketlens\.app/, () => {})
+  await page.routeWebSocket(/data-stream\.binance\.vision/, () => {})
   await page.route(/fapi\.binance\.com/, (route) => {
     const now = Date.now()
     if (route.request().url().includes('aggTrades')) {
@@ -464,8 +500,8 @@ async function mockHyperliquid(page: Page) {
   return sockets
 }
 
-async function open(page: Page, ids = [WIDE]) {
-  await page.addInitScript((ids) => {
+async function open(page: Page, ids = [WIDE], w = 12) {
+  await page.addInitScript(({ ids, w }) => {
     if (localStorage.getItem('0xdeck-workspace')) return
     localStorage.setItem(
       '0xdeck-workspace',
@@ -473,10 +509,10 @@ async function open(page: Page, ids = [WIDE]) {
         version: 2,
         activeWorkspaceId: 'ws-1',
         workspaces: [
-          { id: 'ws-1', activePanels: ids, layout: ids.map((i, index) => ({ i, x: index * 12, y: 0, w: 12, h: 34 })), gridVersion: 3 },
+          { id: 'ws-1', activePanels: ids, layout: ids.map((i, index) => ({ i, x: index * 12, y: 0, w, h: 34 })), gridVersion: 3 },
         ],
       }),
     )
-  }, ids)
+  }, { ids, w })
   await page.goto('/')
 }

@@ -56,21 +56,25 @@ const PAST_CANDLE_OPACITY = { outline: 0.35, body: 0.12 }
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
 export const CANDLE_REACH = 17
-/** Three bands of levels stand beside the price axis. */
-const BAND_COUNT = 3
 const BAND_GAP = 3
-/** Width of a band by the chart's; one of 27 pixels just holds a price of five digits. */
-const BAND_WIDTHS = [
-  { from: 500, width: 2 * CANDLE_WIDTH },
-  { from: 280, width: 27 },
-  { from: 0, width: 20 },
+/**
+ * Bands of levels beside the price axis, by the chart's width. One of 27 pixels just holds a price
+ * of five digits. A narrow chart has no room for the fourth, the order book. They leave the candle at
+ * the live price free, right of which 15min Binary Zoom has 28 % of the width, or 42 % below 380.
+ */
+const BANDS = [
+  { from: 725, count: 4, width: 2 * CANDLE_WIDTH },
+  { from: 640, count: 4, width: 38 },
+  { from: 490, count: 4, width: 27 },
+  { from: 280, count: 3, width: 27 },
+  { from: 0, count: 3, width: 20 },
 ]
 
 /** Places of the bands from the left, in a chart that is `right` pixels wide without its price axis. */
 export function bandPlaces(right: number): { left: number; width: number }[] {
-  const { width } = BAND_WIDTHS.find(({ from }) => right >= from) ?? BAND_WIDTHS[2]
-  return Array.from({ length: BAND_COUNT }, (_, index) => ({
-    left: right - (BAND_COUNT - index) * (width + BAND_GAP),
+  const { count, width } = BANDS.find(({ from }) => right >= from) ?? BANDS[BANDS.length - 1]
+  return Array.from({ length: count }, (_, index) => ({
+    left: right - (count - index) * (width + BAND_GAP),
     width,
   }))
 }

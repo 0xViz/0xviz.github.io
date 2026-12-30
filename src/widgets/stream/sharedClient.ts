@@ -17,6 +17,7 @@ import {
   type SharedStreamHandlers,
 } from '@/lib/streamSubscriptionRegistry'
 import { AGGREGATED_LIQUIDATIONS_CHANNEL } from '@/market/aggregatedLiquidations'
+import { BINANCE_SPOT_BOOK_CHANNEL, createSpotBookStream } from '@/market/binanceSpotBook'
 import { BINANCE_TRADES_CHANNEL, createBinanceTradesStream } from '@/market/binanceTrades'
 import { createBinaryQuotesStream, parseBinaryQuotesChannel } from '@/market/binaryMarkets'
 import { createDirectKlineStream } from '@/market/directKlineStream'
@@ -43,6 +44,7 @@ const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
   createClient: (channel, handlers): SharedStreamClient<WidgetStreamConnectionState> => {
     // The backend relays no trades, tickers or Polymarket quotes, so these are direct in both modes.
     if (channel === BINANCE_TRADES_CHANNEL) return createBinanceTradesStream({ channel, ...handlers })
+    if (channel === BINANCE_SPOT_BOOK_CHANNEL) return createSpotBookStream({ channel, ...handlers })
     if (channel === HYPERLIQUID_TRADES_CHANNEL) {
       return createHyperliquidTradesStream({ channel, ...handlers })
     }

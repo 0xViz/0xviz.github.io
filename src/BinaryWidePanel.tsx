@@ -86,14 +86,12 @@ type BinaryView = {
   isCandleLive: boolean
   /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** Three lanes beside the price axis show the levels at their prices. */
+  /** Lanes beside the price axis show the order book and the levels at their prices. */
   hasBands: boolean
   /** No row above the chart: only the change in this round stands in the panel's header. */
   hasHeaderRow?: boolean
   /** A band below everything shows how much of the round has passed. */
   hasRoundBand?: boolean
-  /** The opening price leaves with the start of the round, instead of staying at the left edge. */
-  openPriceLeaves?: boolean
   /** Above the line at the live price stands only the time. */
   hidesLivePrice?: boolean
   /** Polymarket's price of Yes stands at the live price. */
@@ -110,17 +108,16 @@ function wideView(windowSecs: number): BinaryView {
 }
 
 const ZOOM_VIEW: BinaryView = {
-  // The free space at the left stands for another 45 seconds, so the live price is in the middle of a narrow chart.
-  past: 1.75 * 60,
+  // A narrow chart needs the room right of the live price for the lanes.
+  past: 12 * 60,
   leftGap: 0.15,
-  ahead: 2.5 * 60,
-  // A narrower one needs the room right of it for the bands.
-  shift: { seconds: 30, minWidth: 380 },
+  ahead: 12 * 60,
+  // Otherwise 16 minutes back, so the start of the round is always in view, and 8 ahead.
+  shift: { seconds: 4 * 60, minWidth: 446 },
   isCandleLive: true,
   hasBands: true,
   hasHeaderRow: true,
   hasRoundBand: true,
-  openPriceLeaves: true,
   hidesLivePrice: true,
   hasYesPrice: true,
   // The line gets 16 % of the height, with 42 % free above and below it.
@@ -293,7 +290,7 @@ function BinaryChart({
   }
   /** Of the chart with its price axis. */
   const [width, setWidth] = useState(0)
-  const { shift, isCandleLive, leftGap, hasBands, openPriceLeaves, hidesLivePrice = false, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const { shift, isCandleLive, leftGap, hasBands, hidesLivePrice = false, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
   const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
   const past = view.past + shiftSeconds
   const ahead = view.ahead - shiftSeconds
@@ -353,17 +350,10 @@ function BinaryChart({
       if (open) {
         const start = toX(latestStyle.current.roundStart)
         const isOut = start < pad.left
-        if (openPriceLeaves) {
-          // It goes out of the curve's left edge together with its line.
-          place(open, 'left', start)
-          const cut = Math.max(0, pad.left - (start - open.offsetWidth))
-          open.style.clipPath = cut > 0 ? `inset(-1rem -1rem -1rem ${cut}px)` : ''
-          if (isOut) open.style.visibility = 'hidden'
-        } else {
-          // Outside the round, unless the panel ends there.
-          const side = isOut ? 'none' : start < open.offsetWidth ? 'right' : 'left'
-          place(open, side, isOut ? 0 : start)
-        }
+        // Outside the round, unless the curve ends there.
+        const edge = leftGap === undefined ? 0 : pad.left
+        const side = isOut ? 'none' : start - edge < open.offsetWidth ? 'right' : 'left'
+        place(open, side, isOut ? edge : start)
       }
       const end = endBadge.current
       if (!end) return
@@ -381,7 +371,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > limit)
       place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel, hasBands, openPriceLeaves],
+    [onEndLabel, hasBands, leftGap],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]

@@ -1,11 +1,13 @@
 /**
- * The three lanes of levels in 15min Binary Zoom: every price step is a row, the brighter the more
+ * The lanes of levels in 15min Binary Zoom: every price step is a row, the brighter the more
  * dollars stand there.
  *
  * Look, colors and the brightness rule follow LiquidityMapperFast
  * (https://github.com/Karlheinzniebuhr/LiquidityMapperFast), Copyright (c) 2026 Karl,
  * LiquidityMapperFast, MIT: docs/licenses/LiquidityMapperFast-MIT.txt.
  */
+import { BOOK_ROW_STEP, type BookRows } from '../market/binanceSpotBook.ts'
+import { LARGE_LEVEL_USD, type LevelDistance } from './binaryLargeLevels.ts'
 import { rgbaFromResolvedCssColor } from './resolveCssColor.ts'
 
 /** Dollars of price in one row, while that is at least `MIN_ROW_HEIGHT` pixels high. */
@@ -55,6 +57,46 @@ export function laneRows(
 }
 
 /**
+ * The order book's rows between two prices of the chart: asks above, bids below. `offset` is what
+ * the chart's price has over the spot price, so that a wall stands where the chart will meet it.
+ */
+export function bookLaneRows(
+  book: BookRows,
+  { low, high, step, offset }: { low: number; high: number; step: number; offset: number },
+): LaneRow[] {
+  const rows = new Map<number, LaneRow>()
+  for (const [number, { bid, ask }] of book) {
+    const index = Math.floor((number * BOOK_ROW_STEP) / step)
+    const from = index * step + offset
+    if (from + step <= low || from >= high) continue
+    let row = rows.get(index)
+    if (!row) rows.set(index, (row = { low: from, high: from + step, above: 0, below: 0 }))
+    row.above += ask
+    row.below += bid
+  }
+  return [...rows.values()]
+}
+
+/** The largest wall on each side between two prices, at the middle of its row. */
+export function largestWalls(
+  rows: readonly LaneRow[],
+  price: number,
+  view: { low: number; high: number },
+): Record<'above' | 'below', LevelDistance | null> {
+  const largest = (side: 'above' | 'below') => {
+    let wall: LevelDistance | null = null
+    for (const row of rows) {
+      const at = (row.low + row.high) / 2
+      const usd = row[side]
+      if (at < view.low || at > view.high || usd < LARGE_LEVEL_USD || usd <= (wall?.usd ?? 0)) continue
+      wall = { price: at, percent: (at / price - 1) * 100, usd }
+    }
+    return wall
+  }
+  return { above: largest('above'), below: largest('below') }
+}
+
+/**
  * Strength of a row by its dollars, from 0 to 0.88: on a logarithm against the median row, bent so
  * that small rows stay faint and only the largest stand out.
  */
@@ -67,6 +109,12 @@ export function laneStrength(rows: readonly LaneRow[]): (usd: number) => number 
     usd < LANE_FLOOR_USD || range === 0
       ? 0
       : 0.04 + 0.84 * Math.min(1, Math.log1p(usd / median) / range) ** 1.4
+}
+
+/** For the order book, where every row has something: only what comes close to the largest wall is bright. */
+export function wallStrength(rows: readonly LaneRow[]): (usd: number) => number {
+  const largest = Math.max(0, ...rows.flatMap(({ above, below }) => [above, below]))
+  return (usd) => (usd < LANE_FLOOR_USD ? 0 : 0.04 + 0.84 * Math.min(1, usd / largest) ** 2)
 }
 
 /** Paints one lane. `toY` gives a price's distance from the lane's top. */
