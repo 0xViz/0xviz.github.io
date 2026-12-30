@@ -13,7 +13,7 @@ import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { candleXAt, paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import { bandPlaces, candleXAt, needsLevelRow, paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
 import {
   currentReference,
   fillGaps,
@@ -268,8 +268,10 @@ function BinaryChart({
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
       // Below the readout, or the level at the top edge.
-      const isFree = w < READOUT.minWidth && !hasEdgeLevels
-      const top = isFree ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
+      const hasReadout = w >= READOUT.minWidth
+      const rows = hasReadout && hasEdgeLevels && needsLevelRow(w - pad.right) ? 2 : 1
+      const isFree = !hasReadout && !hasEdgeLevels
+      const top = isFree ? BADGE_TOP.min : pad.top + READOUT.top + rows * READOUT.height
       const y = Math.max(top, Math.min(BADGE_TOP.max, h * BADGE_TOP.part))
       const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
         element.dataset.side = side
@@ -286,7 +288,9 @@ function BinaryChart({
       const end = endBadge.current
       if (!end) return
       const x = toX(latestStyle.current.roundEnd)
-      const isShown = x <= w - pad.right
+      // Not over the bands beside the price axis.
+      const limit = hasEdgeLevels ? bandPlaces(w - pad.right)[0].left : w
+      const isShown = x <= Math.min(limit, w - pad.right)
       onEndLabel(isShown)
       if (!isShown) {
         end.style.visibility = 'hidden'
@@ -294,8 +298,8 @@ function BinaryChart({
       }
       // Right of the line, over the price axis and without its word if need be.
       if (end.dataset.short !== 'true') endBadgeWidth.current = end.offsetWidth
-      end.dataset.short = String(x + endBadgeWidth.current > w)
-      place(end, x + end.offsetWidth > w ? 'left' : 'right', x)
+      end.dataset.short = String(x + endBadgeWidth.current > limit)
+      place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
     [onEndLabel, hasEdgeLevels],
   )
@@ -428,6 +432,7 @@ function BinaryChart({
             price={price}
             settings={levels}
             hasEdgeLevels={hasEdgeLevels}
+            readoutRow={READOUT}
           />
         )}
         <Liveline

@@ -44,7 +44,22 @@ export const CANDLE_WIDTH = 22
 /** The marks are half as strong as on the Perp Chart. */
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
-const CANDLE_REACH = 17
+export const CANDLE_REACH = 17
+/** Three bands of levels stand between a pinned candle and the price axis. */
+const BAND_COUNT = 3
+const BAND_GAP = 3
+/** A narrower chart has thinner bands. */
+const WIDE_FROM = 500
+
+/** Places of the bands from the left, in a chart that is `right` pixels wide without its price axis. */
+export function bandPlaces(right: number): { left: number; width: number }[] {
+  const width = right < WIDE_FROM ? 20 : 2 * CANDLE_WIDTH
+  return Array.from({ length: BAND_COUNT }, (_, index) => ({
+    left: right - (BAND_COUNT - index) * (width + BAND_GAP),
+    width,
+  }))
+}
+
 /** Between a pinned candle's reach and the price axis, as a part of the chart's width without that axis. */
 const PINNED_GAP = 0.1
 /** Only the live dot is drawn with this radius. */
@@ -71,9 +86,20 @@ export function candleXAt(
   { roundEnd, isCandlePinned }: Pick<BinaryChartStyle, 'roundEnd' | 'isCandlePinned'>,
 ): number | null {
   const right = w - pad.right
-  if (isCandlePinned) return right - PINNED_GAP * right - CANDLE_REACH
+  if (isCandlePinned) {
+    return Math.min(right - PINNED_GAP * right, bandPlaces(right)[0].left) - CANDLE_REACH
+  }
   const x = toX(roundEnd)
   return x >= pad.left && x <= right ? x : null
+}
+
+/** Half of the price and time in the middle, with the name of a level beside it. */
+const TOP_ROW = { half: 80, level: 145 }
+
+/** Whether the level at the top edge needs a row of its own, below the price and time at the line. */
+export function needsLevelRow(right: number): boolean {
+  const candleLeft = Math.min(right - PINNED_GAP * right, bandPlaces(right)[0].left) - 2 * CANDLE_REACH
+  return right / 2 + TOP_ROW.half + TOP_ROW.level > candleLeft
 }
 
 export function paintBinaryChart(
