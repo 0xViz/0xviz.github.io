@@ -48,7 +48,12 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { cn } from '@/lib/utils'
 import { useGridWidth } from './lib/useGridWidth'
 import { copyPanelSettings } from './lib/clonePanel'
-import { forgetClosedPanel, rememberClosedPanel, type ClosedPanel } from './lib/closedPanels'
+import {
+  forgetClosedPanel,
+  loadClosedPanels,
+  rememberClosedPanel,
+  type ClosedPanel,
+} from './lib/closedPanels'
 import { createPanelInstance, panelDisplayTitle, resolvePanelInstance } from './panels'
 import {
   getWidgetDefinitionForInstance,
@@ -83,6 +88,14 @@ import {
   toggleFilled,
   type PanelRect,
 } from './lib/fillScreen'
+import {
+  completeStack,
+  loadPanelStacks,
+  PANEL_STACK_STORAGE_KEY,
+  panelsAbove,
+  raisePanel,
+  savePanelStack,
+} from './lib/panelStack'
 import {
   createScreenNavigationSequenceHandler,
   createWorkspaceScreenNavigationIntent,
@@ -128,12 +141,6 @@ function gridConfig(breakpoint: BreakpointKey) {
     rowHeight: ROW_HEIGHT,
     margin: [GRID_MARGIN, GRID_MARGIN] as const,
   }
-}
-
-function reconcileStackOrder(previous: string[], activePanels: string[]): string[] {
-  const kept = previous.filter((id) => activePanels.includes(id))
-  const added = activePanels.filter((id) => !kept.includes(id))
-  return [...kept, ...added]
 }
 
 /**
@@ -198,13 +205,14 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     workspaces.workspaces[0]
 
   // Stacking order is per workspace, so z-index never leaks from one workspace into another.
-  const [focusOrderByWorkspace, setFocusOrderByWorkspace] = useState<
-    Record<string, string[]>
-  >({})
-  const focusOrder = focusOrderByWorkspace[activeWorkspaceId] ?? EMPTY_PANEL_IDS
+  const [panelStacks, setPanelStacks] = useState(loadPanelStacks)
+  const panelStack = panelStacks[activeWorkspaceId] ?? EMPTY_PANEL_IDS
   const stackOrder = useMemo(
-    () => reconcileStackOrder(focusOrder, workspace.activePanels),
-    [focusOrder, workspace.activePanels],
+    () =>
+      completeStack(panelStack, workspace.activePanels).filter((id) =>
+        workspace.activePanels.includes(id),
+      ),
+    [panelStack, workspace.activePanels],
   )
 
   // Grid callbacks are guarded with the workspace they belong to: a layout change or a
@@ -231,10 +239,17 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       if (event.key !== null && event.key !== WORKSPACE_STORAGE_KEY) return
       setWorkspaces(reloadWorkspaces(workspacesRef.current))
     }
+    const handleStackStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === PANEL_STACK_STORAGE_KEY) {
+        setPanelStacks(loadPanelStacks())
+      }
+    }
 
     window.addEventListener('storage', handleStorage)
+    window.addEventListener('storage', handleStackStorage)
     return () => {
       window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('storage', handleStackStorage)
     }
   }, [])
 
@@ -406,18 +421,27 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     [breakpoint],
   )
 
-  const bringToFront = useCallback(
-    (panelId: string) => {
-      setFocusOrderByWorkspace((prev) => {
-        const current = prev[activeWorkspaceId] ?? EMPTY_PANEL_IDS
-        const synced = reconcileStackOrder(current, workspace.activePanels)
-        return {
-          ...prev,
-          [activeWorkspaceId]: [...synced.filter((id) => id !== panelId), panelId],
-        }
-      })
+  const savePanelOrder = useCallback(
+    (order: string[]) => {
+      // Closed panels keep their place as long as they can be reopened.
+      const closed = loadClosedPanels(activeWorkspaceId).map((panel) => panel.item.i)
+      const known = order.filter(
+        (id) => workspace.activePanels.includes(id) || closed.includes(id),
+      )
+      setPanelStacks((prev) => ({ ...prev, [activeWorkspaceId]: known }))
+      savePanelStack(activeWorkspaceId, known)
     },
     [activeWorkspaceId, workspace.activePanels],
+  )
+
+  /** On top, or directly below the panels in `above`. */
+  const bringToFront = useCallback(
+    (panelId: string, above?: string[]) => {
+      savePanelOrder(
+        raisePanel(completeStack(panelStack, workspace.activePanels), panelId, above),
+      )
+    },
+    [panelStack, savePanelOrder, workspace.activePanels],
   )
 
   /** Panel being moved or resized without dragging; stored only when the user is done. */
@@ -451,7 +475,6 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     const item = workspace.layouts[breakpoint]?.find((entry) => entry.i === panelId)
     if (!item) return
     const { x, y, w, h } = item
-    bringToFront(panelId)
     setArranging({ panelId, rect: { x, y, w, h }, workspaceId: activeWorkspaceId, breakpoint })
   }
 
@@ -475,6 +498,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     if (!arranging) return
     const before = workspace.layouts[breakpoint]?.find((item) => item.i === arranging.panelId)
     if (save && shownLayout && before && !samePlace(before, arranging.rect)) {
+      bringToFront(arranging.panelId)
       persistLayoutInteraction(shownLayout, activeWorkspaceId)
     }
     setArranging(null)
@@ -483,34 +507,16 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       ?.focus({ preventScroll: true })
   }
 
-  const handleDragStart = useCallback(
-    (_layout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-      // Capture the workspace at interaction start; only its stop handler may write.
-      interactionWorkspaceIdRef.current = activeWorkspaceIdRef.current
-      if (newItem?.i) bringToFront(newItem.i)
-    },
-    [bringToFront],
-  )
+  /** A drag or resize; `App.css` keeps the panel on top until it stops. */
+  const handleInteractionStart = useCallback(() => {
+    // Capture the workspace at interaction start; only its stop handler may write.
+    interactionWorkspaceIdRef.current = activeWorkspaceIdRef.current
+  }, [])
 
-  const handleDragStop = useCallback(
-    (layout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-      if (newItem?.i) bringToFront(newItem.i)
-      persistLayoutInteraction(layout, interactionWorkspaceIdRef.current)
-    },
-    [bringToFront, persistLayoutInteraction],
-  )
-
-  const handleResizeStart = useCallback(
-    (_layout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-      interactionWorkspaceIdRef.current = activeWorkspaceIdRef.current
-      if (newItem?.i) bringToFront(newItem.i)
-    },
-    [bringToFront],
-  )
-
-  const handleResizeStop = useCallback(
-    (layout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-      if (newItem?.i) bringToFront(newItem.i)
+  const handleInteractionStop = useCallback(
+    (layout: Layout, oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
+      // A click on a panel's edge is a resize that changes nothing.
+      if (oldItem && newItem && !samePlace(oldItem, newItem)) bringToFront(newItem.i)
       persistLayoutInteraction(layout, interactionWorkspaceIdRef.current)
     },
     [bringToFront, persistLayoutInteraction],
@@ -518,10 +524,11 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
 
   const panelZIndex = useCallback(
     (panelId: string) => {
+      if (panelId === arranging?.panelId) return stackOrder.length + 1
       const index = stackOrder.indexOf(panelId)
       return index === -1 ? 1 : index + 1
     },
-    [stackOrder],
+    [arranging?.panelId, stackOrder],
   )
 
   /** New panel waiting to be rendered, so it can be scrolled into view. */
@@ -554,11 +561,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     [breakpoint, containerRef],
   )
 
-  const handleRemovePanel = useCallback((panelId: string) => {
+  const handleRemovePanel = (panelId: string) => {
     const store = workspacesRef.current
     const state = store.workspaces.find((entry) => entry.id === store.activeWorkspaceId)?.state
     const item = state?.layouts.lg?.find((entry) => entry.i === panelId)
     if (item) rememberClosedPanel(store.activeWorkspaceId, item, state?.narrowLayouts)
+    // Reopening it finds its place between the others again.
+    savePanelOrder(completeStack(panelStack, workspace.activePanels))
     setWorkspaces((prev) => {
       const next = updateWorkspaceState(
         prev,
@@ -569,7 +578,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       trySaveWorkspaces(next)
       return next
     })
-  }, [])
+  }
 
   /** Focuses the next panel, else the one before, else the button of the empty workspace. */
   const focusAfterClosing = (panelId: string) => {
@@ -736,18 +745,21 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     if (!item) return
 
     const screenIndex = resolveNearestWorkspaceScreenIndex(container, container.scrollTop)
+    const remembered = loadFilledPanel(panelId, breakpoint)
     const { rect, remember } = toggleFilled(
       item,
       fillScreenRect(container.clientHeight, screenIndex, COLS[breakpoint], item.minH),
-      loadFilledPanel(panelId),
+      remembered,
     )
     try {
-      saveFilledPanel(panelId, remember)
+      const above = panelsAbove(panelStack, workspace.activePanels, panelId)
+      saveFilledPanel(panelId, remember && { ...remember, above }, breakpoint)
     } catch {
       // Without its old place the panel could not go back.
       return
     }
-    bringToFront(panelId)
+    // Back in its old place it also lies below the panels that were above it.
+    bringToFront(panelId, rect === remembered?.before ? remembered.above : undefined)
     persistLayoutInteraction(
       (workspace.layouts[breakpoint] ?? []).map((entry) =>
         entry.i === panelId ? { ...entry, ...rect } : entry,
@@ -810,10 +822,10 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
                   cancel: '.panel-close, .panel-controls',
                 }}
                 resizeConfig={{ enabled: arranging === null, handles: RESIZE_HANDLES }}
-                onDragStart={handleDragStart}
-                onDragStop={handleDragStop}
-                onResizeStart={handleResizeStart}
-                onResizeStop={handleResizeStop}
+                onDragStart={handleInteractionStart}
+                onDragStop={handleInteractionStop}
+                onResizeStart={handleInteractionStart}
+                onResizeStop={handleInteractionStop}
               >
                 {visiblePanels.map((panel) => {
                   const definition = getWidgetDefinitionForInstance(panel.id)

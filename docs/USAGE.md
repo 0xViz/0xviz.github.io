@@ -7,7 +7,7 @@ Open [0xviz.github.io](https://0xviz.github.io/). You need no account; everythin
 - **Add a panel:** the **Add widget** button at the top right. There are twelve widgets: **Notes**, **Market Times**, **Stat Card**, **BTC 15m Odds**, **BTC 15m Watchlist**, **BTC 15m Cheapest Pair**, **BTC 15m Up vs Down**, **BTC 15m Orderbook**, **15min Countdown**, **15min Binary Wide**, **Perp Chart** and **Widget Button**. Each one can be added as often as you like.
 - **Add from the canvas:** **Widget Button** is a small button you drag to any place. Click it for a gallery with a drawing of every widget; the one you choose opens in the closest free place. Type to search, use the arrow keys and Enter, or hold Shift to add several. Right-click the button to move or remove it.
 - **Move or resize:** drag the panel's header or edges. Without dragging: right-click the header and choose **Move or resize**.
-- **Fill the screen:** double-click the header. Double-click again to go back.
+- **Fill the screen:** double-click the header. Double-click again to go back, also below the widgets that were on top of it.
 - **Close:** the X in the header. The **Add widget** menu brings it back with **Reopen closed …**, including its settings and drawings.
 - **More workspaces:** `+` at the top left. Double-click a workspace button to name it, right-click it to delete or restore one.
 - **Screens:** a workspace is nine screens tall. Use **I**–**V** on the right, or press `m`, then `1`–`9`. The lock below them keeps the page on one screen.
