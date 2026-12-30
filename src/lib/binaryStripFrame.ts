@@ -4,8 +4,8 @@ import type { BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { ROUND_SECONDS } from './polymarketRound.ts'
 import { rgbaFromResolvedCssColor } from './resolveCssColor.ts'
 
-/** The moment the pointer is at, faint close to the live price like Liveline's own readout. */
-export type ChartCrosshair = { x: number; time: number; opacity: number }
+/** The moment whose values are shown. */
+export type ChartCrosshair = { x: number; time: number }
 
 /** Draws a frame from the layout and the top of the chart above. */
 export type StripPainter = (
@@ -14,22 +14,26 @@ export type StripPainter = (
   crosshair: ChartCrosshair | null,
 ) => void
 
-/** Liveline hides its readout this close to the live price, and fades it in over the next pixels. */
-const FADE = { from: 5, to: 80, part: 0.3 }
+/** This close to the live price the pointer is on it. */
+const LIVE_REACH = 5
 
-/** `null` outside the chart and after the live price, where there is no value yet. */
+/**
+ * The moment the line through the chart stands at: the pointer's, or the live price without a
+ * pointer on the past. `null` while that is out of view.
+ */
 export function crosshairAt(
   pointerX: number | null,
   { toX, w, pad }: LivelineLayout,
   now = Date.now() / 1000,
 ): ChartCrosshair | null {
-  if (pointerX === null || pointerX < pad.left || pointerX > w - pad.right) return null
+  const right = w - pad.right
   const liveX = toX(now)
-  const fadeTo = Math.min(FADE.to, (w - pad.left - pad.right) * FADE.part)
-  const opacity = Math.min(1, (liveX - pointerX - FADE.from) / (fadeTo - FADE.from))
-  if (opacity <= 0) return null
+  const isPast = pointerX !== null && pointerX >= pad.left && pointerX < liveX - LIVE_REACH
+  if (!isPast || pointerX > right) {
+    return liveX >= pad.left && liveX <= right ? { x: liveX, time: now } : null
+  }
   const pixelsPerSecond = (liveX - toX(now - ROUND_SECONDS)) / ROUND_SECONDS
-  return { x: pointerX, time: now - (liveX - pointerX) / pixelsPerSecond, opacity }
+  return { x: pointerX, time: now - (liveX - pointerX) / pixelsPerSecond }
 }
 
 /** The value of a line at a time, between its points too. */
@@ -50,7 +54,7 @@ export function valueAt(
 /** Between a strip's edge and its highest and lowest value. */
 export const STRIP_EDGE = 3
 
-/** Middle of the readout at the pointer, below the strip's label. */
+/** Middle of the readout at the line, below the strip's label. */
 const READOUT_Y = 21
 const READOUT_GAP = 7
 
@@ -113,10 +117,9 @@ export function stripFrame(
     context.restore()
     scaleValue(y, text)
   }
-  /** Values at the pointer: right of its line, or left of it where there is no room. */
-  const readout = ({ x, opacity }: ChartCrosshair, parts: { text: string; color: string }[]) => {
+  /** Values at the line: right of it, or left of it where there is no room. */
+  const readout = ({ x }: ChartCrosshair, parts: { text: string; color: string }[]) => {
     context.save()
-    context.globalAlpha = opacity
     context.font = '11px "SF Mono", Menlo, monospace'
     context.textBaseline = 'middle'
     context.lineJoin = 'round'

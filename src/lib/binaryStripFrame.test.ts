@@ -13,11 +13,16 @@ const layout = {
   toY: (value: number) => value,
 } as LivelineLayout
 
-test('the pointer has a time on the chart before the live price only', () => {
-  assert.deepEqual(crosshairAt(200, layout, NOW), { x: 200, time: NOW - 300, opacity: 1 })
-  for (const x of [null, 5, 498, 600, 990]) assert.equal(crosshairAt(x, layout, NOW), null)
-  const near = crosshairAt(460, layout, NOW)
-  assert.ok(near && near.opacity > 0 && near.opacity < 1)
+test('the line follows the pointer over the past, and is at the live price otherwise', () => {
+  assert.deepEqual(crosshairAt(200, layout, NOW), { x: 200, time: NOW - 300 })
+  assert.deepEqual(crosshairAt(460, layout, NOW), { x: 460, time: NOW - 40 })
+  for (const x of [null, 5, 498, 600, 990]) {
+    assert.deepEqual(crosshairAt(x, layout, NOW), { x: 500, time: NOW })
+  }
+})
+
+test('there is no line while the live price is out of view', () => {
+  assert.equal(crosshairAt(null, { ...layout, w: 400 }, NOW), null)
 })
 
 test('a line has a value between its points and after the last, not before the first', () => {

@@ -237,7 +237,7 @@ export function paintBinaryChart(
         drawRound(referenceY, layout)
         return
       }
-      // The panel draws the pointer's line itself, down through the strips.
+      // The panel draws this line itself, down through the strips.
       const isPointerLine = !dash && layout && pathStart.x === pathEndX && pathStart.y === layout.pad.top
       if (isPointerLine) return
       const isAxis = !dash && layout && pathStart.y === layout.h - layout.pad.bottom
