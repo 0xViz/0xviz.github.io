@@ -9,6 +9,7 @@
  * It relies on the drawing order of the pinned `liveline` version. When a call is not
  * recognized the chart keeps Liveline's own look.
  */
+import type { RoundCandle } from './binaryRound.ts'
 import type { LivelineLayout } from 'liveline'
 import {
   formatLiquidationEventMarkNotional,
@@ -30,6 +31,8 @@ export type BinaryChartStyle = {
   isCandleLive: boolean
   /** The round as a hollow candle; it opens at the reference line. */
   candle: { price: number; high: number; low: number } | null
+  /** Rounds before it, the newest first, left of a candle at the live price. */
+  pastCandles: readonly RoundCandle[]
   /** Marks at their real time and price, and on the candle; sized like the ones of the BTC Perpetual chart. */
   liquidations: readonly AggregatedLiquidationEvent[]
   /** Size a mark starts to grow from, in USD. */
@@ -45,6 +48,10 @@ export type BinaryChartStyle = {
 }
 
 export const CANDLE_WIDTH = 22
+/** Between the candles of two rounds. */
+const CANDLE_GAP = 6
+/** Of the past ones, which stay behind the curve. */
+const PAST_CANDLE_OPACITY = { outline: 0.35, body: 0.12 }
 /** The marks are half as strong as on the Perp Chart. */
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
@@ -189,6 +196,30 @@ export function paintBinaryChart(
     candleBox = { x, top: highY, bottom: lowY }
   }
 
+  /** Gray, the falling ones filled. The price axis does not widen for them. */
+  const drawPastCandles = (x: number, { pad, h, toY }: LivelineLayout) => {
+    const { text, pastCandles } = readStyle()
+    context.save()
+    native.beginPath.call(context)
+    native.rect.call(context, pad.left, pad.top, x - pad.left, h - pad.bottom - pad.top)
+    native.clip.apply(context, [] as never)
+    context.strokeStyle = rgbaFromResolvedCssColor(text, PAST_CANDLE_OPACITY.outline)
+    context.fillStyle = rgbaFromResolvedCssColor(text, PAST_CANDLE_OPACITY.body)
+    context.lineWidth = 1
+    pastCandles.forEach(({ open, high, low, close }, index) => {
+      const middle = x - (index + 1) * (CANDLE_WIDTH + CANDLE_GAP)
+      const top = toY(Math.max(open, close))
+      const height = Math.max(1, toY(Math.min(open, close)) - top)
+      if (close < open) {
+        native.fillRect.call(context, middle - CANDLE_WIDTH / 2, top, CANDLE_WIDTH, height)
+      }
+      native.strokeRect.call(context, middle - CANDLE_WIDTH / 2, top, CANDLE_WIDTH, height)
+      line(middle, toY(high), middle, top)
+      line(middle, top + height, middle, toY(low))
+    })
+    context.restore()
+  }
+
   const drawLiquidations = (layout: LivelineLayout, places: 'curve' | 'candle' | 'both') => {
     const { up, down, liquidations, liquidationAnchor, liquidationLabelFrom, roundStart, roundEnd } =
       readStyle()
@@ -266,6 +297,7 @@ export function paintBinaryChart(
     context.lineWidth = 1.5
     const from = Math.max(left, startX)
     const x = candleXAt(layout, readStyle())
+    if (x !== null && isCandleLive) drawPastCandles(x, layout)
     // Not through the bands, which a chart with the candle at the live price has.
     const to = Math.min(isCandleLive ? bandPlaces(right)[0].left : right, endX)
     // Solid until now, dotted until the end. Liveline's time axis follows the local clock too.
