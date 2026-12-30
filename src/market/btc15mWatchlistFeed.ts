@@ -4,8 +4,8 @@
  * read. Moves on to the next markets when a round ends.
  */
 import { roundStart } from '@/lib/polymarketRound'
-import { addRoundTrendPoint } from '@/lib/roundTrend'
-import type { TrendPoint } from '@/lib/statTrend'
+import { addRoundTrendPoint, hasRoundTrendGap } from '@/lib/roundTrend'
+import { mergeTrendHistory, type TrendPoint } from '@/lib/statTrend'
 import {
   binaryQuotesChannel,
   fetchHyperliquidMarkets,
@@ -16,10 +16,12 @@ import {
   type BinaryVolume,
 } from '@/market/binaryMarkets'
 import { BTC_15M_MARKETS, middlePrice, type Btc15mMarketId } from '@/market/btc15mMarkets'
+import { fetchOddsHistory } from '@/market/oddsHistory'
 import {
   fetchPolymarketTarget,
   fetchPolymarketVolume,
   fetchUpMarket,
+  parsePolymarketQuotesChannel,
   polymarketQuotesChannel,
   type PolymarketQuote,
 } from '@/market/polymarketQuotes'
@@ -41,7 +43,7 @@ export type WatchlistReading = {
   target: number | null
   /** Contracts traded on this market so far; each one pays $1 if it wins. */
   volume: number | null
-  /** Price of Up in this round, one point every 10 seconds since somebody first looked at the market. */
+  /** Price of Up in this round, one point every 10 seconds; what a watchlist missed is read from the exchange. */
   trend: TrendPoint[]
   live: boolean
   /** The exchange could not be asked for the market, or has none for this round. */
@@ -158,6 +160,9 @@ let latest = snapshot
 let publishTimer: ReturnType<typeof setTimeout> | null = null
 let tickTimer: ReturnType<typeof setInterval> | null = null
 let polymarketVolumeAt = 0
+/** Rows whose past prices were asked for since the round started or their connection was lost. */
+const historyAsked = new Set<Btc15mMarketId>()
+const ALL_MARKETS: readonly Btc15mMarketId[] = BTC_15M_MARKETS.map(({ id }) => id)
 /** The markets each listener looks at. */
 const listeners = new Map<() => void, readonly Btc15mMarketId[]>()
 
@@ -188,7 +193,10 @@ function follow(item: Venue, { channel, rowOf }: Found) {
   item.channel = channel
   item.leave = subscribeWidgetStream(channel, {
     onStateChange: (state) => {
-      for (const row of item.rows) update(row, { live: state === 'open' })
+      for (const row of item.rows) {
+        update(row, { live: state === 'open' })
+        if (state === 'reconnecting') historyAsked.delete(row)
+      }
     },
     onMessage: (message) => {
       if (message.type !== 'event') return
@@ -254,6 +262,29 @@ function addTrendPoints() {
   }
 }
 
+/** Past prices for the lines of the watchlist; a BTC 15m Odds card reads its own. */
+function askTrendHistory(start: number) {
+  if (![...listeners.values()].includes(ALL_MARKETS)) return
+  for (const item of venues) {
+    for (const row of item.rows) {
+      const { market, live, trend } = latest.rows[row]
+      const source = market ?? parsePolymarketQuotesChannel(item.channel ?? '')
+      if (!live || source === null || historyAsked.has(row) || !hasRoundTrendGap(trend, start)) {
+        continue
+      }
+      historyAsked.add(row)
+      fetchOddsHistory(row, String(source), start).then(
+        (history) => {
+          if (latest.start !== start) return
+          update(row, { trend: mergeTrendHistory(history, latest.rows[row].trend) })
+        },
+        // The line then starts with the live prices.
+        () => undefined,
+      )
+    }
+  }
+}
+
 function tick() {
   const start = roundStart(Date.now() / 1000)
   if (latest.start !== start) {
@@ -263,9 +294,11 @@ function tick() {
       Object.assign(item, { found: null, attempts: 0, askAt: 0 })
     }
     polymarketVolumeAt = 0
+    historyAsked.clear()
     publish()
   }
   addTrendPoints()
+  askTrendHistory(start)
   for (const item of venues) {
     if (!isWanted(item)) continue
     if (item.rows.includes('polymarket') && Date.now() >= polymarketVolumeAt) {
@@ -279,8 +312,6 @@ function tick() {
 export function readWatchlist(): WatchlistSnapshot {
   return snapshot
 }
-
-const ALL_MARKETS = BTC_15M_MARKETS.map(({ id }) => id)
 
 /** `listener` must be a function of its own for every subscription. */
 export function subscribeWatchlist(

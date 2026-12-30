@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addRoundTrendPoint, placeRoundTrend } from './roundTrend.ts'
+import { addRoundTrendPoint, hasRoundTrendGap, placeRoundTrend } from './roundTrend.ts'
 
 test('a step keeps its first price', () => {
   const first = addRoundTrendPoint([], 40, 1203)
@@ -21,4 +21,12 @@ test('the line fills the width, and the height once the price moved enough', () 
 test('one point is no line', () => {
   assert.deepEqual(place(), [])
   assert.deepEqual(place(50), [])
+})
+
+test('a gap is found at the start and in the middle', () => {
+  const at = (...times: number[]) => times.map((time) => ({ time, value: 50 }))
+  assert.equal(hasRoundTrendGap([], 900), false)
+  assert.equal(hasRoundTrendGap(at(900, 910, 930), 900), false)
+  assert.equal(hasRoundTrendGap(at(960), 900), true)
+  assert.equal(hasRoundTrendGap(at(900, 910, 940), 900), true)
 })
