@@ -111,10 +111,19 @@ export function laneStrength(rows: readonly LaneRow[]): (usd: number) => number 
       : 0.04 + 0.84 * Math.min(1, Math.log1p(usd / median) / range) ** 1.4
 }
 
-/** For the order book, where every row has something: only what comes close to the largest wall is bright. */
+/** So many of the order book's rows are fully bright. */
+const FULL_PART = 0.05
+
+/**
+ * For the order book, where every row has something: only the largest walls are bright. They are
+ * measured against the edge of the largest 5 %, not against the largest one, because a single huge
+ * wall far away would leave all others dark.
+ */
 export function wallStrength(rows: readonly LaneRow[]): (usd: number) => number {
-  const largest = Math.max(0, ...rows.flatMap(({ above, below }) => [above, below]))
-  return (usd) => (usd < LANE_FLOOR_USD ? 0 : 0.04 + 0.84 * Math.min(1, usd / largest) ** 2)
+  const values = rows.flatMap(({ above, below }) => [above, below]).filter((usd) => usd > 0)
+  values.sort((a, b) => b - a)
+  const full = values[Math.floor(values.length * FULL_PART)] ?? Infinity
+  return (usd) => (usd < LANE_FLOOR_USD ? 0 : 0.04 + 0.84 * Math.min(1, usd / full) ** 2)
 }
 
 /** Paints one lane. `toY` gives a price's distance from the lane's top. */
