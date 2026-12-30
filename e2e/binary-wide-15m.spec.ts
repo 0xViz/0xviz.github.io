@@ -1,6 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 const WIDE = 'binary-wide-15m-e2e001'
+const ZOOM = 'binary-zoom-15m-e2e001'
 const ROUND_MS = 15 * 60_000
 
 test('shows the price against the opening price, and reconnects', async ({ page }) => {
@@ -44,6 +45,103 @@ test('the widget has the header of the Perp Chart and keeps its time window', as
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
 
+test('Binary Zoom has one time window, with the live price near the middle', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  const header = panel.locator('.panel-drag-handle')
+  await expect(panel).toContainText('+$42.0')
+  await expect(panel).toContainText('RSI 7')
+  await expect(header.getByLabel('Interval')).toHaveCount(0)
+  await expect(header.getByLabel('Exchange')).toHaveText('BN')
+  // The header has the change in this round, but no name, price or countdown.
+  await expect(header).not.toContainText('Binary Zoom')
+  await expect(header).toContainText('+$42.0')
+  await expect(header.getByTitle('Time left in this round')).toHaveCount(0)
+  await expect(panel).not.toContainText('$50,042.0')
+  // The band at the bottom is as far as the round.
+  const band = panel.getByRole('progressbar', { name: 'Time passed in this round' })
+  await expect(band).toBeVisible()
+  const passed = Number(await band.getAttribute('aria-valuenow'))
+  expect(Math.abs(passed - (Date.now() % ROUND_MS) / 1000)).toBeLessThan(5)
+  const width = (await band.boundingBox())!.width
+  const filled = (await band.locator('> div').first().boundingBox())!.width
+  expect(Math.abs(filled / width - passed / 900)).toBeLessThan(0.01)
+  // The seconds that are left count down.
+  const seconds = panel.locator('[data-round-left]')
+  await expect(seconds).toHaveText(/^\d{1,3}s$/)
+  const before = parseInt((await seconds.textContent())!)
+  expect(Math.abs(before - (900 - passed))).toBeLessThan(5)
+  await expect(seconds).not.toHaveText(`${before}s`)
+  await expect(panel.locator('[data-yes-price]')).toHaveText('Yes62¢')
+  const line = panel.locator('[data-pointer-line]')
+  await expect(line).toBeVisible()
+  const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
+  const part = ((await line.boundingBox())!.x - chart.x) / (chart.width - 66)
+  const isWideEnough = chart.width >= 380
+  expect(part).toBeGreaterThan(isWideEnough ? 0.57 : 0.47)
+  expect(part).toBeLessThan(isWideEnough ? 0.65 : 0.55)
+  // The profile goes on beside the strips, down to the band.
+  const profile = (await panel.locator('[data-volume-profile]').boundingBox())!
+  expect(profile.height).toBeGreaterThan(chart.height + 50)
+  expect(profile.y + profile.height).toBeLessThanOrEqual((await band.boundingBox())!.y)
+  await header.getByLabel('Chart settings').click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
+})
+
+test('Binary Zoom waits for the opening price and says when its levels are not up to date', async ({ page }) => {
+  const sockets = await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  let answer = () => {}
+  const isAllowed = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/fapi\.binance\.com/, async (route) => {
+    await isAllowed
+    await route.fallback()
+  })
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  // The chart needs a second price, at least a second after the first.
+  await expect(async () => {
+    sockets[0].send(trade('50043'))
+    await expect(panel).toContainText('Liq levels · connecting', { timeout: 1500 })
+  }).toPass()
+  await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
+  // Neither an opening price nor a profile from the first trades alone.
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
+  await expect(panel.locator('[data-poc]')).toHaveCount(0)
+  answer()
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
+  await expect(panel.locator('[data-poc]')).toBeVisible()
+})
+
+test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  const menu = page.getByRole('menu')
+  await expect(panel.getByLabel('Volume profile of the last 16 15-minute candles')).toBeVisible()
+  await expect(panel.locator('[data-poc]')).toContainText('$50,000')
+  await panel.getByLabel('Indicators', { exact: true }).click()
+  await menu.getByLabel('Volume Profile settings').click()
+  await page.getByLabel('Number of 15m candles').fill('4')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
+  await page.reload()
+  await expect(panel.getByLabel('Volume profile of the last 4 15-minute candles')).toBeVisible()
+  await panel.getByLabel('Indicators', { exact: true }).click()
+  await menu.getByLabel('Hide Volume Profile').click()
+  await page.keyboard.press('Escape')
+  await expect(panel.locator('[data-volume-profile]')).toHaveCount(0)
+  await page.reload()
+  await expect(panel).toContainText('RSI 7')
+  await expect(panel.locator('[data-volume-profile]')).toHaveCount(0)
+})
+
 test('the widget switches every indicator on and off, and keeps that', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
@@ -54,6 +152,7 @@ test('the widget switches every indicator on and off, and keeps that', async ({ 
   await expect(panel).toContainText(/Agg liq ≥ \$10K · Round/)
   await expect(panel.getByTitle('Distance from the opening price')).toBeVisible()
   await expect(panel).toContainText('Liquidation Levels · connecting')
+  await expect(panel.locator('[data-yes-price]')).toHaveCount(0)
   await panel.getByLabel('Indicators', { exact: true }).click()
   const menu = page.getByRole('menu')
   // Only the groups it has an indicator for, and no overlay to add.
@@ -232,6 +331,24 @@ test('the first trade of a new round becomes the reference', async ({ page }) =>
 const trade = (p: string, T = Date.now()) => JSON.stringify({ e: 'aggTrade', s: 'BTCUSDT', p, T })
 
 /** One long liquidation of $50K, a minute ago. */
+/** One market of Polymarket, with Up between 61 and 63¢. */
+async function mockPolymarket(page: Page) {
+  await page.route(/gamma-api\.polymarket\.com/, (route) =>
+    route.fulfill({
+      json: [{ outcomes: '["Up","Down"]', clobTokenIds: '["7","8"]', question: 'BTC Up or Down' }],
+    }),
+  )
+  await page.routeWebSocket(/ws-subscriptions-clob\.polymarket\.com/, (socket) => {
+    socket.onMessage((message) => {
+      if (message === 'PING') return socket.send('PONG')
+      const [token] = JSON.parse(String(message)).assets_ids
+      socket.send(
+        JSON.stringify({ event_type: 'best_bid_ask', asset_id: token, best_bid: '0.61', best_ask: '0.63' }),
+      )
+    })
+  })
+}
+
 async function mockLiquidations(page: Page) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(/liquidations\/history/, (route) => {
@@ -260,7 +377,7 @@ async function mockBinance(page: Page) {
     }
     const start = Math.floor(now / ROUND_MS) * ROUND_MS
     const rows = []
-    for (let at = start - 80 * 60_000; at <= now; at += 60_000) {
+    for (let at = start - 240 * 60_000; at <= now; at += 60_000) {
       rows.push([at, '50000', '50000', '50000', '50000', '1', at + 59_999])
     }
     return route.fulfill({ json: rows })

@@ -99,6 +99,7 @@ Most market tools force a fixed workflow.
 - BTC 15m Orderbook
 - 15min Countdown
 - 15min Binary Wide
+- 15min Binary Zoom
 
 ### Reusable widget model
 

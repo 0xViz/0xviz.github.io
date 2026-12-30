@@ -5,8 +5,10 @@ import {
   wideRsiLookStore,
   wideRsiStore,
   wideVwapDistanceStore,
-  type BinaryWideIndicatorId,
 } from '@/binaryWideIndicators'
+import { BinaryVolumeProfileDialog } from '@/BinaryVolumeProfileDialog'
+import { binaryVolumeProfileStore } from '@/binaryWidgetSettings'
+import type { BinaryWideEditing } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { DEFAULT_STRIP_COLOR } from '@/lib/binaryStrips'
 import { AggregatedLiquidationsSettingsDialog } from '@/market/AggregatedLiquidationsSettingsDialog'
@@ -27,7 +29,7 @@ export function BinaryWideDialogs({
   onClose,
 }: {
   panelId: string
-  editing: BinaryWideIndicatorId | null
+  editing: BinaryWideEditing | null
   onClose: () => void
 }) {
   const rsi = usePanelSetting(wideRsiStore, panelId)
@@ -36,6 +38,7 @@ export function BinaryWideDialogs({
   const liquidations = usePanelSetting(wideLiquidationsStore, panelId)
   const levels = usePanelSetting(wideLevelsStore, panelId)
   const marks = usePanelSetting(wideMarksStore, panelId)
+  const volumeProfile = usePanelSetting(binaryVolumeProfileStore, panelId)
   const common = {
     returnFocusId: `${panelId}-indicators`,
     onOpenChange: (open: boolean) => {
@@ -79,6 +82,12 @@ export function BinaryWideDialogs({
         open={editing === 'liquidation-event-marks'}
         settings={marks}
         onSettingsChange={(next) => wideMarksStore.set(panelId, next)}
+      />
+      <BinaryVolumeProfileDialog
+        {...common}
+        open={editing === 'volume-profile'}
+        settings={volumeProfile}
+        onSave={(next) => binaryVolumeProfileStore.set(panelId, next)}
       />
     </>
   )

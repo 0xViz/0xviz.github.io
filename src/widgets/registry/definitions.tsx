@@ -2,7 +2,7 @@ import { Btc15mCheapestPairPanel } from '@/Btc15mCheapestPairPanel'
 import { Btc15mOrderbookPanel } from '@/Btc15mOrderbookPanel'
 import { Btc15mUpDownPanel } from '@/Btc15mUpDownPanel'
 import { Btc15mWatchlistPanel } from '@/Btc15mWatchlistPanel'
-import { BinaryWidePanel } from '@/BinaryWidePanel'
+import { BinaryWidePanel, BinaryZoomPanel } from '@/BinaryWidePanel'
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
 import { Btc15mOddsCardPanel } from '@/Btc15mOddsCardPanel'
 import { StatCardPanel } from '@/StatCardPanel'
@@ -218,6 +218,29 @@ export const WIDGET_REGISTRY = [
     headerSettings: {
       exchange: true,
       interval: true,
+      indicators: true,
+      chartMenu: true,
+    },
+    stateScope: 'instance',
+    data: {
+      kind: 'query-and-stream',
+      queries: ['candles'],
+      channel: BINANCE_TRADES_CHANNEL,
+    },
+  },
+  {
+    id: 'binary-zoom-15m',
+    title: '15min Binary Zoom',
+    hideHeaderTitle: true,
+    headerSlot: true,
+    description: 'BTC perp · the last 1¾ minutes with the 15-minute candle',
+    category: 'charts',
+    component: BinaryZoomPanel,
+    grid: { x: 0, y: 0, w: 8, h: 22, minW: 8, minH: 22 },
+    openSize: { w: 18, h: 30 },
+    headerSettings: {
+      exchange: true,
+      interval: false,
       indicators: true,
       chartMenu: true,
     },

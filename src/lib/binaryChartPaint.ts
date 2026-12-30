@@ -1,5 +1,5 @@
 /**
- * Round markings and two-colored paint for the Liveline chart of the 15min Binary Wide widget.
+ * Round markings and two-colored paint for the Liveline chart of the 15min Binary Wide and 15min Binary Zoom widgets.
  *
  * Liveline draws one color and has no hook for more. So the calls it makes on its own canvas
  * context are adjusted as they happen: its reference line is replaced by the opening price
@@ -26,7 +26,9 @@ export type BinaryChartStyle = {
   /** Epoch seconds. */
   roundStart: number
   roundEnd: number
-  /** The round as a hollow candle on its end line; it opens at the reference line. */
+  /** The candle always stands near the right edge, not on the end line. */
+  isCandlePinned: boolean
+  /** The round as a hollow candle; it opens at the reference line. */
   candle: { price: number; high: number; low: number } | null
   /** Marks at their real time and price, and on the candle; sized like the ones of the BTC Perpetual chart. */
   liquidations: readonly AggregatedLiquidationEvent[]
@@ -34,15 +36,36 @@ export type BinaryChartStyle = {
   liquidationAnchor: number
   /** Marks of at least this many USD have their value beside them. */
   liquidationLabelFrom: number
+  /** The opening price is known. Until then Liveline has no reference line, and nothing of the round is drawn. */
+  hasReference: boolean
   /** Another chart follows below: no axis line, and start and end run on down to it. */
   continuesBelow: boolean
+  /** The line at the live price is stronger and starts at the panel's edge, not at the curve. */
+  hasLongPriceLine: boolean
 }
 
-const CANDLE_WIDTH = 22
+export const CANDLE_WIDTH = 22
 /** The marks are half as strong as on the Perp Chart. */
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
-const CANDLE_REACH = 17
+export const CANDLE_REACH = 17
+/** Three bands of levels stand between a pinned candle and the price axis. */
+const BAND_COUNT = 3
+const BAND_GAP = 3
+/** A narrower chart has thinner bands. */
+const WIDE_FROM = 500
+
+/** Places of the bands from the left, in a chart that is `right` pixels wide without its price axis. */
+export function bandPlaces(right: number): { left: number; width: number }[] {
+  const width = right < WIDE_FROM ? 20 : 2 * CANDLE_WIDTH
+  return Array.from({ length: BAND_COUNT }, (_, index) => ({
+    left: right - (BAND_COUNT - index) * (width + BAND_GAP),
+    width,
+  }))
+}
+
+/** Between a pinned candle's reach and the price axis, as a part of the chart's width without that axis. */
+const PINNED_GAP = 0.1
 /** Only the live dot is drawn with this radius. */
 const DOT_RADIUS = 6.5
 /** Part of the way to the live price per frame, close to how Liveline moves its dot. */
@@ -52,7 +75,11 @@ const MARK_LENGTH = 10
 const MARK_LENGTH_GAIN = 10
 /** Empty edge that keeps a mark apart from the curve, which has the same colors. */
 const MARK_GAP = 1.5
+/** Of the reference line, and of the line at the live price, which Liveline draws after it. */
 const REFERENCE_DASH = '4,4'
+const PRICE_LINE = { opacity: 0.8, width: 1.5, dash: [4, 4] }
+/** Liveline fades out everything left of the curve and its first pixels. */
+const FADE_WIDTH = 40
 const FAR_OPACITY = 0.3
 const NEAR_OPACITY = 0.05
 /** Fainter than the line at the live price, which is the one to read. */
@@ -60,6 +87,45 @@ const MARKER_OPACITY = 0.3
 /** Strength of the curve before the round. */
 const PAST_OPACITY = 0.6
 const TIME_LEFT_OPACITY = 0.7
+
+/** Middle of the round's candle; `null` while its end line is out of view. */
+export function candleXAt(
+  { w, pad, toX }: Pick<LivelineLayout, 'w' | 'pad' | 'toX'>,
+  { roundEnd, isCandlePinned }: Pick<BinaryChartStyle, 'roundEnd' | 'isCandlePinned'>,
+): number | null {
+  const right = w - pad.right
+  if (isCandlePinned) {
+    return Math.min(right - PINNED_GAP * right, bandPlaces(right)[0].left) - CANDLE_REACH
+  }
+  const x = toX(roundEnd)
+  return x >= pad.left && x <= right ? x : null
+}
+
+/** Between the live dot and its badge. */
+export const DOT_BADGE_GAP = 9
+
+/**
+ * Place of the badge at the live dot in a chart with a pinned candle: right of the dot, or without
+ * room before the candle left of it, on the side of the curve that is away from the opening price.
+ * What hangs below the badge stays inside the chart too.
+ */
+export function pinnedDotBadgePlace(
+  dot: { x: number; y: number; isBelow: boolean },
+  badge: { width: number; height: number; hang: number },
+  chart: { candleLeft: number; top: number; bottom: number },
+): { x: number; y: number; side: 'right' | 'none' } {
+  const { width, height, hang } = badge
+  const inside = (y: number) => Math.max(chart.top, Math.min(chart.bottom - height - hang, y))
+  const x = dot.x + DOT_BADGE_GAP
+  if (x + width <= chart.candleLeft) {
+    const beside = dot.y - height / 2
+    const y = inside(beside)
+    // Its tail would not point at the dot any more.
+    return { x, y, side: y === beside ? 'right' : 'none' }
+  }
+  const y = dot.isBelow ? dot.y + DOT_BADGE_GAP : dot.y - DOT_BADGE_GAP - height - hang
+  return { x: Math.max(0, dot.x - DOT_BADGE_GAP - width), y: inside(y), side: 'none' }
+}
 
 export function paintBinaryChart(
   canvas: HTMLCanvasElement,
@@ -84,6 +150,8 @@ export function paintBinaryChart(
   let candlePrice: number | null = null
   /** Middle of the candle in this frame; `null` while it is not drawn. */
   let candleX: number | null = null
+  /** Height of a long price line, until its faded part is drawn again. */
+  let priceLineY: number | null = null
   let pathStart = { x: 0, y: 0 }
   let pathEndX = 0
 
@@ -104,9 +172,11 @@ export function paintBinaryChart(
     const priceY = layout.toY(candlePrice)
     const top = Math.min(openY, priceY)
     const height = Math.max(1, Math.abs(openY - priceY))
-    const highY = Math.min(top, layout.toY(candle.high))
-    const lowY = Math.max(top + height, layout.toY(candle.low))
-    // Takes the place of the dotted end line.
+    // A short window may not reach the highest and lowest price of the round.
+    const { pad, h } = layout
+    const highY = Math.min(top, Math.max(pad.top, layout.toY(candle.high)))
+    const lowY = Math.max(top + height, Math.min(h - pad.bottom, layout.toY(candle.low)))
+    // Takes the place of the dotted lines.
     native.clearRect.call(context, x - CANDLE_WIDTH / 2, highY - 2, CANDLE_WIDTH, lowY - highY + 4)
     context.strokeStyle = priceY <= openY ? up : down
     context.lineWidth = 1.5
@@ -175,7 +245,7 @@ export function paintBinaryChart(
   }
 
   const drawRound = (y: number, layout: LivelineLayout) => {
-    const { text, roundStart, roundEnd, continuesBelow } = readStyle()
+    const { text, roundStart, roundEnd, continuesBelow, isCandlePinned } = readStyle()
     const left = layout.pad.left
     const right = layout.w - layout.pad.right
     const endX = layout.toX(roundEnd)
@@ -191,7 +261,9 @@ export function paintBinaryChart(
     native.setLineDash.call(context, [])
     context.lineWidth = 1.5
     const from = Math.max(left, startX)
-    const to = Math.min(right, endX)
+    const x = candleXAt(layout, readStyle())
+    // On to a pinned candle, which opens at this price.
+    const to = isCandlePinned && x !== null ? x : Math.min(right, endX)
     // Solid until now, dotted until the end. Liveline's time axis follows the local clock too.
     const now = Math.min(to, Math.max(from, layout.toX(Date.now() / 1000)))
     context.strokeStyle = text
@@ -202,7 +274,22 @@ export function paintBinaryChart(
       line(now, y, to, y)
     }
     native.setLineDash.call(context, [])
-    if (endX >= left && endX <= right) drawCandle(endX, y, layout)
+    if (x !== null) drawCandle(x, y, layout)
+    context.restore()
+  }
+
+  const drawPriceLine = (y: number, from: number, to: number) => {
+    const { up, down } = readStyle()
+    context.save()
+    context.strokeStyle = rgbaFromResolvedCssColor(
+      referenceY !== null && y > referenceY ? down : up,
+      PRICE_LINE.opacity,
+    )
+    context.lineWidth = PRICE_LINE.width
+    native.setLineDash.call(context, PRICE_LINE.dash)
+    // The dashes of both parts fit together.
+    context.lineDashOffset = from
+    line(from, y, to, y)
     context.restore()
   }
 
@@ -211,6 +298,7 @@ export function paintBinaryChart(
     setTransform(...args: unknown[]) {
       referenceY = null
       candleX = null
+      priceLineY = null
       native.setTransform.apply(context, args as [])
     },
     arc(...args: Parameters<CanvasRenderingContext2D['arc']>) {
@@ -221,6 +309,18 @@ export function paintBinaryChart(
         onDot({ x, y, isBelow: referenceY !== null && y > referenceY, candle })
       }
       native.arc.apply(context, args)
+    },
+    fillRect(...args: Parameters<CanvasRenderingContext2D['fillRect']>) {
+      native.fillRect.apply(context, args)
+      const layout = readLayout()
+      // The fade is over: the price line runs through it.
+      if (priceLineY === null || !layout) return
+      if (context.globalCompositeOperation !== 'destination-out') return
+      context.save()
+      context.globalCompositeOperation = 'source-over'
+      drawPriceLine(priceLineY, 0, layout.pad.left + FADE_WIDTH)
+      context.restore()
+      priceLineY = null
     },
     moveTo(x: number, y: number) {
       pathStart = { x, y }
@@ -233,9 +333,14 @@ export function paintBinaryChart(
     stroke() {
       const dash = context.getLineDash().join()
       const layout = readLayout()
-      if (referenceY === null && dash === REFERENCE_DASH && layout) {
+      if (referenceY === null && dash === REFERENCE_DASH && layout && readStyle().hasReference) {
         referenceY = pathStart.y
         drawRound(referenceY, layout)
+        return
+      }
+      if (dash === REFERENCE_DASH && layout && readStyle().hasLongPriceLine) {
+        priceLineY = pathStart.y
+        drawPriceLine(priceLineY, layout.pad.left + FADE_WIDTH, layout.w - layout.pad.right)
         return
       }
       // The panel draws this line itself, down through the strips.

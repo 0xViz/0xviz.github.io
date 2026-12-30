@@ -1,19 +1,24 @@
 import { Liveline, type LivelineLayout } from 'liveline'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { BinaryWideDialogs } from '@/BinaryWideDialogs'
+import { BinaryVolumeProfile, type BadgeBox } from '@/BinaryVolumeProfile'
+import { BinaryYesPrice } from '@/BinaryYesPrice'
 import { BinaryStripPane } from '@/BinaryStripPane'
 import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
 import { BinaryBadge } from '@/BinaryBadge'
 import { BinaryLiquidationStrip } from '@/BinaryLiquidationStrip'
 import { BinaryLiquidationLevels, type LevelPointer } from '@/BinaryLiquidationLevels'
-import { BinaryEndCountdown, BinaryRoundCountdown } from '@/BinaryRoundCountdown'
+import { BinaryEndCountdown, BinaryRoundBand, BinaryRoundCountdown } from '@/BinaryRoundCountdown'
 import { binaryWideSettingsStore } from '@/binaryWidgetSettings'
 import { useBinaryChartColors, type BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
-import { paintBinaryChart, type BinaryChartStyle } from '@/lib/binaryChartPaint'
+import {
+  bandPlaces, CANDLE_REACH, candleXAt, DOT_BADGE_GAP, paintBinaryChart, pinnedDotBadgePlace, type BinaryChartStyle,
+} from '@/lib/binaryChartPaint'
 import {
   currentReference,
   fillGaps,
@@ -25,6 +30,7 @@ import {
 import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
 import { crosshairAt, valueAt, type ChartCrosshair, type StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
+import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { cn } from '@/lib/utils'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { AggregatedLiquidationEvent } from '@/market/aggregatedLiquidations'
@@ -42,11 +48,14 @@ const priceFormat = new Intl.NumberFormat('en-US', {
 const formatPrice = (value: number) => priceFormat.format(value)
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const formatWhole = (value: number) => wholeFormat.format(value)
+/** Close to the opening price two digits would only say −0.00%. */
+const formatDistance = (percent: number) =>
+  `${signed(percent, Math.abs(percent) < 0.01 ? 3 : 2)}%`
 const minuteFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const secondFormat = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' })
 const formatMinute = (time: number) => minuteFormat.format(time * 1000)
 const formatSecond = (time: number) => secondFormat.format(time * 1000)
-/** The line's own height is left empty above and below it: it gets the middle third. */
+/** So much of the line's own height is left empty above and below it: it gets the middle third. */
 const RANGE_MARGIN = 1
 /** The price axis shows whole dollars, unless everything in view is closer together than this. */
 const WHOLE_FROM_SPAN = 10
@@ -60,17 +69,68 @@ const READOUT = { top: 4, height: 18, minWidth: 300 }
 const NO_TOOLTIP_Y = -100
 /** Between two badges, one above the other. */
 const BADGE_GAP = 2
-/** Between the live dot and its badge. */
-const DOT_BADGE_GAP = 9
 const AXIS_WIDTH = { whole: 66, decimal: 80 }
 
-/** Seconds before and after the live price, which stays in the middle; 15m has a longer past. */
-function shownTime(windowSecs: number): { past: number; ahead: number } {
-  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs }
-  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS }
+type BinaryView = {
+  /** Seconds before and after the live price. */
+  past: number
+  ahead: number
+  /** In a chart at least this wide the live price stands so many seconds further to the right. */
+  shift?: { seconds: number; minWidth: number }
+  /** The candle of the round stands near the right edge, not on the end line. */
+  isCandlePinned: boolean
+  /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
+  leftGap?: number
+  /** Three bands beside the price axis show the nearest large level on each side. */
+  hasBands: boolean
+  /** No row above the chart: only the change in this round stands in the panel's header. */
+  hasHeaderRow?: boolean
+  /** A band below everything shows how much of the round has passed. */
+  hasRoundBand?: boolean
+  /** Polymarket's price of Yes stands at the live price. */
+  hasYesPrice?: boolean
+  /** Instead of `RANGE_MARGIN`. */
+  rangeMargin?: number
 }
 
-export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps) {
+/** The live price stays in the middle; 15m has a longer past. */
+function wideView(windowSecs: number): BinaryView {
+  const common = { isCandlePinned: false, hasBands: false }
+  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, ...common }
+  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, ...common }
+}
+
+const ZOOM_VIEW: BinaryView = {
+  // The free space at the left stands for another 45 seconds, so the live price is in the middle of a narrow chart.
+  past: 1.75 * 60,
+  leftGap: 0.15,
+  ahead: 2.5 * 60,
+  // In a narrower one the live dot would be on the candle.
+  shift: { seconds: 30, minWidth: 380 },
+  isCandlePinned: true,
+  hasBands: true,
+  hasHeaderRow: true,
+  hasRoundBand: true,
+  hasYesPrice: true,
+  // The line gets a fifth of the height, with 40 % free above and below it.
+  rangeMargin: 2,
+}
+
+export function BinaryWidePanel(props: WidgetInstanceProps) {
+  const { windowSecs } = usePanelSetting(binaryWideSettingsStore, props.panelId)
+  return <BinaryRoundPanel {...props} view={wideView(windowSecs)} />
+}
+
+/** 15min Binary Wide with one fixed time window, close to the live price. */
+export function BinaryZoomPanel(props: WidgetInstanceProps) {
+  return <BinaryRoundPanel {...props} view={ZOOM_VIEW} />
+}
+
+function BinaryRoundPanel({
+  panelId,
+  headerSettings,
+  view,
+}: WidgetInstanceProps & { view: BinaryView }) {
   const { exchange, windowSecs } = usePanelSetting(binaryWideSettingsStore, panelId)
   const { feed, connection } = useBinaryRound(exchange)
   const indicators = useBinaryWideIndicators({
@@ -78,10 +138,17 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
     fields: headerSettings,
     exchange,
     windowSecs,
+    hasVolumeProfile: view.leftGap !== undefined,
   })
   const colors = useBinaryChartColors()
   // The countdown stands at the end of the round, or in the first row while that is out of view.
   const [isAtEnd, setIsAtEnd] = useState(false)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  const findHeaderSlot = useCallback(
+    (body: HTMLDivElement | null) =>
+      setHeaderSlot(body && document.getElementById(panelHeaderSlotId(panelId))),
+    [panelId],
+  )
 
   const { price, tradeTime } = feed
   const points = useMemo(() => fillGaps(feed.points), [feed.points])
@@ -103,33 +170,38 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
   const live = connection === 'open'
   const change = reference ? price - reference.price : null
   const falling = change !== null && change < 0
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-1">
-      <div className="flex shrink-0 items-baseline gap-2 overflow-hidden whitespace-nowrap tabular-nums">
-        <span
-          role="img"
-          aria-label={live ? 'Live' : 'Reconnecting'}
-          className={cn('size-1.5 shrink-0 self-center rounded-full', live ? 'bg-up' : 'bg-down')}
-        />
+  const row = (
+    <div className="flex w-full shrink-0 items-baseline gap-2 overflow-hidden whitespace-nowrap tabular-nums">
+      <span
+        role="img"
+        aria-label={live ? 'Live' : 'Reconnecting'}
+        className={cn('size-1.5 shrink-0 self-center rounded-full', live ? 'bg-up' : 'bg-down')}
+      />
+      {!view.hasHeaderRow && (
         <span className={cn('text-lg font-semibold text-foreground', !live && 'opacity-50')}>
           ${formatPrice(price)}
         </span>
-        {change !== null && (
-          <span
-            title="Difference from the opening price of this round"
-            className={cn('text-xs', falling ? 'text-down' : 'text-win', !live && 'opacity-50')}
-          >
-            {falling ? '−' : '+'}${formatPrice(Math.abs(change))}
-          </span>
-        )}
-        {reference && !isAtEnd && <BinaryRoundCountdown start={reference.start} />}
-      </div>
+      )}
+      {change !== null && (
+        <span
+          title="Difference from the opening price of this round"
+          className={cn('text-xs', falling ? 'text-down' : 'text-win', !live && 'opacity-50')}
+        >
+          {falling ? '−' : '+'}${formatPrice(Math.abs(change))}
+        </span>
+      )}
+      {reference && !isAtEnd && !view.hasHeaderRow && <BinaryRoundCountdown start={reference.start} />}
+    </div>
+  )
+  return (
+    <div ref={findHeaderSlot} className="flex h-full min-h-0 flex-col gap-1">
+      {view.hasHeaderRow ? headerSlot && createPortal(row, headerSlot) : row}
       <BinaryChart
         // Never animates from the price of one exchange to the other.
         key={exchange}
         points={points}
         price={price}
-        windowSecs={windowSecs}
+        view={view}
         start={start}
         referencePrice={reference?.price}
         range={feed.range?.start === start ? feed.range : null}
@@ -139,6 +211,7 @@ export function BinaryWidePanel({ panelId, headerSettings }: WidgetInstanceProps
         minutes={feed.minutes}
         colors={colors}
       />
+      {view.hasRoundBand && <BinaryRoundBand start={start} />}
       <BinaryWideDialogs
         panelId={panelId}
         editing={indicators.editing}
@@ -153,7 +226,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  windowSecs,
+  view,
   start,
   referencePrice,
   range,
@@ -165,7 +238,7 @@ function BinaryChart({
   panelId: string
   points: FeedPoint[]
   price: number
-  windowSecs: number
+  view: BinaryView
   /** Start of the round being traded. */
   start: number
   referencePrice: number | undefined
@@ -179,7 +252,7 @@ function BinaryChart({
   onEndLabel: (isShown: boolean) => void
   colors: BinaryChartColors
 }) {
-  const { strips, marks, levels, liquidations: bars, setEditing } = indicators
+  const { strips, marks, levels, volumeProfile, liquidations: bars, setEditing } = indicators
   const recent = useBinaryLiquidations(marks?.minNotionalUsd ?? null)
   const liquidations = useMemo(
     () => (marks ? recent.filter(({ side }) => liquidationEventMarkSideVisible(side, marks)) : []),
@@ -195,9 +268,17 @@ function BinaryChart({
     // A strip that is off keeps the height it had.
     if (isDone) chartPaneHeightsStore.set(panelId, { ...savedHeights, ...next })
   }
+  /** Of the chart with its price axis. */
+  const [width, setWidth] = useState(0)
+  const { shift, isCandlePinned, leftGap, hasBands, hasYesPrice, rangeMargin = RANGE_MARGIN } = view
+  const shiftSeconds = shift && width >= shift.minWidth ? shift.seconds : 0
+  const past = view.past + shiftSeconds
+  const ahead = view.ahead - shiftSeconds
   const area = useRef<HTMLDivElement>(null)
   const dotBadge = useRef<HTMLDivElement>(null)
   const openBadge = useRef<HTMLDivElement>(null)
+  /** Where the opening price stands, for the text beside it. */
+  const openBox = useRef<BadgeBox | null>(null)
   const endBadge = useRef<HTMLDivElement>(null)
   /** With its word. */
   const endBadgeWidth = useRef(0)
@@ -218,17 +299,23 @@ function BinaryChart({
   const style = {
     ...colors,
     roundStart: start, roundEnd: start + ROUND_SECONDS,
+    isCandlePinned,
     candle: range ? { price, high: range.high, low: range.low } : null,
     liquidations,
     liquidationAnchor: marks?.minNotionalUsd ?? 0,
     liquidationLabelFrom: marks?.labelThresholdUsd ?? Infinity,
+    hasReference: referencePrice !== undefined,
     // The strips continue the chart, so nothing separates them from it.
     continuesBelow: Boolean(strips.rsi || strips.vwapDistance || bars),
+    hasLongPriceLine: leftGap !== undefined,
   }
   const latestStyle = useRef<BinaryChartStyle>(style)
+  const hasProfile = volumeProfile !== null
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
-      const top = w < READOUT.minWidth ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
+      // Below the readout.
+      const hasReadout = w >= READOUT.minWidth
+      const top = !hasReadout ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
       const y = Math.max(top, Math.min(BADGE_TOP.max, h * BADGE_TOP.part))
       const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
         element.dataset.side = side
@@ -236,16 +323,26 @@ function BinaryChart({
         element.style.transform = `translate(${side === 'left' ? x - element.offsetWidth : x}px, ${y}px)`
       }
       const open = openBadge.current
+      openBox.current = null
       if (open) {
-        const x = toX(latestStyle.current.roundStart)
-        if (x < 0) place(open, 'none', 0)
+        const start = toX(latestStyle.current.roundStart)
+        const isOut = start < pad.left
         // Outside the round, unless the panel ends there.
-        else place(open, x < open.offsetWidth ? 'right' : 'left', x)
+        const side = isOut ? 'none' : start < open.offsetWidth ? 'right' : 'left'
+        // Beside the volume profile, unless a narrow chart needs that place for the countdown.
+        const x = !isOut ? start : hasProfile && hasReadout ? pad.left : 0
+        place(open, side, x)
+        const left = side === 'left' ? x - open.offsetWidth : x
+        openBox.current = {
+          left, right: left + open.offsetWidth, top: y, bottom: y + open.offsetHeight,
+        }
       }
       const end = endBadge.current
       if (!end) return
       const x = toX(latestStyle.current.roundEnd)
-      const isShown = x <= w - pad.right
+      // Not over the bands beside the price axis.
+      const limit = hasBands ? bandPlaces(w - pad.right)[0].left : w
+      const isShown = x <= Math.min(limit, w - pad.right)
       onEndLabel(isShown)
       if (!isShown) {
         end.style.visibility = 'hidden'
@@ -253,30 +350,29 @@ function BinaryChart({
       }
       // Right of the line, over the price axis and without its word if need be.
       if (end.dataset.short !== 'true') endBadgeWidth.current = end.offsetWidth
-      end.dataset.short = String(x + endBadgeWidth.current > w)
-      place(end, x + end.offsetWidth > w ? 'left' : 'right', x)
+      end.dataset.short = String(x + endBadgeWidth.current > limit)
+      place(end, x + end.offsetWidth > limit ? 'left' : 'right', x)
     },
-    [onEndLabel],
+    [onEndLabel, hasBands, hasProfile],
   )
-  const is15m = windowSecs === ROUND_SECONDS
-  const { past, ahead } = shownTime(windowSecs)
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
   for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
   const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
   const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
   const formatValue = isWhole ? formatWhole : formatPrice
-  const formatTime = is15m ? formatMinute : formatSecond
+  const formatTime = past > 5 * 60 ? formatMinute : formatSecond
   const latestReadout = useRef<ReadoutSource>({ points, formatValue, formatTime })
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
+    setWidth(next.w)
     placeBadges(next)
     const crosshair = crosshairAt(pointerX.current, next)
     if (line.current) {
       line.current.style.visibility = crosshair ? 'visible' : 'hidden'
       if (crosshair) line.current.style.transform = `translateX(${crosshair.x - 0.5}px)`
     }
-    if (readout.current) placeReadout(readout.current, next, crosshair, latestReadout.current)
+    if (readout.current) placeReadout(readout.current, next, crosshair, latestReadout.current, latestStyle.current)
     for (const paint of stripPainters.current) {
       paint(next, area.current?.offsetTop ?? 0, crosshair)
     }
@@ -298,11 +394,16 @@ function BinaryChart({
         const { w, pad } = layout.current
         const { offsetWidth: width, offsetHeight: height } = element
         const right = w - pad.right
+        const bottom = layout.current.h - pad.bottom
         let x = dot.x + DOT_BADGE_GAP
         let y = dot.y - height / 2
         let side = 'right'
         // Beside the dot, or behind the candle when that is in the way.
-        if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
+        if (dot.candle && latestStyle.current.isCandlePinned) {
+          const size = { width, height, hang: element.scrollHeight - height }
+          const chart = { candleLeft: dot.candle.left, top: pad.top, bottom }
+          ;({ x, y, side } = pinnedDotBadgePlace(dot, size, chart))
+        } else if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
         if (x + width > right) {
           // No room for either: before the candle, on the side away from the opening price.
           x = (dot.candle?.left ?? right) - width
@@ -313,9 +414,9 @@ function BinaryChart({
         for (const badge of [openBadge.current, endBadge.current]) {
           if (!badge || badge.style.visibility === 'hidden') continue
           const { m41: badgeX, m42: badgeY } = new DOMMatrix(badge.style.transform)
-          const bottom = badgeY + badge.offsetHeight + BADGE_GAP
-          if (x < badgeX + badge.offsetWidth && x + width > badgeX && y < bottom) {
-            y = bottom
+          const below = badgeY + badge.offsetHeight + BADGE_GAP
+          if (x < badgeX + badge.offsetWidth && x + width > badgeX && y < below) {
+            y = below
             side = 'none'
           }
         }
@@ -330,6 +431,8 @@ function BinaryChart({
     () => (referencePrice === undefined ? undefined : { value: referencePrice }),
     [referencePrice],
   )
+  /** Free space before the curve and the strips, in pixels. */
+  const left = leftGap && width > 0 ? leftGap * (width - axisWidth) : undefined
   /** Liveline only follows the pointer on its own chart; this tells it about the strips. */
   const tellLiveline = (type: 'mousemove' | 'mouseleave', clientX = 0) => {
     area.current
@@ -339,6 +442,7 @@ function BinaryChart({
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col gap-1"
+      style={{ '--strip-left': `${left ?? 0}px` } as CSSProperties}
       onPointerMove={({ currentTarget, clientX }) => {
         pointerX.current = clientX - currentTarget.getBoundingClientRect().left
       }}
@@ -356,6 +460,18 @@ function BinaryChart({
         data-pointer-line
         className="pointer-events-none absolute inset-y-0 left-0 invisible w-px bg-foreground/70"
       />
+      {/* Behind the chart and the strips, whose lines start right of it. */}
+      {volumeProfile && (
+        <BinaryVolumeProfile
+          addPainter={addStripPainter}
+          minutes={minutes}
+          start={start}
+          price={price}
+          candles={volumeProfile.candles}
+          colors={colors}
+          openBox={openBox}
+        />
+      )}
       <div
         ref={area}
         data-pane="candle"
@@ -365,7 +481,7 @@ function BinaryChart({
           const { left, top } = currentTarget.getBoundingClientRect()
           pointer.current = { x: clientX - left, y: clientY - top }
           setHoveredMark(
-            markAt(liquidations, layout.current, pointer.current, start, Boolean(style.candle)),
+            markAt(liquidations, layout.current, pointer.current, style),
           )
         }}
         onDoubleClick={() => {
@@ -387,15 +503,19 @@ function BinaryChart({
             pointer={pointer}
             price={price}
             settings={levels}
+            hasBands={hasBands}
           />
         )}
         <Liveline
           data={points}
           value={price}
           window={past + ahead}
-          padding={{ right: axisWidth }}
+          padding={{
+            right: axisWidth,
+            ...(left !== undefined && { left }),
+          }}
           tailSecs={ahead}
-          rangeMargin={RANGE_MARGIN}
+          rangeMargin={rangeMargin}
           onLayout={keepLayout}
           referenceLine={referenceLine}
           theme={colors.theme}
@@ -428,8 +548,9 @@ function BinaryChart({
             ref={dotBadge}
             title="Distance from the opening price of this round"
             tone={price < referencePrice ? 'text-down' : 'text-win'}
+            below={hasYesPrice && <BinaryYesPrice start={start} />}
           >
-            {signed((price / referencePrice - 1) * 100, 2)}%
+            {formatDistance((price / referencePrice - 1) * 100)}
           </BinaryBadge>
         )}
       </div>
@@ -498,10 +619,12 @@ type ReadoutSource = {
 /** Writes the price and time at the line above it, inside the chart. */
 function placeReadout(
   element: HTMLDivElement,
-  { w, pad }: LivelineLayout,
+  layout: LivelineLayout,
   crosshair: ChartCrosshair | null,
   { points, formatValue, formatTime }: ReadoutSource,
+  style: BinaryChartStyle,
 ) {
+  const { w, pad } = layout
   const value = crosshair && valueAt(points, crosshair.time)
   if (!crosshair || value === null || w < READOUT.minWidth) {
     element.style.visibility = 'hidden'
@@ -514,7 +637,10 @@ function placeReadout(
     if (part.textContent !== text) part.textContent = text
   })
   const width = element.offsetWidth
-  const x = Math.max(pad.left + 4, Math.min(w - pad.right - width, crosshair.x - width / 2))
+  // Not over a candle that always stands there.
+  const candleX = style.isCandlePinned ? candleXAt(layout, style) : null
+  const right = candleX === null ? w - pad.right : candleX - CANDLE_REACH - 4
+  const x = Math.max(pad.left + 4, Math.min(right - width, crosshair.x - width / 2))
   element.style.visibility = 'visible'
   element.style.transform = `translate(${x}px, ${pad.top + READOUT.top}px)`
 }
@@ -526,18 +652,18 @@ function markAt(
   liquidations: readonly AggregatedLiquidationEvent[],
   layout: LivelineLayout | null,
   pointer: { x: number; y: number },
-  start: number,
-  hasCandle: boolean,
+  style: BinaryChartStyle,
 ): HoveredMark | null {
   if (!layout) return null
+  const candleX = style.candle && candleXAt(layout, style)
   let nearest: HoveredMark | null = null
   let shortest = Infinity
   for (const event of liquidations) {
     const time = event.tradeTime / 1000
     const y = layout.toY(event.price)
     const places = [layout.toX(time)]
-    if (hasCandle && time >= start && time < start + ROUND_SECONDS) {
-      places.push(layout.toX(start + ROUND_SECONDS))
+    if (candleX !== null && time >= style.roundStart && time < style.roundEnd) {
+      places.push(candleX)
     }
     for (const x of places) {
       const away = { x: Math.abs(x - pointer.x), y: Math.abs(y - pointer.y) }
