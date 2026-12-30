@@ -4,7 +4,7 @@ import { BinaryStripLabel } from '@/BinaryStripLabel'
 import type { BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
 import { ROUND_SECONDS } from '@/lib/polymarketRound'
-import { stripFrame, type StripPainter } from '@/lib/binaryStripFrame'
+import { stripFrame, type ChartCrosshair, type StripPainter } from '@/lib/binaryStripFrame'
 import {
   bucketAggregatedLiquidationEvents,
   type AggregatedLiquidationBucket,
@@ -55,8 +55,8 @@ export function BinaryLiquidationStrip({
   })
   useEffect(
     () =>
-      addPainter((layout, chartTop) => {
-        if (canvas.current) paintBars(canvas.current, layout, chartTop, latest.current)
+      addPainter((layout, chartTop, crosshair) => {
+        if (canvas.current) paintBars(canvas.current, layout, chartTop, crosshair, latest.current)
       }),
     [addPainter],
   )
@@ -92,6 +92,7 @@ function paintBars(
   canvas: HTMLCanvasElement,
   layout: LivelineLayout,
   chartTop: number,
+  crosshair: ChartCrosshair | null,
   {
     buckets,
     start,
@@ -106,11 +107,25 @@ function paintBars(
 ) {
   const frame = stripFrame(canvas, layout, chartTop, start, colors)
   if (!frame) return
-  const { context, height, left, right, scaleValue } = frame
+  const { context, height, left, right, scaleValue, readout } = frame
+  const drawReadout = () => {
+    if (!crosshair) return
+    const minute = buckets.find(
+      ({ time }) => crosshair.time >= time && crosshair.time < time + MINUTE,
+    )
+    readout(crosshair, [
+      { text: `Long ${formatUsd(minute?.long ?? 0)}`, color: colors.down },
+      { text: ' · ', color: colors.muted },
+      { text: `Short ${formatUsd(minute?.short ?? 0)}`, color: colors.up },
+    ])
+  }
   const { toX } = layout
   const shown = buckets.filter(({ time }) => toX(time + MINUTE) > left && toX(time) < right)
   const highest = Math.max(0, ...shown.flatMap(({ long, short }) => [long, short]))
-  if (highest === 0) return
+  if (highest === 0) {
+    drawReadout()
+    return
+  }
   const isTop = settings.position === 'top'
   const base = isTop ? BARS_TOP : height
   const tip = isTop ? height - 5 : BARS_TOP
@@ -143,4 +158,5 @@ function paintBars(
     }
   }
   context.restore()
+  drawReadout()
 }

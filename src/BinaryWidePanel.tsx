@@ -23,7 +23,7 @@ import {
   type RoundFeed,
 } from '@/lib/binaryRound'
 import { ROUND_SECONDS, roundStart } from '@/lib/polymarketRound'
-import type { StripPainter } from '@/lib/binaryStripFrame'
+import { crosshairAt, type StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
 import { cn } from '@/lib/utils'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
@@ -196,6 +196,9 @@ function BinaryChart({
   const endBadgeWidth = useRef(0)
   const layout = useRef<LivelineLayout | null>(null)
   const pointer = useRef<LevelPointer>(null)
+  /** Pointer on the chart or a strip, from their left edge. */
+  const pointerX = useRef<number | null>(null)
+  const pointerLine = useRef<HTMLDivElement>(null)
   const stripPainters = useRef(new Set<StripPainter>())
   const addStripPainter = useCallback((paint: StripPainter) => {
     const painters = stripPainters.current
@@ -249,7 +252,15 @@ function BinaryChart({
   const keepLayout = useCallback((next: LivelineLayout) => {
     layout.current = next
     placeBadges(next)
-    for (const paint of stripPainters.current) paint(next, area.current?.offsetTop ?? 0)
+    const crosshair = crosshairAt(pointerX.current, next)
+    const line = pointerLine.current
+    if (line) {
+      line.style.opacity = String(crosshair?.opacity ?? 0)
+      if (crosshair) line.style.transform = `translateX(${crosshair.x - 0.5}px)`
+    }
+    for (const paint of stripPainters.current) {
+      paint(next, area.current?.offsetTop ?? 0, crosshair)
+    }
   }, [placeBadges])
   useEffect(() => {
     latestStyle.current = style
@@ -306,8 +317,32 @@ function BinaryChart({
   for (const point of points) if (point.time >= shownFrom) shownPrices.push(point.value)
   const isWhole = Math.max(...shownPrices) - Math.min(...shownPrices) >= WHOLE_FROM_SPAN
   const axisWidth = isWhole ? AXIS_WIDTH.whole : AXIS_WIDTH.decimal
+  /** Liveline only follows the pointer on its own chart; this tells it about the strips. */
+  const tellLiveline = (type: 'mousemove' | 'mouseleave', clientX = 0) => {
+    area.current
+      ?.querySelector('canvas:not([data-levels])')
+      ?.parentElement?.dispatchEvent(new MouseEvent(type, { clientX }))
+  }
   return (
-    <>
+    <div
+      className="relative flex min-h-0 flex-1 flex-col gap-1"
+      onPointerMove={({ currentTarget, clientX }) => {
+        pointerX.current = clientX - currentTarget.getBoundingClientRect().left
+      }}
+      onMouseMove={({ target, clientX }) => {
+        if (!area.current?.contains(target as Node)) tellLiveline('mousemove', clientX)
+      }}
+      onPointerLeave={() => {
+        pointerX.current = null
+        tellLiveline('mouseleave')
+      }}
+    >
+      {/* First, so that the badges and labels stay above it. */}
+      <div
+        ref={pointerLine}
+        data-pointer-line
+        className="pointer-events-none absolute inset-y-0 left-0 w-px bg-[repeating-linear-gradient(to_bottom,currentColor_0_2px,transparent_2px_5px)] text-foreground/60 opacity-0"
+      />
       <div
         ref={area}
         data-pane="candle"
@@ -355,6 +390,8 @@ function BinaryChart({
           formatValue={isWhole ? formatWhole : formatPrice}
           formatTime={is15m ? formatMinute : formatSecond}
           badgeVariant="minimal"
+          // Above the badges on the start and end line.
+          tooltipY={4}
           // Its arrows and glow have fixed colors that ignore the theme.
           momentum={false}
         />
@@ -427,7 +464,7 @@ function BinaryChart({
           />
         </BinaryStripPane>
       )}
-    </>
+    </div>
   )
 }
 
