@@ -22,6 +22,9 @@ test('lists the open markets of every exchange and moves on to the next round', 
         : [{ outcomes: '["Up","Down"]', clobTokenIds: '["1","2"]', question: 'BTC', volumeNum: 10278.4 }],
     })
   })
+  await page.route(/data-api\.polymarket\.com/, (route) =>
+    route.fulfill({ json: { data: [{ timestamp: start + 60, price: 0.5 }, { timestamp: start + 300, price: 0.7 }] } }),
+  )
   await page.routeWebSocket(/ws-subscriptions-clob\.polymarket\.com/, (socket) => {
     socket.onMessage((message) => {
       if (message === 'PING') return socket.send('PONG')
@@ -39,8 +42,9 @@ test('lists the open markets of every exchange and moves on to the next round', 
       },
     }),
   )
+  await page.route(/zklighter\.elliot\.ai\/api\/v1\/candles/, (route) => route.fulfill({ json: { c: [] } }))
   await page.route(/zklighter\.elliot\.ai\/api\/v1\/upDownCandles/, (route) =>
-    route.fulfill({ json: { candles: [{ timestamp: start + ROUND, close: '48300.5' }] } }),
+    route.fulfill({ json: { candles: [{ timestamp: start + ROUND, close: '48156.19' }] } }),
   )
   await page.routeWebSocket(/zklighter\.elliot\.ai/, (socket) => {
     socket.onMessage((message) => {
@@ -96,6 +100,8 @@ test('lists the open markets of every exchange and moves on to the next round', 
   const panel = page.locator(`[data-grid-panel="${ID}"]`)
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
   await expect(row('Polymarket')).toContainText('63¢37¢102.0¢10.3K–')
+  // The past prices make a line before there are two live points.
+  await expect(row('Polymarket').locator('svg')).toHaveCount(1, { timeout: 5_000 })
   for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
   await expect(row('Polymarket')).toContainText('63¢37¢102.0¢10.3K$48,156')
   await expect(row('Polymarket').getByTitle('$48,156.19')).toBeVisible()
@@ -116,7 +122,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   now += 301
   await page.clock.fastForward(301_000)
-  await expect(row('Lighter')).toContainText('41¢59¢102.0¢5$48,301')
+  await expect(row('Lighter')).toContainText('41¢59¢102.0¢5$48,156')
   // The bids of 55¢ and 47¢ make a pair cheaper than the 100¢ it pays.
   await expect(row('Outcome')).toContainText('54¢46¢98.0¢')
   await expect(row('Outcome').getByText('98.0¢')).toHaveClass(/text-win/)
