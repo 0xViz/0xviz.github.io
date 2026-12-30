@@ -36,6 +36,8 @@ export type BinaryChartStyle = {
   liquidationAnchor: number
   /** Marks of at least this many USD have their value beside them. */
   liquidationLabelFrom: number
+  /** The opening price is known. Until then Liveline has no reference line, and nothing of the round is drawn. */
+  hasReference: boolean
   /** Another chart follows below: no axis line, and start and end run on down to it. */
   continuesBelow: boolean
   /** The line at the live price is stronger and starts at the panel's edge, not at the curve. */
@@ -103,9 +105,35 @@ export function candleXAt(
 const TOP_ROW = { half: 80, level: 145 }
 
 /** Whether the level at the top edge needs a row of its own, below the price and time at the line. */
-export function needsLevelRow(right: number): boolean {
+export function needsLevelRow(right: number, lineX: number): boolean {
   const candleLeft = Math.min(right - PINNED_GAP * right, bandPlaces(right)[0].left) - 2 * CANDLE_REACH
-  return right / 2 + TOP_ROW.half + TOP_ROW.level > candleLeft
+  return lineX + TOP_ROW.half + TOP_ROW.level > candleLeft
+}
+
+/** Between the live dot and its badge. */
+export const DOT_BADGE_GAP = 9
+
+/**
+ * Place of the badge at the live dot in a chart with a pinned candle: right of the dot, or without
+ * room before the candle left of it, on the side of the curve that is away from the opening price.
+ * What hangs below the badge stays inside the chart too.
+ */
+export function pinnedDotBadgePlace(
+  dot: { x: number; y: number; isBelow: boolean },
+  badge: { width: number; height: number; hang: number },
+  chart: { candleLeft: number; top: number; bottom: number },
+): { x: number; y: number; side: 'right' | 'none' } {
+  const { width, height, hang } = badge
+  const inside = (y: number) => Math.max(chart.top, Math.min(chart.bottom - height - hang, y))
+  const x = dot.x + DOT_BADGE_GAP
+  if (x + width <= chart.candleLeft) {
+    const beside = dot.y - height / 2
+    const y = inside(beside)
+    // Its tail would not point at the dot any more.
+    return { x, y, side: y === beside ? 'right' : 'none' }
+  }
+  const y = dot.isBelow ? dot.y + DOT_BADGE_GAP : dot.y - DOT_BADGE_GAP - height - hang
+  return { x: Math.max(0, dot.x - DOT_BADGE_GAP - width), y: inside(y), side: 'none' }
 }
 
 export function paintBinaryChart(
@@ -314,7 +342,7 @@ export function paintBinaryChart(
     stroke() {
       const dash = context.getLineDash().join()
       const layout = readLayout()
-      if (referenceY === null && dash === REFERENCE_DASH && layout) {
+      if (referenceY === null && dash === REFERENCE_DASH && layout && readStyle().hasReference) {
         referenceY = pathStart.y
         drawRound(referenceY, layout)
         return

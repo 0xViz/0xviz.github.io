@@ -45,7 +45,7 @@ test('the widget has the header of the Perp Chart and keeps its time window', as
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
 
-test('Binary Zoom has one time window, with the live price in the middle', async ({ page }) => {
+test('Binary Zoom has one time window, with the live price near the middle', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
   await mockPolymarket(page)
@@ -80,10 +80,37 @@ test('Binary Zoom has one time window, with the live price in the middle', async
   await expect(line).toBeVisible()
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
   const part = ((await line.boundingBox())!.x - chart.x) / (chart.width - 66)
-  expect(part).toBeGreaterThan(0.47)
-  expect(part).toBeLessThan(0.55)
+  const isWideEnough = chart.width >= 380
+  expect(part).toBeGreaterThan(isWideEnough ? 0.57 : 0.47)
+  expect(part).toBeLessThan(isWideEnough ? 0.65 : 0.55)
+  // The profile goes on beside the strips, down to the band.
+  const profile = (await panel.locator('[data-volume-profile]').boundingBox())!
+  expect(profile.height).toBeGreaterThan(chart.height + 50)
+  expect(profile.y + profile.height).toBeLessThanOrEqual((await band.boundingBox())!.y)
   await header.getByLabel('Chart settings').click()
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
+})
+
+test('Binary Zoom waits for the opening price and says when its levels are not up to date', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  await mockPolymarket(page)
+  let answer = () => {}
+  const isAllowed = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/fapi\.binance\.com/, async (route) => {
+    await isAllowed
+    await route.fallback()
+  })
+  await open(page, [ZOOM])
+  const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
+  await expect(panel).toContainText('Liq levels · connecting')
+  await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
+  // Neither an opening price nor a profile from the first trades alone.
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
+  await expect(panel.locator('[data-poc]')).toHaveCount(0)
+  answer()
+  await expect(panel.getByTitle('Opening price of this round', { exact: true })).toContainText('50,000.0')
+  await expect(panel.locator('[data-poc]')).toBeVisible()
 })
 
 test('the volume profile of Binary Zoom keeps its number of candles, and can be hidden', async ({ page }) => {
@@ -346,7 +373,7 @@ async function mockBinance(page: Page) {
     }
     const start = Math.floor(now / ROUND_MS) * ROUND_MS
     const rows = []
-    for (let at = start - 80 * 60_000; at <= now; at += 60_000) {
+    for (let at = start - 240 * 60_000; at <= now; at += 60_000) {
       rows.push([at, '50000', '50000', '50000', '50000', '1', at + 59_999])
     }
     return route.fulfill({ json: rows })

@@ -78,8 +78,12 @@ type EdgeLevel = {
   usd: number
   y: number
   right: number
-  /** No room for the price. */
-  isShort: boolean
+}
+
+type Note = {
+  text: string
+  /** Distance from the chart's right edge, left of the candle and the bands. */
+  right?: number
 }
 
 /**
@@ -115,9 +119,11 @@ export function BinaryLiquidationLevels({
     top: number
     bottom: number
     distances: ReturnType<typeof nearestDistances>[]
+    /** Whose data is not up to date. */
+    stale: boolean[]
   } | null>(null)
   /** Said while no bar is in view. */
-  const [note, setNote] = useState<string | null>(null)
+  const [note, setNote] = useState<Note | null>(null)
   useEffect(() => {
     latest.current = { price, settings }
   })
@@ -134,6 +140,15 @@ export function BinaryLiquidationLevels({
       if (!canvas.current) return
       const { price, settings } = latest.current
       const { status, index, revision } = liquidationLevelsFeed
+      const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
+      const orders = tpslLevelsFeed.status()
+      const stale = [
+        problem !== null,
+        ...(['stop_losses', 'take_profits'] as const).map((channel) => {
+          const { ready, resyncing } = orders.channels[channel]
+          return orders.phase !== 'live' || !ready || resyncing
+        }),
+      ]
       const { phase, resyncing, lastAppliedAt } = status()
       const label = priceLevelStatusLabel({
         kind: 'liquidation',
@@ -149,6 +164,7 @@ export function BinaryLiquidationLevels({
         ...Object.values(area), price, revision(), label.tone, at?.x, at?.y,
         ...Object.values(settings), window.devicePixelRatio,
         tpslLevelsFeed.revision('stop_losses'), tpslLevelsFeed.revision('take_profits'),
+        problem, ...stale,
       ].join()
       // The price axis stands still most of the time.
       if (next === painted) return
@@ -171,16 +187,16 @@ export function BinaryLiquidationLevels({
         : null
       const { context, ratio } = prepare(canvas.current, area)
       if (!context) return
-      const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
       // Behind the levels, which start at the same edge.
       if (hasEdgeLevels) {
         const distances = bandBooks(price).map((book) => nearestDistances(book, price))
-        paintBands(context, ratio, area, distances, settings)
+        paintBands(context, ratio, area, distances, stale, settings)
         setBands({
           plotWidth: area.width,
           top: area.top,
           bottom: area.top + area.height,
           distances,
+          stale,
         })
       }
       paintLiquidationLevels(
@@ -219,10 +235,14 @@ export function BinaryLiquidationLevels({
       )
       if (hasEdgeLevels) {
         setEdges(problem ? [] : edgeLevels(price, area, layout, readoutRow))
-        setNote(problem)
+        const room = labelRoom(layout)
+        const state = phase === 'stale' ? 'stale' : lastAppliedAt ? 'reconnecting' : 'connecting'
+        // Without room for it the faint bands and the dot say it.
+        setNote(problem && room ? { text: `Liq levels · ${state}`, ...room } : null)
         return
       }
-      setNote(problem ?? (profile.visibleCount === 0 ? nearestLevelsText(price) : null))
+      const text = problem ?? (profile.visibleCount === 0 ? nearestLevelsText(price) : null)
+      setNote(text === null ? null : { text })
     })
   }, [addPainter, pointer, hasEdgeLevels, readoutRow])
 
@@ -232,9 +252,10 @@ export function BinaryLiquidationLevels({
       {note && !hovered && (
         <span
           title="Liquidation Levels · Hyperliquid data"
+          style={{ right: note.right }}
           className="pointer-events-none absolute right-20 bottom-7 z-10 text-[10px]/3 font-medium text-muted-foreground tabular-nums"
         >
-          {note}
+          {note.text}
         </span>
       )}
       {bands &&
@@ -243,7 +264,8 @@ export function BinaryLiquidationLevels({
             key={BANDS[index].name}
             data-band={BANDS[index].name}
             style={{ left, width, height: bands.bottom }}
-            className="pointer-events-none absolute top-0 z-10 text-center font-medium tabular-nums"
+            data-stale={bands.stale[index]}
+            className="pointer-events-none absolute top-0 z-10 text-center font-medium tabular-nums data-[stale=true]:opacity-40"
           >
             <span className="block text-[9px]/3 text-muted-foreground">{BANDS[index].name}</span>
             {/* Below the status dot in the corner. */}
@@ -275,19 +297,22 @@ export function BinaryLiquidationLevels({
  * Three bands beside the price axis, each with a bar from the chart's top and one from its bottom:
  * the nearest large level above and below the price. Length and color both tell its USD on one
  * fixed scale, so equal bars are worth the same in every band, panel and moment. A full bar is half
- * the chart high wherever the price is. The rest of the band has a faint background.
+ * the chart high wherever the price is. The rest of the band has a faint background, and a band whose
+ * data is not up to date is faint as a whole.
  */
 function paintBands(
   context: CanvasRenderingContext2D,
   ratio: number,
   { width: plotWidth, height }: PlotArea,
   distances: ReturnType<typeof nearestDistances>[],
+  stale: boolean[],
   settings: LiquidationLevelsSettings,
 ) {
   const colors = { long: settings.longColor, short: settings.shortColor }
   context.save()
   context.setTransform(ratio, 0, 0, ratio, 0, 0)
   bandPlaces(plotWidth).forEach(({ left, width }, band) => {
+    context.globalAlpha = stale[band] ? 0.4 : 1
     for (const [direction, end, inward] of [['above', 0, 1], ['below', height, -1]] as const) {
       const color = colors[BANDS[band][direction]]
       context.fillStyle = rgbaFromResolvedCssColor(color, BAND_OPACITY.min)
@@ -313,7 +338,7 @@ function bandBooks(price: number) {
     liquidationLevelsFeed.index(),
     tpslLevelsFeed.index('stop_losses'),
     tpslLevelsFeed.index('take_profits'),
-  ].map((index) => 
+  ].map((index) =>
     index.iterateRange(price * (1 - EDGE_LEVEL_REACH), price * (1 + EDGE_LEVEL_REACH)),
   )
 }
@@ -335,7 +360,8 @@ function BandDistance({
     <span
       style={style}
       className={cn(
-        'absolute inset-x-0 whitespace-nowrap text-foreground',
+        // The bars of the levels can run behind it.
+        'absolute inset-x-0 whitespace-nowrap text-foreground [-webkit-text-stroke:2px_var(--card)] [paint-order:stroke_fill]',
         isThin ? 'text-[8px]/3' : 'text-[11px]/4',
       )}
     >
@@ -348,7 +374,7 @@ function BandDistance({
 
 /** Price, distance and size of a level, at the edge it lies beyond. */
 function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
-  const { side, price, percent, usd, y, right, isShort } = edge
+  const { side, price, percent, usd, y, right } = edge
   const isTop = side === 'short'
   return (
     <div
@@ -362,7 +388,7 @@ function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
           isTop ? 'top-1' : 'bottom-1',
         )}
       >
-        {!isShort && `$${price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · `}
+        ${price.toLocaleString('en-US', { maximumFractionDigits: 0 })} ·{' '}
         {signed(percent, 2)}% ·{' '}
         {formatLiquidationLevelsCumulativeUsd(usd)}
       </span>
@@ -462,6 +488,14 @@ function nearestLevels(price: number) {
   )
 }
 
+/** Where a text left of the pinned candle ends; `null` without room for one. */
+function labelRoom(layout: LivelineLayout): { right: number } | null {
+  const candleX = candleXAt(layout, { roundEnd: 0, isCandlePinned: true })
+  if (candleX === null) return null
+  const end = candleX - CANDLE_REACH - 4
+  return end < LABEL_WIDTH ? null : { right: layout.w - end }
+}
+
 function edgeLevels(
   price: number,
   area: PlotArea,
@@ -469,8 +503,10 @@ function edgeLevels(
   readoutRow: { height: number; minWidth: number },
 ): EdgeLevel[] {
   const { top, height, width, topPrice, bottomPrice } = area
-  const candleX = candleXAt(layout, { roundEnd: 0, isCandlePinned: true }) ?? width
-  const isBelowReadout = layout.w >= readoutRow.minWidth && needsLevelRow(width)
+  const room = labelRoom(layout)
+  // The first band says the same, without the price.
+  if (!room) return []
+  const isBelowReadout = layout.w >= readoutRow.minWidth && needsLevelRow(width, layout.toX(Date.now() / 1000))
   const topRow = isBelowReadout ? readoutRow.height : 0
   const near = liquidationLevelsFeed
     .index()
@@ -481,9 +517,7 @@ function edgeLevels(
       ...level,
       percent: (level.price / price - 1) * 100,
       y: level.side === 'short' ? top + topRow : top + height,
-      // Left of the candle.
-      right: layout.w - candleX + CANDLE_REACH + 4,
-      isShort: candleX - CANDLE_REACH - 4 < LABEL_WIDTH,
+      right: room.right,
     }))
 }
 
