@@ -24,7 +24,7 @@ export const WIDGET_REGISTRY = [
     hideHeaderTitle: true,
     headerSlot: true,
     grid: { x: 24, y: 0, w: 12, h: 32, minW: 5, minH: 8 },
-    openSize: { w: 12, h: 18 },
+    openSize: { w: 5, h: 18 },
     headerSettings: {
       interval: false,
       indicators: false,
@@ -41,7 +41,7 @@ export const WIDGET_REGISTRY = [
       return <MarketTimesPanel />
     },
     grid: { x: 0, y: 0, w: 10, h: 12, minW: 5, minH: 6 },
-    openSize: { w: 10, h: 18 },
+    openSize: { w: 5, h: 18 },
     headerSettings: {
       interval: false,
       indicators: false,
