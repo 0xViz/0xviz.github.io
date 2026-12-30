@@ -86,7 +86,7 @@ type BinaryView = {
   isCandleLive: boolean
   /** Free space before the curve, for the volume profile, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** Three lanes beside the price axis show the levels at their prices. */
+  /** Lanes beside the price axis show the order book and the levels at their prices. */
   hasBands: boolean
   /** No row above the chart: only the change in this round stands in the panel's header. */
   hasHeaderRow?: boolean
