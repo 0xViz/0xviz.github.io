@@ -3,6 +3,8 @@
  * BTC 15m Watchlist widgets on the page. Moves on to the next markets when a round ends.
  */
 import { roundStart } from '@/lib/polymarketRound'
+import { addRoundTrendPoint } from '@/lib/roundTrend'
+import type { TrendPoint } from '@/lib/statTrend'
 import {
   binaryQuotesChannel,
   fetchHyperliquidMarkets,
@@ -27,6 +29,8 @@ const MAX_RETRY_MS = 60_000
 const PUBLISH_MS = 250
 /** Polymarket's stream has no volume, so it is asked for. */
 const POLYMARKET_VOLUME_MS = 15_000
+/** With a wider spread the middle says little. Outfox is often near 10¢, so the limit is above that. */
+const MAX_SPREAD = 20
 
 export const WATCHLIST_ROWS = [
   { id: 'polymarket', name: 'Polymarket', detail: 'Chainlink' },
@@ -45,9 +49,16 @@ export type WatchlistReading = {
   target: number | null
   /** Contracts traded on this market so far; each one pays $1 if it wins. */
   volume: number | null
+  /** Price of Up in this round, one point every 10 seconds since the first watchlist was opened. */
+  trend: TrendPoint[]
   live: boolean
   /** The exchange could not be asked for the market, or has none for this round. */
   isMissing: boolean
+}
+
+/** Price of Up in cents: the middle of the best prices; `null` while they are too far apart. */
+export function upPrice(quote: WatchlistReading['quote']): number | null {
+  return quote && quote.ask - quote.bid <= MAX_SPREAD ? (quote.bid + quote.ask) / 2 : null
 }
 
 export type WatchlistSnapshot = {
@@ -140,9 +151,9 @@ const venues: Venue[] = [
 const emptySnapshot = (start: number): WatchlistSnapshot => ({
   start,
   rows: Object.fromEntries(
-    WATCHLIST_ROWS.map(({ id }) => [
+    WATCHLIST_ROWS.map(({ id }): [WatchlistRowId, WatchlistReading] => [
       id,
-      { quote: null, target: null, volume: null, live: false, isMissing: false },
+      { quote: null, target: null, volume: null, trend: [], live: false, isMissing: false },
     ]),
   ) as WatchlistSnapshot['rows'],
 })
@@ -229,6 +240,16 @@ function askPolymarketVolume(start: number) {
   )
 }
 
+function addTrendPoints() {
+  for (const { id } of WATCHLIST_ROWS) {
+    const { quote, live, trend } = latest.rows[id]
+    const price = live ? upPrice(quote) : null
+    if (price === null) continue
+    const next = addRoundTrendPoint(trend, price, Date.now() / 1000)
+    if (next !== trend) update(id, { trend: next })
+  }
+}
+
 function tick() {
   const start = roundStart(Date.now() / 1000)
   if (latest.start !== start) {
@@ -240,6 +261,7 @@ function tick() {
     polymarketVolumeAt = 0
     publish()
   }
+  addTrendPoints()
   if (Date.now() >= polymarketVolumeAt) askPolymarketVolume(start)
   for (const item of venues) {
     if (item.found && !item.leave) follow(item, item.found)

@@ -119,7 +119,7 @@ export const WIDGET_REGISTRY = [
     hideHeaderTitle: true,
     headerSlot: true,
     grid: { x: 0, y: 0, w: 5, h: 9, minW: 5, minH: 9 },
-    openSize: { w: 10, h: 12 },
+    openSize: { w: 12, h: 12 },
     headerSettings: {
       interval: false,
       indicators: false,
