@@ -37,42 +37,32 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
   )
 }
 
-/** From here the remaining part of the band is too short for its seconds in a narrow panel. */
-const SHORT_SECONDS = 130
-
 /**
- * The whole round as a band in two colors: the time that has passed, and the time that is left.
- * The seconds that are left stand beside the line between them, in a font of their own.
+ * The time that is left of the round, as a bar from the line at the live price to the right. Its
+ * right end comes closer to that line until the round is over. `ref` is put at the line's place.
  */
-export function BinaryRoundBand({ start }: { start: number }) {
+export function BinaryRoundBand({ start, ref }: { start: number; ref: Ref<HTMLDivElement> }) {
   const { text, left } = useRoundCountdown(start)
-  const passed = ROUND_SECONDS - left
-  const isShort = left < SHORT_SECONDS
-  const seconds = (
-    <span data-round-left>
-      {Math.ceil(left)}
-      <span className="ml-px font-sans text-[10px] font-medium opacity-70">s</span>
-    </span>
-  )
   return (
     <div
+      ref={ref}
       role="progressbar"
       aria-label="Time passed in this round"
       aria-valuemin={0}
       aria-valuemax={ROUND_SECONDS}
-      aria-valuenow={Math.floor(passed)}
+      aria-valuenow={Math.floor(ROUND_SECONDS - left)}
       aria-valuetext={`${text} left`}
       title={`${text} left in this round`}
-      className="flex h-4 shrink-0 overflow-hidden rounded-sm font-['Playfair_Display_Variable',Georgia,serif] text-sm/4 font-bold text-foreground lining-nums tabular-nums"
+      className="invisible relative h-4 shrink-0 overflow-hidden rounded-r-sm border-l-2 border-foreground font-['Playfair_Display_Variable',Georgia,serif] text-sm/4 font-bold text-foreground lining-nums tabular-nums"
     >
-      {/* Almost empty, and ends with a line at the present moment. */}
       <div
-        className="shrink-0 border-r-2 border-foreground bg-foreground/8 pr-1 text-right"
-        style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
-      >
-        {isShort && seconds}
-      </div>
-      <div className="min-w-0 flex-1 bg-foreground/40 pl-1">{!isShort && seconds}</div>
+        className="absolute inset-y-0 left-0 rounded-r-sm bg-foreground/40"
+        style={{ width: `${(left / ROUND_SECONDS) * 100}%` }}
+      />
+      <span data-round-left className="relative pl-1">
+        {Math.ceil(left)}
+        <span className="ml-px font-sans text-[10px] font-medium opacity-70">s</span>
+      </span>
     </div>
   )
 }
