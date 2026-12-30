@@ -90,6 +90,11 @@ test('settings of the indicators change the chart and survive a reload', async (
   await page.getByLabel(/^Upper level/).fill('0.5')
   await page.getByRole('button', { name: 'Cancel' }).click()
 
+  await panel.getByLabel('Indicators', { exact: true }).click()
+  await page.getByRole('menu').getByLabel(/^Liquidation Event Marks.* settings$/).click()
+  await expect(page.getByLabel('Minimum notional (USD)')).toHaveValue('10000')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
   await page.reload()
   await expect(panel).toContainText('RSI 14')
   await expect(panel).toContainText('Agg liq ≥ $40K')

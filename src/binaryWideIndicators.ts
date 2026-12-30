@@ -115,6 +115,6 @@ export const wideMarksStore = createPanelSettingStore<LiquidationEventMarksSetti
   storageKey: WIDGET_LIQUIDATION_EVENT_MARKS_SETTINGS_STORAGE_KEY,
   sanitize: (value) =>
     sanitizeLiquidationEventMarksSettings(
-      value ?? { ...DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, minNotionalUsd: 1_000 },
+      value ?? { ...DEFAULT_LIQUIDATION_EVENT_MARKS_SETTINGS, minNotionalUsd: 10_000 },
     ),
 })
