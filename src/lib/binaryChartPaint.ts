@@ -114,27 +114,63 @@ export function candleXAt(
 /** Between the live dot and its badge. */
 export const DOT_BADGE_GAP = 9
 
+type Span = { top: number; bottom: number }
+
+/** Between the badge and what it stands clear of. */
+const BADGE_CLEARANCE = 6
+
 /**
- * Place of the badge at the live dot with the candle around it: right of the candle, or without room
- * before `right` left of it, on the side of the curve that is away from the opening price. What hangs
- * below the badge stays inside the chart too.
+ * Place of the badge at the live dot with the candle around it: always above that candle, in its
+ * middle unless the lanes from `right` on are in the way, and higher where the curve or a past candle
+ * is. What hangs below the badge counts as a part of it.
  */
 export function liveCandleBadgePlace(
-  dot: { x: number; y: number; isBelow: boolean },
+  x: number,
+  candle: Span,
   badge: { width: number; height: number; hang: number },
-  chart: { right: number; top: number; bottom: number },
-): { x: number; y: number; side: 'right' | 'none' } {
-  const { width, height, hang } = badge
-  const inside = (y: number) => Math.max(chart.top, Math.min(chart.bottom - height - hang, y))
-  const x = dot.x + CANDLE_REACH
-  if (x + width <= chart.right) {
-    const beside = dot.y - height / 2
-    const y = inside(beside)
-    // Its tail would not point at the dot any more.
-    return { x, y, side: y === beside ? 'right' : 'none' }
+  chart: { right: number; top: number },
+  /** What is drawn between two places on the x axis. */
+  takenBetween: (from: number, to: number) => readonly Span[],
+): { x: number; y: number } {
+  const height = badge.height + badge.hang
+  const left = Math.max(0, Math.min(x - badge.width / 2, chart.right - badge.width))
+  let y = candle.top - BADGE_CLEARANCE - height
+  const taken = [...takenBetween(left, left + badge.width)].sort((a, b) => b.bottom - a.bottom)
+  for (const { top, bottom } of taken) {
+    if (y >= bottom + BADGE_CLEARANCE || y + height + BADGE_CLEARANCE <= top) continue
+    y = top - BADGE_CLEARANCE - height
   }
-  const y = dot.isBelow ? dot.y + DOT_BADGE_GAP : dot.y - DOT_BADGE_GAP - height - hang
-  return { x: Math.max(0, dot.x - CANDLE_REACH - width), y: inside(y), side: 'none' }
+  return { x: left, y: Math.max(chart.top, y) }
+}
+
+/** Heights of the curve and the past candles between two places on the x axis. */
+export function takenByChart(
+  { toX, toY }: Pick<LivelineLayout, 'toX' | 'toY'>,
+  /** Middle of the live candle. */
+  x: number,
+  pastCandles: readonly RoundCandle[],
+  points: readonly { time: number; value: number }[],
+  from: number,
+  to: number,
+): Span[] {
+  const taken: Span[] = []
+  pastCandles.forEach(({ high, low }, index) => {
+    const middle = x - (index + 1) * (CANDLE_WIDTH + CANDLE_GAP)
+    if (middle + CANDLE_WIDTH / 2 <= from || middle - CANDLE_WIDTH / 2 >= to) return
+    taken.push({ top: toY(high), bottom: toY(low) })
+  })
+  const curve = { top: Infinity, bottom: -Infinity }
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const at = toX(points[index].time)
+    if (at > to) continue
+    const y = toY(points[index].value)
+    curve.top = Math.min(curve.top, y)
+    curve.bottom = Math.max(curve.bottom, y)
+    // With the point before `from`: the curve comes from there.
+    if (at < from) break
+  }
+  if (curve.top <= curve.bottom) taken.push(curve)
+  return taken
 }
 
 export function paintBinaryChart(

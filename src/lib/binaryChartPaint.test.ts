@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { candleXAt, liveCandleBadgePlace } from './binaryChartPaint.ts'
+import { candleXAt, liveCandleBadgePlace, takenByChart } from './binaryChartPaint.ts'
 
 /** One pixel per second, 0 at the left edge. */
 const layout = {
@@ -20,14 +20,34 @@ test('a live candle stands at the present, wherever the round ends', () => {
   }
 })
 
-test('the badge at the live dot never covers the live candle or leaves the chart', () => {
-  const badge = { width: 50, height: 16, hang: 14 }
-  const chart = { right: 263, top: 10, bottom: 150 }
-  const at = (dot: { x: number; y: number; isBelow: boolean }) => liveCandleBadgePlace(dot, badge, chart)
-  assert.deepEqual(at({ x: 190, y: 80, isBelow: true }), { x: 207, y: 72, side: 'right' })
-  // Left of the dot, away from the opening price.
-  assert.deepEqual(at({ x: 216, y: 80, isBelow: true }), { x: 149, y: 89, side: 'none' })
-  assert.deepEqual(at({ x: 216, y: 80, isBelow: false }), { x: 149, y: 41, side: 'none' })
-  assert.deepEqual(at({ x: 190, y: 145, isBelow: true }), { x: 207, y: 120, side: 'none' })
-  assert.equal(at({ x: 216, y: 12, isBelow: false }).y, 10)
+test('the badge always stands above the live candle, clear of the curve and the past candles', () => {
+  type Spans = { top: number; bottom: number }[]
+  const at = (x: number, right: number, taken: Spans = []) =>
+    liveCandleBadgePlace(
+      x, { top: 100, bottom: 140 }, { width: 50, height: 16, hang: 14 }, { right, top: 10 }, () => taken,
+    )
+  // In the middle of the candle, also with much room right of it.
+  assert.deepEqual(at(230, 263), { x: 205, y: 64 })
+  assert.deepEqual(at(230, 900), { x: 205, y: 64 })
+  // The lanes are never covered.
+  assert.deepEqual(at(246, 263), { x: 213, y: 64 })
+  // Higher where something is in the way, one after the other.
+  assert.equal(at(230, 263, [{ top: 50, bottom: 60 }, { top: 80, bottom: 200 }]).y, 14)
+  // What is lower than the candle's top does not matter, and it never leaves the chart.
+  assert.equal(at(230, 263, [{ top: 110, bottom: 200 }]).y, 64)
+  assert.equal(at(230, 263, [{ top: 20, bottom: 200 }]).y, 10)
+})
+
+test('the curve and the past candles are in the way only where they are', () => {
+  const layout = { toX: (time: number) => time, toY: (value: number) => 100 - value }
+  const past = [
+    { open: 10, high: 30, low: 5, close: 20 },
+    { open: 10, high: 90, low: 0, close: 20 },
+  ]
+  const points = [{ time: 100, value: 80 }, { time: 185, value: 40 }, { time: 200, value: 50 }]
+  assert.deepEqual(takenByChart(layout, 200, past, points, 180, 230), [
+    { top: 70, bottom: 95 },
+    { top: 20, bottom: 60 },
+  ])
+  assert.deepEqual(takenByChart(layout, 200, past, [], 190, 230), [])
 })

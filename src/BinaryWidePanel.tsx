@@ -18,7 +18,7 @@ import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import {
-  bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, type BinaryChartStyle,
+  bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, takenByChart, type BinaryChartStyle,
 } from '@/lib/binaryChartPaint'
 import {
   pastRoundCandles,
@@ -417,7 +417,6 @@ function BinaryChart({
         const { w, pad } = layout.current
         const { offsetWidth: width, offsetHeight: height } = element
         const right = w - pad.right
-        const bottom = layout.current.h - pad.bottom
         let x = dot.x + DOT_BADGE_GAP
         let y = dot.y - height / 2
         let side = 'right'
@@ -427,8 +426,20 @@ function BinaryChart({
         candleSpan.current = isLive ? dot.candle : null
         if (isLive) {
           const size = { width, height, hang: element.scrollHeight - height }
-          const chart = { right: bandPlaces(right)[0].left, top: pad.top, bottom }
-          ;({ x, y, side } = liveCandleBadgePlace(dot, size, chart))
+          // Below the time at the line.
+          const top = pad.top + READOUT.top + READOUT.height
+          const chart = { right: bandPlaces(right)[0].left, top }
+          const { points } = latestReadout.current
+          const { pastCandles } = latestStyle.current
+          const frame = layout.current
+          ;({ x, y } = liveCandleBadgePlace(dot.x, dot.candle!, size, chart, (from, to) =>
+            takenByChart(frame, dot.x, pastCandles, points, from, to)))
+          side = 'none'
+          // The line would run through the price of Yes.
+          candleSpan.current = {
+            top: Math.min(dot.candle!.top, y),
+            bottom: Math.max(dot.candle!.bottom, y + height + size.hang),
+          }
         } else if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
         if (x + width > right) {
           // No room for either: before the candle, on the side away from the opening price.
