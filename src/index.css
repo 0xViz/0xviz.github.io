@@ -33,6 +33,12 @@ body,
 :root,
 [data-theme] {
   --win: var(--up);
+  /* Filled parts of a market: both sides, and what is left over in gold. */
+  --fill-up: var(--win);
+  --fill-down: var(--down);
+  --fill-foreground: var(--card);
+  --profit: #e5ae38;
+  --profit-foreground: #171717;
 }
 
 :root:not([data-theme]),
@@ -677,6 +683,10 @@ body,
   --chart-glow: #f74d2f1f;
   --font-sans: 'Inter Variable', sans-serif;
   --font-title: 'Archivo Variable', sans-serif;
+  /* Too light for text, so `--win` and `--down` are darker. */
+  --fill-up: #008fd5;
+  --fill-down: #fc4f30;
+  --fill-foreground: #171717;
 }
 
 /* Vivid: after the palette of Apple Health charts. */
@@ -853,6 +863,11 @@ body,
   --color-up: var(--up);
   --color-down: var(--down);
   --color-win: var(--win);
+  --color-fill-up: var(--fill-up);
+  --color-fill-down: var(--fill-down);
+  --color-fill-foreground: var(--fill-foreground);
+  --color-profit: var(--profit);
+  --color-profit-foreground: var(--profit-foreground);
   --color-long: var(--long);
   --color-short: var(--short);
   --radius-sm: calc(var(--radius) * 0.6);
