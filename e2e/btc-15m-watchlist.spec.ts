@@ -68,11 +68,12 @@ test('lists the open markets of every exchange and moves on to the next round', 
   })
   await page.routeWebSocket(/api\.hyperliquid\.xyz\/ws/, (socket) => {
     socket.onMessage((message) => {
-      const coin = JSON.parse(String(message)).subscription?.coin
-      if (!coin) return
+      const { type, coin } = JSON.parse(String(message)).subscription ?? {}
+      // `bbo` stays silent until the best price changes.
+      if (type !== 'l2Book') return
       const isYes = String(coin).endsWith('0')
-      const bbo = [{ px: isYes ? '0.55' : '0.43' }, null]
-      socket.send(JSON.stringify({ channel: 'bbo', data: { coin, bbo } }))
+      const levels = [[{ px: isYes ? '0.55' : '0.43' }], []]
+      socket.send(JSON.stringify({ channel: 'l2Book', data: { coin, time: 1, levels } }))
     })
   })
 
