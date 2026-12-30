@@ -1,5 +1,5 @@
 import { Liveline, type LivelineLayout } from 'liveline'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BinaryWideDialogs } from '@/BinaryWideDialogs'
 import { BinaryStripPane } from '@/BinaryStripPane'
 import { BinaryIndicatorStrip } from '@/BinaryIndicatorStrip'
@@ -378,6 +378,8 @@ function BinaryChart({
     () => (referencePrice === undefined ? undefined : { value: referencePrice }),
     [referencePrice],
   )
+  /** Free space before the curve and the strips, in pixels. */
+  const left = leftGap && width > 0 ? leftGap * (width - axisWidth) : undefined
   /** Liveline only follows the pointer on its own chart; this tells it about the strips. */
   const tellLiveline = (type: 'mousemove' | 'mouseleave', clientX = 0) => {
     area.current
@@ -387,6 +389,7 @@ function BinaryChart({
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col gap-1"
+      style={{ '--strip-left': `${left ?? 0}px` } as CSSProperties}
       onPointerMove={({ currentTarget, clientX }) => {
         pointerX.current = clientX - currentTarget.getBoundingClientRect().left
       }}
@@ -445,7 +448,7 @@ function BinaryChart({
           window={past + ahead}
           padding={{
             right: axisWidth,
-            ...(leftGap && width > 0 && { left: leftGap * (width - axisWidth) }),
+            ...(left !== undefined && { left }),
           }}
           tailSecs={ahead}
           rangeMargin={rangeMargin}
