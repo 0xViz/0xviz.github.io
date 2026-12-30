@@ -269,6 +269,7 @@ function BinaryChart({
     liquidationLabelFrom: marks?.labelThresholdUsd ?? Infinity,
     // The strips continue the chart, so nothing separates them from it.
     continuesBelow: Boolean(strips.rsi || strips.vwapDistance || bars),
+    hasLongPriceLine: leftGap !== undefined,
   }
   const latestStyle = useRef<BinaryChartStyle>(style)
   const hasProfile = volumeProfile !== null

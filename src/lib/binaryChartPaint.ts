@@ -38,6 +38,8 @@ export type BinaryChartStyle = {
   liquidationLabelFrom: number
   /** Another chart follows below: no axis line, and start and end run on down to it. */
   continuesBelow: boolean
+  /** The line at the live price is stronger and starts at the panel's edge, not at the curve. */
+  hasLongPriceLine: boolean
 }
 
 export const CANDLE_WIDTH = 22
@@ -71,7 +73,11 @@ const MARK_LENGTH = 10
 const MARK_LENGTH_GAIN = 10
 /** Empty edge that keeps a mark apart from the curve, which has the same colors. */
 const MARK_GAP = 1.5
+/** Of the reference line, and of the line at the live price, which Liveline draws after it. */
 const REFERENCE_DASH = '4,4'
+const PRICE_LINE = { opacity: 0.8, width: 1.5, dash: [4, 4] }
+/** Liveline fades out everything left of the curve and its first pixels. */
+const FADE_WIDTH = 40
 const FAR_OPACITY = 0.3
 const NEAR_OPACITY = 0.05
 /** Fainter than the line at the live price, which is the one to read. */
@@ -125,6 +131,8 @@ export function paintBinaryChart(
   let candlePrice: number | null = null
   /** Middle of the candle in this frame; `null` while it is not drawn. */
   let candleX: number | null = null
+  /** Height of a long price line, until its faded part is drawn again. */
+  let priceLineY: number | null = null
   let pathStart = { x: 0, y: 0 }
   let pathEndX = 0
 
@@ -251,11 +259,27 @@ export function paintBinaryChart(
     context.restore()
   }
 
+  const drawPriceLine = (y: number, from: number, to: number) => {
+    const { up, down } = readStyle()
+    context.save()
+    context.strokeStyle = rgbaFromResolvedCssColor(
+      referenceY !== null && y > referenceY ? down : up,
+      PRICE_LINE.opacity,
+    )
+    context.lineWidth = PRICE_LINE.width
+    native.setLineDash.call(context, PRICE_LINE.dash)
+    // The dashes of both parts fit together.
+    context.lineDashOffset = from
+    line(from, y, to, y)
+    context.restore()
+  }
+
   const overrides = {
     /** Liveline's first call of every frame. */
     setTransform(...args: unknown[]) {
       referenceY = null
       candleX = null
+      priceLineY = null
       native.setTransform.apply(context, args as [])
     },
     arc(...args: Parameters<CanvasRenderingContext2D['arc']>) {
@@ -266,6 +290,18 @@ export function paintBinaryChart(
         onDot({ x, y, isBelow: referenceY !== null && y > referenceY, candle })
       }
       native.arc.apply(context, args)
+    },
+    fillRect(...args: Parameters<CanvasRenderingContext2D['fillRect']>) {
+      native.fillRect.apply(context, args)
+      const layout = readLayout()
+      // The fade is over: the price line runs through it.
+      if (priceLineY === null || !layout) return
+      if (context.globalCompositeOperation !== 'destination-out') return
+      context.save()
+      context.globalCompositeOperation = 'source-over'
+      drawPriceLine(priceLineY, 0, layout.pad.left + FADE_WIDTH)
+      context.restore()
+      priceLineY = null
     },
     moveTo(x: number, y: number) {
       pathStart = { x, y }
@@ -281,6 +317,11 @@ export function paintBinaryChart(
       if (referenceY === null && dash === REFERENCE_DASH && layout) {
         referenceY = pathStart.y
         drawRound(referenceY, layout)
+        return
+      }
+      if (dash === REFERENCE_DASH && layout && readStyle().hasLongPriceLine) {
+        priceLineY = pathStart.y
+        drawPriceLine(priceLineY, layout.pad.left + FADE_WIDTH, layout.w - layout.pad.right)
         return
       }
       // The panel draws this line itself, down through the strips.
