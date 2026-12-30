@@ -92,7 +92,7 @@ test('Binary Zoom has one time window, with the live price near the middle', asy
 })
 
 test('Binary Zoom waits for the opening price and says when its levels are not up to date', async ({ page }) => {
-  await mockBinance(page)
+  const sockets = await mockBinance(page)
   await mockLiquidations(page)
   await mockPolymarket(page)
   let answer = () => {}
@@ -103,7 +103,11 @@ test('Binary Zoom waits for the opening price and says when its levels are not u
   })
   await open(page, [ZOOM])
   const panel = page.locator(`[data-grid-panel="${ZOOM}"]`)
-  await expect(panel).toContainText('Liq levels · connecting')
+  // The chart needs a second price, at least a second after the first.
+  await expect(async () => {
+    sockets[0].send(trade('50043'))
+    await expect(panel).toContainText('Liq levels · connecting', { timeout: 1500 })
+  }).toPass()
   await expect(panel.locator('[data-band][data-stale="true"]')).toHaveCount(3)
   // Neither an opening price nor a profile from the first trades alone.
   await expect(panel.getByTitle('Opening price of this round', { exact: true })).toHaveCount(0)
