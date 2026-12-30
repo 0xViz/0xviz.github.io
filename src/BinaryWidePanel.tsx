@@ -18,7 +18,7 @@ import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import {
-  bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, type BinaryChartStyle,
+  bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, takenByChart, type BinaryChartStyle, type LiveBadgePlace,
 } from '@/lib/binaryChartPaint'
 import {
   pastRoundCandles,
@@ -307,6 +307,7 @@ function BinaryChart({
   const line = useRef<HTMLDivElement>(null)
   /** Height of the candle at the live price, from the chart's top. */
   const candleSpan = useRef<{ top: number; bottom: number } | null>(null)
+  const badgeSide = useRef<LiveBadgePlace['side']>(undefined)
   const readout = useRef<HTMLDivElement>(null)
   const stripPainters = useRef(new Set<StripPainter>())
   const addStripPainter = useCallback((paint: StripPainter) => {
@@ -427,8 +428,25 @@ function BinaryChart({
         candleSpan.current = isLive ? dot.candle : null
         if (isLive) {
           const size = { width, height, hang: element.scrollHeight - height }
-          const chart = { right: bandPlaces(right)[0].left, top: pad.top, bottom }
-          ;({ x, y, side } = liveCandleBadgePlace(dot, size, chart))
+          // Below the time at the line.
+          const top = pad.top + READOUT.top + READOUT.height
+          const chart = { right: bandPlaces(right)[0].left, top, bottom }
+          const { points } = latestReadout.current
+          const { pastCandles } = latestStyle.current
+          const frame = layout.current
+          const place = liveCandleBadgePlace(dot, dot.candle!, size, chart, (from, to) =>
+            takenByChart(frame, dot.x, pastCandles, points, from, to), badgeSide.current)
+          ;({ x, y } = place)
+          badgeSide.current = place.side
+          // Its tail points at the dot only from beside it.
+          side = place.side === 'right' && y === dot.y - height / 2 ? 'right' : 'none'
+          // The line would run through the price of Yes.
+          if (place.side !== 'right') {
+            candleSpan.current = {
+              top: Math.min(dot.candle!.top, y),
+              bottom: Math.max(dot.candle!.bottom, y + height + size.hang),
+            }
+          }
         } else if (dot.candle && x + width > dot.candle.left) x = Math.max(x, dot.candle.right)
         if (x + width > right) {
           // No room for either: before the candle, on the side away from the opening price.
