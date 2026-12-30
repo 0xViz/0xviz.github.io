@@ -59,13 +59,15 @@ function RollingNumber({ value }: { value: string }) {
  * header included, and lets the mouse through, so the panel is still dragged by its top.
  */
 export function CountdownPosterPanel() {
-  const { text, share, isInverted } = readCountdownFace(useSecond())
+  const { text, share, isInverted, isFinal } = readCountdownFace(useSecond())
   const [minutes, seconds] = text.split(':')
   return (
     <div
       className={cn(
         'countdown-poster pointer-events-none absolute inset-0.5 overflow-hidden rounded-[inherit] select-none',
         isInverted ? 'bg-poster-ink text-poster' : 'bg-poster text-poster-ink',
+        // Two names for one effect: the change of name starts it again every second.
+        isFinal && (isInverted ? 'countdown-poster-hit-odd' : 'countdown-poster-hit-even'),
       )}
     >
       <div className="countdown-poster-face">

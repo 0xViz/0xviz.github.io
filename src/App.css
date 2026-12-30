@@ -192,6 +192,110 @@
   }
 }
 
+/* The last ten seconds: the whole number falls onto the poster, which shakes from the hit. */
+.countdown-poster-hit-odd,
+.countdown-poster-hit-even {
+  .countdown-poster-digits {
+    align-self: flex-start;
+  }
+
+  .countdown-poster-digit {
+    clip-path: none;
+  }
+
+  .countdown-poster-digit > .countdown-poster-out {
+    display: none;
+  }
+
+  .countdown-poster-in {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-poster-hit-odd {
+    .countdown-poster-digits {
+      animation: countdown-poster-slam-odd 420ms both;
+    }
+
+    .countdown-poster-face {
+      animation: countdown-poster-shake-odd 300ms 150ms linear;
+    }
+  }
+
+  .countdown-poster-hit-even {
+    .countdown-poster-digits {
+      animation: countdown-poster-slam-even 420ms both;
+    }
+
+    .countdown-poster-face {
+      animation: countdown-poster-shake-even 300ms 150ms linear;
+    }
+  }
+}
+
+@keyframes countdown-poster-slam-odd {
+  0% {
+    transform: scale(2.6) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  36% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes countdown-poster-shake-odd {
+  20% {
+    transform: translate(-1.6cqmin, 2.4cqmin);
+  }
+  40% {
+    transform: translate(1.4cqmin, -1.6cqmin);
+  }
+  60% {
+    transform: translate(-0.8cqmin, 0.8cqmin);
+  }
+  80% {
+    transform: translate(0.4cqmin, -0.4cqmin);
+  }
+}
+
+@keyframes countdown-poster-slam-even {
+  0% {
+    transform: scale(2.6) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  36% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes countdown-poster-shake-even {
+  20% {
+    transform: translate(-1.6cqmin, 2.4cqmin);
+  }
+  40% {
+    transform: translate(1.4cqmin, -1.6cqmin);
+  }
+  60% {
+    transform: translate(-0.8cqmin, 0.8cqmin);
+  }
+  80% {
+    transform: translate(0.4cqmin, -0.4cqmin);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .countdown-poster-digit > .countdown-poster-out {
     display: none;

@@ -33,6 +33,9 @@ test('the countdown fills its poster at every size and turns over in the last mi
   ] as const) {
     await page.clock.pauseAt(START + at * 1000 + 100)
     await expect(timers).toHaveCount(SIZES.length)
+    // Measured at rest, not while the digits roll or fall.
+    await expect(timers.first()).toHaveAccessibleName(`${text} left`)
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
     for (const { i } of SIZES) {
       const panel = page.locator(`[data-grid-panel="${i}"]`)
       await expect(panel.getByRole('timer')).toHaveAccessibleName(`${text} left`)
@@ -51,17 +54,21 @@ test('the countdown fills its poster at every size and turns over in the last mi
       })
       expect(overflow, `${i} at ${text}`).toEqual({ inside: true, isClear: true, footInside: true })
     }
+    if (at === 452) {
+      await page.clock.runFor(1_000)
+      await expect(page.locator('.countdown-poster-in').first()).toHaveCSS('animation-name', 'countdown-poster-in')
+    }
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/at-${at}.png` })
   }
 
-  // Frames of one change, held still: 6 leaves while 5 comes in.
+  // Frames of one change, held still: 5 falls onto the poster.
   await page.clock.runFor(1_000)
   await expect(timers.first()).toHaveAccessibleName('6 left')
   const poster = page.locator('.countdown-poster').first()
   await expect(poster).toHaveClass(/bg-poster /)
   await page.clock.runFor(1_000)
   await expect(poster).toHaveClass(/bg-poster-ink/)
-  for (const time of [60, 110, 170, 280, 600]) {
+  for (const time of [40, 110, 155, 215, 600]) {
     await page.evaluate((at) => {
       for (const animation of document.getAnimations()) {
         animation.pause()
@@ -71,9 +78,9 @@ test('the countdown fills its poster at every size and turns over in the last mi
     if (process.env.SHOTS) await poster.screenshot({ path: `${process.env.SHOTS}/roll-${time}.png` })
   }
   await expect(poster.locator('.countdown-poster-in')).toHaveText('5')
+  await expect(poster.locator('.countdown-poster-digits')).toHaveCSS('animation-name', 'countdown-poster-slam-odd')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(poster.locator('.countdown-poster-out')).toBeHidden()
-  await expect(poster.locator('.countdown-poster-in')).toHaveCSS('animation-name', 'none')
+  await expect(poster.locator('.countdown-poster-digits')).toHaveCSS('animation-name', 'none')
 
   await page.clock.runFor(6_000)
   await expect(timers.first()).toHaveAccessibleName(/^(15:00|14:59) left$/)
