@@ -68,11 +68,12 @@ test('lists the open markets of every exchange and moves on to the next round', 
   })
   await page.routeWebSocket(/api\.hyperliquid\.xyz\/ws/, (socket) => {
     socket.onMessage((message) => {
-      const coin = JSON.parse(String(message)).subscription?.coin
-      if (!coin) return
+      const { type, coin } = JSON.parse(String(message)).subscription ?? {}
+      // `bbo` stays silent until the best price changes.
+      if (type !== 'l2Book') return
       const isYes = String(coin).endsWith('0')
-      const bbo = [{ px: isYes ? '0.55' : '0.43' }, null]
-      socket.send(JSON.stringify({ channel: 'bbo', data: { coin, bbo } }))
+      const levels = [[{ px: isYes ? '0.55' : '0.43' }], []]
+      socket.send(JSON.stringify({ channel: 'l2Book', data: { coin, time: 1, levels } }))
     })
   })
 
@@ -92,7 +93,8 @@ test('lists the open markets of every exchange and moves on to the next round', 
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
   await expect(row('Polymarket')).toContainText('63¢37¢2.0¢–')
   for (let i = 0; i < 4; i += 1) await page.clock.runFor(5_000)
-  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢$48,156.19')
+  await expect(row('Polymarket')).toContainText('63¢37¢2.0¢$48,156')
+  await expect(row('Polymarket').getByTitle('$48,156.19')).toBeVisible()
   // The No bid of 43¢ is an offer of Yes at 57¢.
   await expect(row('Outcome')).toContainText('56¢44¢2.0¢$48,189')
   await expect(row('Lighter')).toContainText('––––')
@@ -105,7 +107,7 @@ test('lists the open markets of every exchange and moves on to the next round', 
 
   now += 301
   await page.clock.fastForward(301_000)
-  await expect(row('Lighter')).toContainText('41¢59¢2.0¢$48,300.5')
+  await expect(row('Lighter')).toContainText('41¢59¢2.0¢$48,301')
   await expect(row('Outcome')).toContainText('56¢44¢')
   expect(errors).toEqual([])
 })

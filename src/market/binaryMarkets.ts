@@ -159,20 +159,36 @@ type Level = { px?: unknown } | null | undefined
 
 /**
  * Yes and No have a book each. Yes plus No always pays 100¢ and can be bought or returned as a
- * pair, so a bid for No is an offer of Yes at 100¢ minus that bid. The better price of both counts.
+ * pair, so a bid for No is an offer of Yes at 100¢ minus that bid. The better price of both counts,
+ * and there is no price before both books are known.
+ *
+ * `l2Book` gives the whole book at once and every few seconds; `bbo` is immediate, but silent until
+ * the best price changes, which can take minutes in a quiet market.
  */
 export function createHyperliquidQuoteParser(): (data: unknown) => BinaryQuote | null {
-  const books = new Map<number, { bid: number; ask: number }>()
+  const books = new Map<number, { time: number; bid: number; ask: number }>()
   return (data) => {
     const message = parseMessage(data)
-    if (message?.channel !== 'bbo') return null
-    const { coin, bbo } = (message.data ?? {}) as { coin?: unknown; bbo?: Level[] }
+    if (message?.channel !== 'l2Book' && message?.channel !== 'bbo') return null
+    const { coin, time, bbo, levels } = (message.data ?? {}) as {
+      coin?: unknown
+      time?: unknown
+      bbo?: Level[]
+      levels?: Level[][]
+    }
+    const best = message.channel === 'bbo' ? bbo : levels?.map((side) => side[0])
     const book = Number(/^#(\d+)$/.exec(String(coin))?.[1])
-    if (Number.isNaN(book) || !Array.isArray(bbo)) return null
-    books.set(book, { bid: Number(bbo[0]?.px ?? 0), ask: Number(bbo[1]?.px ?? 1) })
+    if (Number.isNaN(book) || !Array.isArray(best)) return null
+    if (Number(time) < (books.get(book)?.time ?? 0)) return null
+    books.set(book, {
+      time: Number(time),
+      bid: Number(best[0]?.px ?? 0),
+      ask: Number(best[1]?.px ?? 1),
+    })
     const market = Math.floor(book / 10)
-    const yes = books.get(market * 10) ?? { bid: 0, ask: 1 }
-    const no = books.get(market * 10 + 1) ?? { bid: 0, ask: 1 }
+    const yes = books.get(market * 10)
+    const no = books.get(market * 10 + 1)
+    if (!yes || !no) return null
     return toQuote(market, Math.max(yes.bid, 1 - no.ask), Math.min(yes.ask, 1 - no.bid))
   }
 }
@@ -202,11 +218,13 @@ export function createBinaryQuotesStream({
         : {
             url: HYPERLIQUID_WS_URL,
             subscribeMessage: markets.flatMap((market) =>
-              [0, 1].map((side) =>
-                JSON.stringify({
-                  method: 'subscribe',
-                  subscription: { type: 'bbo', coin: `#${market * 10 + side}` },
-                }),
+              [0, 1].flatMap((side) =>
+                ['l2Book', 'bbo'].map((type) =>
+                  JSON.stringify({
+                    method: 'subscribe',
+                    subscription: { type, coin: `#${market * 10 + side}` },
+                  }),
+                ),
               ),
             ),
             heartbeatMessage: JSON.stringify({ method: 'ping' }),

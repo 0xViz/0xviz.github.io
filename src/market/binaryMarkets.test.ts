@@ -48,16 +48,22 @@ test('daily markets are not taken for a round that is not open yet', () => {
 
 test('a Yes price also comes from the No book', () => {
   const parse = createHyperliquidQuoteParser()
-  const bbo = (coin: string, bid: string | null, ask: string | null) => {
-    const level = (px: string | null) => px && { px, sz: '1', n: 1 }
-    const quote = parse(JSON.stringify({ channel: 'bbo', data: { coin, bbo: [level(bid), level(ask)] } }))
+  const book = (coin: string, bid: string | null, ask: string | null) => {
+    const side = (px: string | null) => (px ? [{ px, sz: '1', n: 1 }, { px: '0.5', sz: '1', n: 1 }] : [])
+    const quote = parse(JSON.stringify({ channel: 'l2Book', data: { coin, time: 5, levels: [side(bid), side(ask)] } }))
     return quote && [quote.market, Math.round(quote.bid * 10) / 10, Math.round(quote.ask * 10) / 10]
   }
-  assert.deepEqual(bbo('#70', '0.6', null), [7, 60, 100])
-  assert.deepEqual(bbo('#71', '0.34', null), [7, 60, 66])
-  assert.deepEqual(bbo('#71', '0.34', '0.38'), [7, 62, 66])
-  assert.deepEqual(bbo('#80', '0.1', '0.2'), [8, 10, 20])
-  assert.equal(bbo('BTC', '1', '2'), null)
+  // Half of the price would be missing before the No book is known.
+  assert.equal(book('#70', '0.6', null), null)
+  assert.deepEqual(book('#71', '0.34', null), [7, 60, 66])
+  assert.deepEqual(book('#71', '0.34', '0.38'), [7, 62, 66])
+  assert.equal(book('#80', '0.1', '0.2'), null)
+  assert.deepEqual(book('#81', null, null), [8, 10, 20])
+  assert.equal(book('BTC', '1', '2'), null)
+  const best = (time: number, px: string) =>
+    parse(JSON.stringify({ channel: 'bbo', data: { coin: '#81', time, bbo: [{ px, sz: '1', n: 1 }, null] } }))
+  assert.equal(best(4, '0.9'), null)
+  assert.equal(Math.round(best(6, '0.85')!.ask), 15)
   for (const data of ['null', 'x', '{"channel":"pong"}']) assert.equal(parse(data), null)
 })
 
