@@ -32,3 +32,10 @@ export function placeRoundTrend(points: TrendPoint[], width: number, height: num
     point,
   }))
 }
+
+/** Whether prices are missing before the first point or between two: opened late, or disconnected. */
+export function hasRoundTrendGap(points: TrendPoint[], start: number): boolean {
+  return points.some(
+    ({ time }, i) => time - (points[i - 1]?.time ?? start) > 2 * ROUND_TREND_STEP_SECONDS,
+  )
+}
