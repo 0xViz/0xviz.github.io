@@ -1,9 +1,8 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { levelStrength, nearestLargeLevels } from '@/lib/binaryLargeLevels'
+import { nearestLargeLevels } from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
-import { rgbaFromResolvedCssColor } from '@/lib/resolveCssColor'
 import { cn } from '@/lib/utils'
 import {
   buildLiquidationLevelsCumulativeSeries,
@@ -197,31 +196,22 @@ export function BinaryLiquidationLevels({
   )
 }
 
-/**
- * Price, distance and size of a level, at the edge it lies beyond. The fill is stronger for a
- * larger level, the outline for one near the price.
- */
+/** Price, distance and size of a level, at the edge it lies beyond. */
 function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
   const { side, price, percent, usd, y, right } = edge
   const isTop = side === 'short'
-  const { size, nearness } = levelStrength(usd, percent)
-  const fill = rgbaFromResolvedCssColor(color, 0.08 + 0.42 * size)
-  const outline = rgbaFromResolvedCssColor(color, 0.15 + 0.85 * nearness)
   return (
     <div
       data-edge-level={side}
-      style={{ top: y, right }}
-      className="pointer-events-none absolute"
+      style={{ top: y, right, color }}
+      // Above the candle, whose wick can reach this far.
+      className="pointer-events-none absolute z-10"
     >
       <span
-        style={{
-          background: `linear-gradient(${fill}, ${fill}), var(--card)`,
-          boxShadow: `inset 0 0 0 1px ${outline}`,
-        }}
         className={cn(
           // Left of the status dot in the corner.
-          'absolute right-5 rounded-full px-2 py-0.5 text-[10px]/3 font-medium whitespace-nowrap text-foreground tabular-nums transition-[background,box-shadow] duration-500',
-          isTop ? 'top-0.5' : 'bottom-0.5',
+          'absolute right-5 text-[10px]/3 font-medium whitespace-nowrap tabular-nums [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]',
+          isTop ? 'top-1' : 'bottom-1',
         )}
       >
         {isTop ? '↑' : '↓'}

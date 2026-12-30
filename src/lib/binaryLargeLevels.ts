@@ -1,11 +1,7 @@
 /** Large liquidation levels, for the labels at the edges of 15min Binary Zoom. */
 
 /** Smaller levels are not named: the nearest one is often worth a few dollars. */
-export const LARGE_LEVEL_USD = 100_000
-/** The label is at its strongest from here. */
-const STRONGEST_USD = 10_000_000
-/** At this distance from the price, in percent, and beyond it the label has its faintest outline. */
-const FAR_PERCENT = 2
+const LARGE_LEVEL_USD = 100_000
 
 export type LargeLevel = { side: 'long' | 'short'; price: number; usd: number }
 
@@ -31,13 +27,4 @@ export function nearestLargeLevels(
     }
     return nearest ? [nearest] : []
   })
-}
-
-/** From 0 to 1: how large a level is, each tenfold the same step, and how near the price is to it. */
-export function levelStrength(usd: number, percent: number): { size: number; nearness: number } {
-  const size = Math.log(usd / LARGE_LEVEL_USD) / Math.log(STRONGEST_USD / LARGE_LEVEL_USD)
-  return {
-    size: Math.min(1, Math.max(0, size)),
-    nearness: Math.max(0, 1 - Math.abs(percent) / FAR_PERCENT),
-  }
 }
