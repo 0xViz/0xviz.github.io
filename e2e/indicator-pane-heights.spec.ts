@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /**
  * The indicator panes keep their height when a chart is rebuilt (workspace
@@ -30,8 +30,14 @@ async function openChart(page: Page, position: 'top' | 'bottom', rows = 60) {
   await page.routeWebSocket(/\/api\/ws\//, () => {})
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
-    (route) =>
-      route.request().url().includes('/klines')
+    (route) => {
+      // An error here would put a notice over the chart.
+      if (route.request().url().includes('/liquidations/buckets')) {
+        return route.fulfill({
+          json: { exchange: 'binance', symbol: 'BTCUSDT', interval: '15m', buckets: [], truncated: false },
+        })
+      }
+      return route.request().url().includes('/klines')
         ? route.fulfill({
             contentType: 'application/json',
             body: JSON.stringify({
@@ -42,7 +48,8 @@ async function openChart(page: Page, position: 'top' | 'bottom', rows = 60) {
               available_from: null,
             }),
           })
-        : route.fulfill({ status: 503, body: 'not mocked' }),
+        : route.fulfill({ status: 503, body: 'not mocked' })
+    },
   )
   await page.addInitScript(
     ({ panel, position, rows }) => {
@@ -180,16 +187,29 @@ test('a small chart keeps every pane visible', async ({ page }) => {
   expect(candlePane).toBeGreaterThan(rsi * 2)
 })
 
+/** A panel slides to its size after a load, so two equal readings in a row are needed. */
+async function settledHeight(locator: Locator) {
+  let height: number | undefined
+  await expect
+    .poll(async () => {
+      const before = height
+      height = (await locator.boundingBox())?.height
+      return height !== undefined && height === before
+    }, { intervals: [250] })
+    .toBe(true)
+  return height
+}
+
 test('a connection notice covers no height of the chart', async ({ page }) => {
   await openChart(page, 'bottom')
   const chart = page.getByTestId('btc-perp-chart')
   await expect(chart).toHaveAttribute('aria-hidden', 'false')
   await expect(page.getByTestId('chart-notices')).toHaveCount(0)
-  const height = (await chart.boundingBox())?.height
+  const height = await settledHeight(chart)
 
   await page.routeWebSocket(/\/api\/ws\//, (socket) => void socket.close())
   await page.reload()
   await expect(page.getByTestId('chart-notices')).toContainText('Live reconnecting…')
   await expect(chart).toHaveAttribute('aria-hidden', 'false')
-  expect((await chart.boundingBox())?.height).toBe(height)
+  expect(await settledHeight(chart)).toBe(height)
 })

@@ -161,6 +161,14 @@ function BinaryRoundPanel({
     [panelId],
   )
 
+  const band = useRef<HTMLDivElement>(null)
+  /** Runs every frame. */
+  const moveBand = useCallback((x: number) => {
+    if (!band.current) return
+    band.current.style.marginLeft = `${Math.round(x) - 1}px`
+    band.current.style.visibility = 'visible'
+  }, [])
+
   const { price, tradeTime } = feed
   const points = useMemo(() => fillGaps(feed.points), [feed.points])
   const reference = currentReference(feed)
@@ -219,10 +227,11 @@ function BinaryRoundPanel({
         panelId={panelId}
         indicators={indicators}
         onEndLabel={setIsAtEnd}
+        onLiveX={moveBand}
         minutes={feed.minutes}
         colors={colors}
       />
-      {view.hasRoundBand && <BinaryRoundBand start={start} />}
+      {view.hasRoundBand && <BinaryRoundBand ref={band} start={start} />}
       <BinaryWideDialogs
         panelId={panelId}
         editing={indicators.editing}
@@ -244,6 +253,7 @@ function BinaryChart({
   indicators,
   minutes,
   onEndLabel,
+  onLiveX,
   colors,
 }: {
   panelId: string
@@ -261,6 +271,8 @@ function BinaryChart({
   minutes: RoundFeed['minutes']
   /** Asks for the countdown at the end of the round, and is told whether it is shown there. */
   onEndLabel: (isShown: boolean) => void
+  /** The place of the live price, from the left edge. */
+  onLiveX: (x: number) => void
   colors: BinaryChartColors
 }) {
   const { strips, marks, levels, volumeProfile, liquidations: bars, setEditing } = indicators
@@ -383,6 +395,7 @@ function BinaryChart({
     layout.current = next
     setWidth(next.w)
     placeBadges(next)
+    onLiveX(next.toX(Date.now() / 1000))
     const crosshair = crosshairAt(pointerX.current, next)
     if (line.current) {
       line.current.style.visibility = crosshair ? 'visible' : 'hidden'
@@ -396,7 +409,7 @@ function BinaryChart({
     for (const paint of stripPainters.current) {
       paint(next, area.current?.offsetTop ?? 0, crosshair)
     }
-  }, [placeBadges])
+  }, [placeBadges, onLiveX])
   useEffect(() => {
     latestStyle.current = style
     latestReadout.current = { points, formatValue, formatTime, hidesLivePrice }
