@@ -19,8 +19,8 @@ test('a pinned candle keeps its place before the price axis', () => {
     candleXAt(layout, { roundEnd, isCandlePinned: true }),
   )
   assert.equal(new Set(places).size, 1)
-  // Three thinner bands stand right of it.
-  assert.equal(places[0], 340 - 69 - 17)
+  // Three bands of 27 pixels stand right of it, each with a gap of 3.
+  assert.equal(places[0], 340 - 90 - 17)
 })
 
 test('the badge at the live dot never covers the pinned candle or leaves the chart', () => {
