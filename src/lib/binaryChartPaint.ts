@@ -40,7 +40,7 @@ export type BinaryChartStyle = {
   continuesBelow: boolean
 }
 
-const CANDLE_WIDTH = 22
+export const CANDLE_WIDTH = 22
 /** The marks are half as strong as on the Perp Chart. */
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */

@@ -72,7 +72,7 @@ type BinaryView = {
   isCandlePinned: boolean
   /** Free space before the curve, as a part of the chart's width without the price axis. */
   leftGap?: number
-  /** The nearest liquidation level on each side stands at the chart's edge while it is out of view. */
+  /** The nearest liquidation level on each side is named at the chart's edge, and a band sums them up. */
   hasEdgeLevels: boolean
 }
 

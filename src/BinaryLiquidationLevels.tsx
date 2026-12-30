@@ -1,8 +1,14 @@
 import type { LivelineLayout } from 'liveline'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { nearestLargeLevels } from '@/lib/binaryLargeLevels'
+import {
+  BAND_REACH,
+  cumulativeLevels,
+  LEVEL_BAND,
+  nearestLargeLevels,
+} from '@/lib/binaryLargeLevels'
 import type { StripPainter } from '@/lib/binaryStripFrame'
 import { signed } from '@/lib/binaryStrips'
+import { rgbaFromResolvedCssColor } from '@/lib/resolveCssColor'
 import { cn } from '@/lib/utils'
 import {
   buildLiquidationLevelsCumulativeSeries,
@@ -42,6 +48,8 @@ type Hovered = Pick<
   right: number
 }
 
+const BAND_OPACITY = 0.9
+
 /** How far from the price a level is looked for, as a part of it. */
 const EDGE_LEVEL_REACH = 0.1
 
@@ -73,7 +81,7 @@ export function BinaryLiquidationLevels({
   pointer: RefObject<LevelPointer>
   price: number
   settings: LiquidationLevelsSettings
-  /** Shows the nearest level on each side at the chart's edge instead of in a note. */
+  /** Names the nearest level on each side at the chart's edge instead of in a note, and has the band. */
   hasEdgeLevels: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -129,6 +137,9 @@ export function BinaryLiquidationLevels({
         : null
       const { context, ratio } = prepare(canvas.current, area)
       if (!context) return
+      const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
+      // Behind the levels, which start at the same edge.
+      if (hasEdgeLevels && !problem) paintBand(context, ratio, area, price, settings)
       paintLiquidationLevels(
         {
           context,
@@ -163,7 +174,6 @@ export function BinaryLiquidationLevels({
           ? { ...row, symmetric, right: layout.w - area.width + columnWidth(settings, area) }
           : null,
       )
-      const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
       if (hasEdgeLevels) {
         setEdges(problem ? [] : edgeLevels(price, area, layout.w))
         setNote(problem)
@@ -196,6 +206,42 @@ export function BinaryLiquidationLevels({
   )
 }
 
+/**
+ * A band beside the price axis, from no color at the live price to the strongest at the chart's top and
+ * bottom, `BAND_REACH` away: the more is liquidated on the way there, the stronger.
+ */
+function paintBand(
+  context: CanvasRenderingContext2D,
+  ratio: number,
+  { width, height, topPrice, bottomPrice }: PlotArea,
+  price: number,
+  settings: LiquidationLevelsSettings,
+) {
+  const near = liquidationLevelsFeed
+    .index()
+    .iterateRange(price * (1 - BAND_REACH), price * (1 + BAND_REACH))
+  const amounts = cumulativeLevels(near, price)
+  const priceY = (height * (topPrice - price)) / (topPrice - bottomPrice)
+  context.save()
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
+  for (const [side, end, color] of [
+    ['short', 0, settings.shortColor],
+    ['long', height, settings.longColor],
+  ] as const) {
+    const gradient = context.createLinearGradient(0, priceY, 0, end)
+    gradient.addColorStop(0, rgbaFromResolvedCssColor(color, 0))
+    amounts[side].forEach((amount, index, { length }) => {
+      // The square root keeps smaller amounts visible beside a large one.
+      const opacity = BAND_OPACITY * Math.sqrt(amount)
+      gradient.addColorStop((index + 1) / length, rgbaFromResolvedCssColor(color, opacity))
+    })
+    context.fillStyle = gradient
+    const left = width - LEVEL_BAND.right - LEVEL_BAND.width
+    context.fillRect(left, Math.min(priceY, end), LEVEL_BAND.width, Math.abs(end - priceY))
+  }
+  context.restore()
+}
+
 /** Price, distance and size of a level, at the edge it lies beyond. */
 function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
   const { side, price, percent, usd, y, right } = edge
@@ -209,8 +255,8 @@ function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
     >
       <span
         className={cn(
-          // Left of the status dot in the corner.
-          'absolute right-5 text-[10px]/3 font-medium whitespace-nowrap tabular-nums [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]',
+          // Left of the band and the status dot in the corner.
+          'absolute right-8 text-[10px]/3 font-medium whitespace-nowrap tabular-nums [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]',
           isTop ? 'top-1' : 'bottom-1',
         )}
       >
