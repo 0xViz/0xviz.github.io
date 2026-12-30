@@ -11,7 +11,7 @@ import {
 import { panelHeaderSlotId } from '@/lib/panelHeaderSlot'
 import { formatOdds } from '@/lib/polymarketRound'
 import { cn } from '@/lib/utils'
-import { BTC_15M_MARKETS, middlePrice, type Btc15mMarketId } from '@/market/btc15mMarkets'
+import { BTC_15M_MARKET_URLS, BTC_15M_MARKETS, middlePrice } from '@/market/btc15mMarkets'
 import {
   readWatchlist,
   subscribeWatchlist,
@@ -22,14 +22,6 @@ import { PolymarketRoundCountdown } from '@/PolymarketRoundCountdown'
 import { RoundTrendLine } from '@/RoundTrendLine'
 import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
-
-const MARKET_URLS: Record<Btc15mMarketId, (start: number) => string> = {
-  polymarket: (start) => `https://polymarket.com/event/btc-updown-15m-${start}`,
-  lighter: (start) => `https://app.lighter.xyz/binary-options/btc-updown-15m-${start}`,
-  'outfox-chainlink': () => 'https://outfox.trade/',
-  'outfox-perp': () => 'https://outfox.trade/',
-  'outcome-mark': () => 'https://outcome.xyz/markets/crypto/out-btc-15m',
-}
 
 const targetFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const volumeFormat = new Intl.NumberFormat('en-US', {
@@ -94,7 +86,7 @@ export function Btc15mWatchlistPanel({ panelId }: WidgetInstanceProps) {
                 key={id}
                 name={name}
                 detail={detail}
-                url={MARKET_URLS[id](start)}
+                url={BTC_15M_MARKET_URLS[id](start)}
                 reading={rows[id]}
               />
             ))}

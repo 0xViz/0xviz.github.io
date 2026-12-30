@@ -1,3 +1,5 @@
+import { Btc15mCheapestPairPanel } from '@/Btc15mCheapestPairPanel'
+import { Btc15mUpDownPanel } from '@/Btc15mUpDownPanel'
 import { Btc15mWatchlistPanel } from '@/Btc15mWatchlistPanel'
 import { BinaryWidePanel } from '@/BinaryWidePanel'
 import { BtcPerpetualChartPanel } from '@/BtcPerpetualChartPanel'
@@ -120,6 +122,40 @@ export const WIDGET_REGISTRY = [
     headerSlot: true,
     grid: { x: 0, y: 0, w: 5, h: 9, minW: 5, minH: 9 },
     openSize: { w: 12, h: 12 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    // Its channels change with every round (`btc15mWatchlistFeed.ts`).
+    data: { kind: 'none' },
+  },
+  {
+    id: 'btc-15m-cheapest-pair',
+    title: 'BTC 15m Cheapest Pair',
+    description: 'Cheapest Up and Down across markets, against the 100¢ they pay',
+    component: Btc15mCheapestPairPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 8, h: 13, minW: 8, minH: 13 },
+    openSize: { w: 12, h: 13 },
+    headerSettings: {
+      interval: false,
+      indicators: false,
+    },
+    stateScope: 'instance',
+    // Its channels change with every round (`btc15mWatchlistFeed.ts`).
+    data: { kind: 'none' },
+  },
+  {
+    id: 'btc-15m-up-down',
+    title: 'BTC 15m Up vs Down',
+    description: 'What every 15-minute BTC market expects, as bars',
+    component: Btc15mUpDownPanel,
+    hideHeaderTitle: true,
+    headerSlot: true,
+    grid: { x: 0, y: 0, w: 8, h: 15, minW: 8, minH: 15 },
+    openSize: { w: 12, h: 15 },
     headerSettings: {
       interval: false,
       indicators: false,

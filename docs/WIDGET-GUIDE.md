@@ -145,6 +145,8 @@ Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`)
 | Stat Card | `stat-card` | `useBtcPriceStat` (REST history + shared ticker stream) | exchange, in its own `headerSlot` |
 | BTC 15m Odds | `polymarket-odds-card` | `useBtc15mOdds`: `polymarketOddsFeed.ts` for Polymarket, `btc15mWatchlistFeed.ts` for the others (one feed each for all cards) | market, in its own `headerSlot` |
 | BTC 15m Watchlist | `btc-15m-watchlist` | `btc15mWatchlistFeed.ts` (market lookup and quote streams of Polymarket, Lighter and Hyperliquid, one for all watchlists) | — |
+| BTC 15m Cheapest Pair | `btc-15m-cheapest-pair` | `btc15mWatchlistFeed.ts`, `cheapestPair` | — |
+| BTC 15m Up vs Down | `btc-15m-up-down` | `btc15mWatchlistFeed.ts`, `describeLean` | — |
 | 15min Binary Wide | `binary-wide-15m` | `useBinaryRound` (one shared feed per exchange: past trades, 1m candles and the trade stream); liquidations and liquidation levels like the Perp Chart | exchange, interval, indicators, chart settings, note |
 | Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |
 
