@@ -42,7 +42,15 @@ type Hovered = Pick<
 }
 
 /** The nearest level on a side, while it is out of view. */
-type EdgeLevel = { side: 'long' | 'short'; price: number; percent: number; y: number; right: number }
+type EdgeLevel = {
+  side: 'long' | 'short'
+  price: number
+  percent: number
+  /** Worth of the open positions at that price. */
+  usd: number
+  y: number
+  right: number
+}
 
 /**
  * Liquidation Levels of the Perp Chart behind the curve: the same Hyperliquid positions, rules and
@@ -184,9 +192,9 @@ export function BinaryLiquidationLevels({
   )
 }
 
-/** Price and distance of a level, at the edge it lies beyond. */
+/** Price, distance and size of a level, at the edge it lies beyond. */
 function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
-  const { side, price, percent, y, right } = edge
+  const { side, price, percent, usd, y, right } = edge
   const isTop = side === 'short'
   return (
     <div
@@ -203,7 +211,8 @@ function EdgeLevelLabel({ edge, color }: { edge: EdgeLevel; color: string }) {
       >
         {isTop ? '↑' : '↓'}
         <span className="hidden @lg:inline"> {isTop ? 'Short' : 'Long'} liq</span> $
-        {price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · {signed(percent, 2)}%
+        {price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · {signed(percent, 2)}% ·{' '}
+        {formatLiquidationLevelsCumulativeUsd(usd)}
       </span>
     </div>
   )
@@ -307,9 +316,19 @@ function edgeLevels(price: number, area: PlotArea, chartWidth: number): EdgeLeve
     .filter((level) => level.price > topPrice || level.price < bottomPrice)
     .map((level) => ({
       ...level,
+      usd: usdAt(level.side, level.price),
       y: level.side === 'short' ? top : top + height,
       right: chartWidth - width,
     }))
+}
+
+function usdAt(side: EdgeLevel['side'], price: number): number {
+  let usd = 0
+  for (const { size } of liquidationLevelsFeed.index().iterateRange(price, price)) {
+    // Long positions have a positive size.
+    if (side === 'long' ? size > 0 : size < 0) usd += Math.abs(size) * price
+  }
+  return usd
 }
 
 function nearestLevelsText(price: number): string | null {
