@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  pastRoundCandles,
   applyCandles,
   applyMinutes,
   applyPastTrades,
@@ -112,4 +113,15 @@ test('gaps are filled along the line between their ends', () => {
     { time: 4, value: 12 },
   ])
   assert.deepEqual(fillGaps([]), [])
+})
+
+test('the candles of past rounds come from their minutes, as far back as those go', () => {
+  const minutes = Array.from({ length: 31 }, (_, index) => ({
+    time: 900 - 60 + index * 60, high: 100 + index + 2, low: 100 + index - 2, close: 100 + index, volume: 1,
+  }))
+  assert.deepEqual(pastRoundCandles(minutes, 2700, 4), [
+    { open: 115, high: 132, low: 114, close: 130 },
+    { open: 100, high: 117, low: 99, close: 115 },
+  ])
+  assert.deepEqual(pastRoundCandles([], 2700, 4), [])
 })

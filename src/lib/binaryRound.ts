@@ -198,6 +198,30 @@ export function fiveSecondEnds(points: readonly FeedPoint[]): FeedPoint[] {
   })
 }
 
+export type RoundCandle = { open: number; high: number; low: number; close: number }
+
+/** The candles of the last `count` rounds before the one that starts at `start`, the newest first. */
+export function pastRoundCandles(
+  minutes: readonly RoundMinute[],
+  start: number,
+  count: number,
+): RoundCandle[] {
+  const candles: RoundCandle[] = []
+  for (let from = start - ROUND_SECONDS; candles.length < count; from -= ROUND_SECONDS) {
+    // A minute has no opening price: the one before it closed there.
+    const before = minutes.find(({ time }) => time === from - HISTORY_STEP_SECONDS)
+    const inRound = minutes.filter(({ time }) => time >= from && time < from + ROUND_SECONDS)
+    if (!before || inRound.length === 0) break
+    candles.push({
+      open: before.close,
+      high: Math.max(before.close, ...inRound.map(({ high }) => high)),
+      low: Math.min(before.close, ...inRound.map(({ low }) => low)),
+      close: inRound[inRound.length - 1].close,
+    })
+  }
+  return candles
+}
+
 /** The opening price of the round being traded; `null` until it is known. */
 export function currentReference(feed: RoundFeed): RoundFeed['reference'] {
   const { reference, tradeTime } = feed

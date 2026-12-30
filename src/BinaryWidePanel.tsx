@@ -21,6 +21,7 @@ import {
   bandPlaces, candleXAt, DOT_BADGE_GAP, paintBinaryChart, liveCandleBadgePlace, type BinaryChartStyle,
 } from '@/lib/binaryChartPaint'
 import {
+  pastRoundCandles,
   currentReference,
   fillGaps,
   LEAD_SECONDS,
@@ -49,6 +50,9 @@ const priceFormat = new Intl.NumberFormat('en-US', {
 const formatPrice = (value: number) => priceFormat.format(value)
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const formatWhole = (value: number) => wholeFormat.format(value)
+/** Finished rounds left of the candle at the live price. */
+const PAST_CANDLES = 15
+
 /** Close to the opening price two digits would only say −0.00%. */
 const formatDistance = (percent: number) =>
   `${signed(percent, Math.abs(percent) < 0.01 ? 3 : 2)}%`
@@ -119,8 +123,8 @@ const ZOOM_VIEW: BinaryView = {
   openPriceLeaves: true,
   hidesLivePrice: true,
   hasYesPrice: true,
-  // The line gets a fifth of the height, with 40 % free above and below it.
-  rangeMargin: 2,
+  // The line gets 16 % of the height, with 42 % free above and below it.
+  rangeMargin: 42 / 16,
 }
 
 export function BinaryWidePanel(props: WidgetInstanceProps) {
@@ -303,11 +307,16 @@ function BinaryChart({
       painters.delete(paint)
     }
   }, [])
+  const pastCandles = useMemo(
+    () => (isCandleLive ? pastRoundCandles(minutes, start, PAST_CANDLES) : []),
+    [isCandleLive, minutes, start],
+  )
   const style = {
     ...colors,
     roundStart: start, roundEnd: start + ROUND_SECONDS,
     isCandleLive,
     candle: range ? { price, high: range.high, low: range.low } : null,
+    pastCandles,
     liquidations,
     liquidationAnchor: marks?.minNotionalUsd ?? 0,
     liquidationLabelFrom: marks?.labelThresholdUsd ?? Infinity,
