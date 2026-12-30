@@ -342,6 +342,51 @@ test('a reload keeps the prices Hyperliquid has sent', async ({ page }) => {
   expect(prices.filter((price) => price === 49015).length).toBeGreaterThan(1)
 })
 
+test('a reload reads only the Binance trades that are missing', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  const pages: number[] = []
+  // Ten trades per second, so a whole first visit needs 15 pages.
+  const id = (time: number) => Math.floor(time / 100)
+  await page.route(/fapi\.binance\.com.*aggTrades/, (route) => {
+    const now = Date.now()
+    const from = Number(new URL(route.request().url()).searchParams.get('fromId') ?? id(now) - 999)
+    pages.push(from)
+    const rows = Array.from({ length: 1000 }, (_, index) => ({ a: from + index, p: '50001', T: (from + index) * 100 }))
+    return route.fulfill({ json: rows.filter(({ T }) => T <= now) })
+  })
+  await open(page)
+  await expect(page.locator(`[data-grid-panel="${WIDE}"]`)).toContainText('+$42.0')
+  await expect.poll(() => pages.length).toBeGreaterThan(12)
+  await page.waitForTimeout(1000)
+  const first = pages.length
+  await page.reload()
+  await expect(page.locator(`[data-grid-panel="${WIDE}"]`)).toContainText('+$42.0')
+  await expect.poll(() => pages.length).toBeGreaterThan(first)
+  await page.waitForTimeout(1500)
+  expect(pages.length - first).toBeLessThanOrEqual(2)
+})
+
+test('nothing is sent to Binance while it refuses, also after a reload', async ({ page }) => {
+  await mockBinance(page)
+  await mockLiquidations(page)
+  let requests = 0
+  const until = Date.now() + 120_000
+  await page.route(/fapi\.binance\.com/, (route) => {
+    requests += 1
+    return route.fulfill({ status: 418, json: { code: -1003, msg: `IP(1.2.3.4) banned until ${until}.` } })
+  })
+  await open(page)
+  await expect.poll(() => requests).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  const first = requests
+  // Longer than the widget waits before it asks for a missing opening price again.
+  await page.waitForTimeout(6000)
+  await page.reload()
+  await page.waitForTimeout(2000)
+  expect(requests).toBe(first)
+})
+
 test('the exchange can be changed while the other one cannot be reached', async ({ page }) => {
   await mockBinance(page)
   await page.routeWebSocket(/fstream\.binance\.com/, (socket) => socket.close())

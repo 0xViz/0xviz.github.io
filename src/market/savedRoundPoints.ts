@@ -1,11 +1,12 @@
 /**
- * Prices the 15min Binary Wide widget has received from an exchange without past trades, kept in
- * this browser so that a reload does not lose the detail of the line.
+ * Prices of the 15min Binary widgets, kept in this browser so that a reload does not lose the detail
+ * of the line: Hyperliquid has no past trades, and on Binance they use up the request limit.
  */
 import { FEED_SECONDS, type FeedPoint } from '../lib/binaryRound.ts'
 import { writeStorage } from '../lib/browserStorage.ts'
 
 export const HYPERLIQUID_ROUND_POINTS_KEY = '0xdeck-hyperliquid-round-points'
+export const BINANCE_ROUND_POINTS_KEY = '0xdeck-binance-round-points'
 
 /** Only those the chart can still show, oldest first. `now` is in epoch seconds. */
 export function loadRoundPoints(key: string, now: number): FeedPoint[] {

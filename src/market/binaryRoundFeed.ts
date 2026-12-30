@@ -1,8 +1,8 @@
 /**
  * One price feed per exchange for all 15min Binary Wide widgets on the page.
  *
- * It keeps what it has while no widget is open and after a lost connection, so only the
- * missing trades are read again.
+ * It keeps what it has while no widget is open, after a lost connection and over a reload, so only
+ * the missing trades are read again.
  */
 import {
   applyCandles,
@@ -25,7 +25,17 @@ import {
   type MarketCandle,
   type MarketExchange,
 } from '@/market/types'
+import { marketRetryAt } from '@/market/chartLoadRetry'
 import {
+  loadTradeProgress,
+  NO_PROGRESS,
+  openHole,
+  saveTradeProgress,
+  withoutPast,
+  type TradeProgress,
+} from '@/market/tradeHoles'
+import {
+  BINANCE_ROUND_POINTS_KEY,
   HYPERLIQUID_ROUND_POINTS_KEY,
   loadRoundPoints,
   saveRoundPoints,
@@ -38,6 +48,8 @@ const CANDLES_RETRY_MS = 5_000
 const PUBLISH_MS = 200
 /** A reload saves too; this is for a browser that ends without a word. */
 const SAVE_MS = 10_000
+/** After past trades could not be read. */
+const TRADES_RETRY_MS = 30_000
 
 export type BinaryRoundReading = {
   feed: RoundFeed
@@ -48,9 +60,11 @@ type FeedSource = {
   tradesChannel: string
   fetchCandles: (interval: '1m', startMs: number, endMs: number) => Promise<MarketCandle[]>
   /** Missing where the exchange has no past trades; the minute candles then stand in for them. */
-  fetchTradesSince?: (from: number, onTrades: (trades: PerpTrade[]) => void) => Promise<void>
-  /** Where the received prices are kept for the next visit, if they cannot be read again. */
-  savedPointsKey?: string
+  fetchTradesSince?: typeof fetchTradesSince
+  /** Where the prices are kept for the next visit. */
+  savedPointsKey: string
+  /** Where it is kept which past trades are missing among them. */
+  progressKey?: string
 }
 
 const SOURCES: Record<MarketExchange, FeedSource> = {
@@ -58,6 +72,8 @@ const SOURCES: Record<MarketExchange, FeedSource> = {
     tradesChannel: BINANCE_TRADES_CHANNEL,
     fetchCandles: fetchBinanceKlinesRange,
     fetchTradesSince,
+    savedPointsKey: BINANCE_ROUND_POINTS_KEY,
+    progressKey: '0xdeck-binance-round-progress',
   },
   hyperliquid: {
     tradesChannel: HYPERLIQUID_TRADES_CHANNEL,
@@ -74,6 +90,10 @@ function createRoundFeed(exchange: MarketExchange) {
   let publishTimer: ReturnType<typeof setTimeout> | null = null
   let unsubscribe: (() => void) | null = null
   let savedAt = 0
+  let progress: TradeProgress = NO_PROGRESS
+  /** Ends the reading of past trades. */
+  let tradesReader = new AbortController()
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
   const listeners = new Set<() => void>()
   /** One-minute candles each open widget needs. */
   const minuteNeeds = new Set<{ count: number }>()
@@ -104,9 +124,10 @@ function createRoundFeed(exchange: MarketExchange) {
 
   function savePoints() {
     // Without a price this visit has added nothing to what is stored.
-    if (!source.savedPointsKey || feed.price === null) return
+    if (feed.price === null) return
     savedAt = Date.now()
     saveRoundPoints(source.savedPointsKey, feed.points)
+    if (source.progressKey) saveTradeProgress(source.progressKey, progress)
   }
 
   function loadCandles() {
@@ -123,21 +144,66 @@ function createRoundFeed(exchange: MarketExchange) {
     )
   }
 
+  /** Everything since the last trade is missing after a (re)connection. */
   function loadMissedTrades() {
-    const earliest = Date.now() / 1000 - FEED_SECONDS
-    const from = Math.max(earliest, feed.points.at(-1)?.time ?? earliest)
-    source.fetchTradesSince?.(from, (trades) => update(applyPastTrades(feed, trades))).catch(() => {
-      // The minute candles cover the same time, only coarser.
-    })
+    if (!source.fetchTradesSince) return
+    const now = Date.now() / 1000
+    progress = { ...progress, holes: openHole(progress, now - FEED_SECONDS, now) }
+    void readHoles()
+  }
+
+  function stopReading() {
+    tradesReader.abort()
+    clearTimeout(retryTimer)
+  }
+
+  /** One hole after the other, the newest first. The minute candles stand in until then. */
+  async function readHoles() {
+    stopReading()
+    const reader = new AbortController()
+    tradesReader = reader
+    try {
+      for (;;) {
+        const holes = withoutPast(progress.holes, Date.now() / 1000 - FEED_SECONDS)
+        progress = { ...progress, holes }
+        const [hole, ...rest] = holes
+        if (!hole) return
+        await source.fetchTradesSince?.(
+          hole.from,
+          (trades) => {
+            if (!reader.signal.aborted) update(applyPastTrades(feed, trades))
+          },
+          {
+            beforeId: hole.beforeId,
+            signal: reader.signal,
+            onReached: ({ id, time }) => {
+              if (reader.signal.aborted) return
+              const left = { from: hole.from, to: time, beforeId: id }
+              progress = { ...progress, holes: time > hole.from && id > 0 ? [left, ...rest] : rest }
+            },
+          },
+        )
+        if (reader.signal.aborted) return
+        // Its budget is used up: the rest stays on minute candles until the next visit.
+        if (progress.holes.length > rest.length) return
+      }
+    } catch (error) {
+      if (reader.signal.aborted) return
+      const wait = Math.max(TRADES_RETRY_MS, (marketRetryAt(error) ?? 0) - Date.now())
+      retryTimer = setTimeout(() => void readHoles(), wait)
+    }
   }
 
   function connect() {
-    if (source.savedPointsKey) {
-      if (feed.points.length === 0) {
-        feed = { ...feed, points: loadRoundPoints(source.savedPointsKey, Date.now() / 1000) }
+    if (feed.points.length === 0) {
+      const now = Date.now() / 1000
+      feed = { ...feed, points: loadRoundPoints(source.savedPointsKey, now) }
+      // Without the prices nothing is known about what is missing.
+      if (source.progressKey && feed.points.length > 0) {
+        progress = loadTradeProgress(source.progressKey, now)
       }
-      window.addEventListener('pagehide', savePoints)
     }
+    window.addEventListener('pagehide', savePoints)
     const stopTrades = subscribeWidgetStream(source.tradesChannel, {
       onStateChange: (connection) => {
         show({ ...reading, connection })
@@ -151,6 +217,7 @@ function createRoundFeed(exchange: MarketExchange) {
         const trades = [message.payload as PerpTrade | PerpTrade[]].flat()
         const now = Date.now() / 1000
         update(trades.reduce((next, trade) => applyTrade(next, trade, now), feed))
+        progress = { ...progress, lastTrade: now }
       },
     })
     // Volume, high and low of the open minute, and every minute as it closed.
@@ -166,6 +233,7 @@ function createRoundFeed(exchange: MarketExchange) {
     unsubscribe = () => {
       stopTrades()
       stopMinutes()
+      stopReading()
       window.removeEventListener('pagehide', savePoints)
       savePoints()
     }

@@ -25,7 +25,7 @@ import {
   retainPlannedChartIndicatorSeries,
 } from '@/market/applyChartHistorySeries'
 import { applyChartLiveCandle, type ChartSeriesBundle } from '@/market/applyChartLiveCandle'
-import { chartLoadRetryDelayMs, isMarketRefusal } from '@/market/chartLoadRetry'
+import { chartLoadRetryDelayMs, isMarketRefusal, marketRetryAt } from '@/market/chartLoadRetry'
 import { resolveChartIndicatorSeriesPlan } from '@/market/chartIndicatorSeriesPlan'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
 import { saveSetting, showStoredSettings } from '@/lib/settingsPreview'
@@ -863,6 +863,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const [loadAttempt, setLoadAttempt] = useState(0)
   const failedRetriesRef = useRef(0)
   const marketRefusedRef = useRef(false)
+  const marketRetryAtRef = useRef<number | undefined>(undefined)
   const [chartReady, setChartReady] = useState(false)
   const [indicatorHistoryNotices, setIndicatorHistoryNotices] = useState<string[]>([])
   const [streamState, setStreamState] = useState<WidgetStreamConnectionState>('idle')
@@ -5398,6 +5399,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         if (generation !== loadGenerationRef.current) return
         teardownStream()
         marketRefusedRef.current = isMarketRefusal(error)
+        marketRetryAtRef.current = marketRetryAt(error)
         if (error instanceof TypeError) {
           setDataState({ status: 'error', message: 'Market data could not be reached.' })
           return
@@ -5443,7 +5445,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
             failedRetriesRef.current += 1
             retry()
           },
-          chartLoadRetryDelayMs(failedRetriesRef.current, marketRefusedRef.current),
+          chartLoadRetryDelayMs(
+            failedRetriesRef.current,
+            marketRefusedRef.current,
+            marketRetryAtRef.current,
+          ),
         )
     return () => {
       window.removeEventListener('online', retry)
