@@ -93,7 +93,9 @@ export function CountdownPosterPanel() {
         </div>
         <div className="countdown-poster-foot">
           <div className="countdown-poster-rule" style={{ width: `${share * 100}%` }} />
-          <div className="countdown-poster-label">15 min countdown</div>
+          <div className="countdown-poster-label">
+            <span>15 min</span> <span>countdown</span>
+          </div>
         </div>
       </div>
     </div>

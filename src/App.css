@@ -345,6 +345,29 @@
   }
 }
 
+/* Three columns: the label takes two lines. */
+@container (max-width: 140px) {
+  .countdown-poster-face {
+    --pad: 8px;
+    --foot: calc(var(--label) * 3.5 + var(--rule));
+  }
+
+  .countdown-poster-label > span {
+    display: block;
+  }
+}
+
+/* Two columns, or too low for two lines: digits and rule only. */
+@container (max-width: 80px) or ((max-width: 140px) and (max-height: 130px)) {
+  .countdown-poster-face {
+    --foot: calc(var(--label) * 0.7 + var(--rule));
+  }
+
+  .countdown-poster-label {
+    display: none;
+  }
+}
+
 /* The close button lies on the poster. */
 [data-grid-panel]:has(.countdown-poster) .panel-close {
   background: var(--poster-ink);
