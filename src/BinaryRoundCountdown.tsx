@@ -37,28 +37,48 @@ export function BinaryRoundCountdown({ start, className }: { start: number; clas
   )
 }
 
-/** The whole round as a band in two colors: the time that has passed, and the time that is left. */
+/** Left out while its part of the band is too short for it. */
+function BandPercent({ value }: { value: number }) {
+  return <span className="hidden @min-[28px]:inline">{value}%</span>
+}
+
+/**
+ * The whole round as a band in two colors, the time that has passed and the time that is left,
+ * with the countdown at its right end.
+ */
 export function BinaryRoundBand({ start }: { start: number }) {
   const { text, left } = useRoundCountdown(start)
   const passed = ROUND_SECONDS - left
+  const percent = Math.floor((passed / ROUND_SECONDS) * 100)
   return (
-    <div
-      role="progressbar"
-      aria-label="Time passed in this round"
-      aria-valuemin={0}
-      aria-valuemax={ROUND_SECONDS}
-      aria-valuenow={Math.floor(passed)}
-      aria-valuetext={`${text} left`}
-      title={`${text} left in this round`}
-      className="flex h-3 shrink-0 overflow-hidden rounded-sm bg-foreground/40"
-    >
-      {/* Almost empty, and ends with a line at the present moment. */}
+    <div className="flex shrink-0 items-center gap-2" title={`${text} left in this round`}>
       <div
-        className="border-r-2 border-foreground bg-card"
-        style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
+        role="progressbar"
+        aria-label="Time passed in this round"
+        aria-valuemin={0}
+        aria-valuemax={ROUND_SECONDS}
+        aria-valuenow={Math.floor(passed)}
+        aria-valuetext={`${text} left`}
+        className="flex h-4 min-w-0 flex-1 overflow-hidden rounded-sm text-[10px]/4 font-semibold text-foreground tabular-nums"
       >
-        <div className="h-full bg-foreground/8" />
+        {/* Almost empty, and ends with a line at the present moment. */}
+        <div
+          className="@container shrink-0 border-r-2 border-foreground bg-foreground/8 text-center"
+          style={{ width: `${(passed / ROUND_SECONDS) * 100}%` }}
+        >
+          <BandPercent value={percent} />
+        </div>
+        <div className="@container min-w-0 flex-1 bg-foreground/40 text-center">
+          <BandPercent value={100 - percent} />
+        </div>
       </div>
+      {/* A font of its own; the width stays the same while the digits change. */}
+      <span
+        data-round-left
+        className="w-[3.25rem] text-right font-['Playfair_Display_Variable',Georgia,serif] text-xl/5 font-bold text-foreground lining-nums tabular-nums"
+      >
+        {text}
+      </span>
     </div>
   )
 }
