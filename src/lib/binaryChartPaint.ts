@@ -59,12 +59,13 @@ export const CANDLE_REACH = 17
 const BAND_GAP = 3
 /**
  * Bands of levels beside the price axis, by the chart's width. One of 27 pixels just holds a price
- * of five digits. A narrow chart has no room for the fourth, the order book.
+ * of five digits. A narrow chart has no room for the fourth, the order book. They leave the candle at
+ * the live price free, right of which 15min Binary Zoom has 28 % of the width, or 42 % below 380.
  */
 const BANDS = [
-  { from: 640, count: 4, width: 2 * CANDLE_WIDTH },
-  { from: 560, count: 4, width: 38 },
-  { from: 500, count: 3, width: 2 * CANDLE_WIDTH },
+  { from: 725, count: 4, width: 2 * CANDLE_WIDTH },
+  { from: 640, count: 4, width: 38 },
+  { from: 490, count: 4, width: 27 },
   { from: 280, count: 3, width: 27 },
   { from: 0, count: 3, width: 20 },
 ]
