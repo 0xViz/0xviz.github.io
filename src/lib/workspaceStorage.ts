@@ -244,7 +244,7 @@ function buildStackedLayout(
       i: id,
       x: 0,
       y,
-      w: cols,
+      w: Math.min(cols, grid?.maxW ?? cols),
       h,
       minW: Math.min(grid?.minW ?? 1, cols),
       minH: grid?.minH ?? 1,

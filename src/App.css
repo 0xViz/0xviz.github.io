@@ -24,6 +24,10 @@
   pointer-events: auto !important;
 }
 
+.panel-bare > .react-resizable-handle {
+  display: none;
+}
+
 .react-resizable-handle:hover {
   opacity: 0 !important;
 }

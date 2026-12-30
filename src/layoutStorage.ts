@@ -4,9 +4,11 @@ import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
   resolvePanelInstance,
+  type NewPanelPlace,
 } from './panels'
-import { COLS, type NarrowBreakpoint } from './breakpoints'
+import { COLS, type BreakpointKey, type NarrowBreakpoint } from './breakpoints'
 import { placeClone } from './lib/clonePanel'
+import { nearestFreePlace } from './lib/placePanel'
 import type { ClosedPanel } from './lib/closedPanels'
 import {
   forgetDeletedWorkspace,
@@ -17,6 +19,7 @@ import { addWorkspace, removeWorkspace } from './lib/workspaceModel'
 import {
   WORKSPACE_STORAGE_KEY,
   adoptExternalWorkspaces,
+  arrangeLayout,
   createWorkspaceStorage,
   createWorkspace as createWorkspaceInStore,
   renameScreen as renameScreenInStore,
@@ -227,20 +230,47 @@ function mapNarrowLayouts(
   return { ...(md && { md: change(md, 'md') }), ...(sm && { sm: change(sm, 'sm') }) }
 }
 
-/** Adds a new panel in the first free place from row `fromY` down; without it below everything. */
+/** Adds a new panel in the first free place from a row down or closest to a panel; else below everything. */
 export function appendPanel(
   state: WorkspaceState,
   instanceId: string,
-  fromY?: number,
+  from?: NewPanelPlace,
 ): WorkspaceState | null {
   // Preserved (unresolvable) items stay in the payload and keep their place.
   const lg = [...(state.layouts.lg ?? []), ...state.preservedLayout]
-  const item = createLayoutItem(instanceId, lg, fromY)
+  const item = createLayoutItem(instanceId, lg, from)
   if (!item) return null
   return workspaceStorage.patch(
     [...state.activePanels, instanceId],
     [...lg, item],
     state.narrowLayouts,
+  )
+}
+
+/**
+ * Adds a new panel in the free place closest to `nearId`, in the wide layout and in the one on
+ * screen. A narrow layout that only followed the wide one is stored from then on, as after a drag.
+ */
+export function appendPanelNear(
+  state: WorkspaceState,
+  instanceId: string,
+  nearId: string,
+  breakpoint: BreakpointKey,
+): WorkspaceState | null {
+  const next = appendPanel(state, instanceId, state.layouts.lg?.find((item) => item.i === nearId))
+  if (!next || breakpoint === 'lg') return next
+  const added = next.layouts.lg?.find((item) => item.i === instanceId)
+  const layout = next.layouts[breakpoint] ?? []
+  const near = layout.find((item) => item.i === nearId)
+  if (!added || !near) return next
+  const cols = COLS[breakpoint]
+  const size = { w: Math.min(added.w, cols), h: added.h }
+  const others = layout.filter((item) => item.i !== instanceId)
+  const place = nearestFreePlace(others, size, cols, near)
+  return arrangeLayout(
+    next,
+    breakpoint,
+    layout.map((item) => (item.i === instanceId ? { ...item, ...size, ...place } : item)),
   )
 }
 
