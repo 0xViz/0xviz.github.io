@@ -26,7 +26,7 @@ export type BinaryChartStyle = {
   /** Epoch seconds. */
   roundStart: number
   roundEnd: number
-  /** The candle always stands at the right edge, not on the end line. */
+  /** The candle always stands near the right edge, not on the end line. */
   isCandlePinned: boolean
   /** The round as a hollow candle; it opens at the reference line. */
   candle: { price: number; high: number; low: number } | null
@@ -45,8 +45,8 @@ const CANDLE_WIDTH = 22
 const MARK_ALPHA = 0.5
 /** The candle's half width with the longest liquidation mark on it. */
 const CANDLE_REACH = 17
-/** Between a pinned candle's reach and the price axis. */
-const PINNED_GAP = 4
+/** Between a pinned candle's reach and the price axis, as a part of the chart's width. */
+const PINNED_GAP = 0.1
 /** Only the live dot is drawn with this radius. */
 const DOT_RADIUS = 6.5
 /** Part of the way to the live price per frame, close to how Liveline moves its dot. */
@@ -71,7 +71,7 @@ export function candleXAt(
   { roundEnd, isCandlePinned }: Pick<BinaryChartStyle, 'roundEnd' | 'isCandlePinned'>,
 ): number | null {
   const right = w - pad.right
-  if (isCandlePinned) return right - PINNED_GAP - CANDLE_REACH
+  if (isCandlePinned) return right - PINNED_GAP * (right - pad.left) - CANDLE_REACH
   const x = toX(roundEnd)
   return x >= pad.left && x <= right ? x : null
 }

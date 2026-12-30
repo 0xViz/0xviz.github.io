@@ -41,6 +41,9 @@ type Hovered = Pick<
   right: number
 }
 
+/** The nearest level on a side, while it is out of view. */
+type EdgeLevel = { side: 'long' | 'short'; price: number; percent: number; y: number; right: number }
+
 /**
  * Liquidation Levels of the Perp Chart behind the curve: the same Hyperliquid positions, rules and
  * drawing, on the chart's own price axis. It never changes that axis.
@@ -50,6 +53,7 @@ export function BinaryLiquidationLevels({
   pointer,
   price,
   settings,
+  hasEdgeLevels,
 }: {
   /** Takes the function that draws a frame, which the chart calls with its layout. */
   addPainter: (paint: StripPainter) => () => void
@@ -57,10 +61,13 @@ export function BinaryLiquidationLevels({
   pointer: RefObject<LevelPointer>
   price: number
   settings: LiquidationLevelsSettings
+  /** Shows the nearest level on each side at the chart's edge instead of in a note. */
+  hasEdgeLevels: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef({ price, settings })
   const [hovered, setHovered] = useState<Hovered | null>(null)
+  const [edges, setEdges] = useState<EdgeLevel[]>([])
   /** Said while no bar is in view. */
   const [note, setNote] = useState<string | null>(null)
   useEffect(() => {
@@ -144,12 +151,15 @@ export function BinaryLiquidationLevels({
           ? { ...row, symmetric, right: layout.w - area.width + columnWidth(settings, area) }
           : null,
       )
-      setNote(
-        describeLiquidationLevelsStatus({ enabled: true, status: status() }) ??
-          (profile.visibleCount === 0 ? nearestLevels(price) : null),
-      )
+      const problem = describeLiquidationLevelsStatus({ enabled: true, status: status() })
+      if (hasEdgeLevels) {
+        setEdges(problem ? [] : edgeLevels(price, area, layout.w))
+        setNote(problem)
+        return
+      }
+      setNote(problem ?? (profile.visibleCount === 0 ? nearestLevelsText(price) : null))
     })
-  }, [addPainter, pointer])
+  }, [addPainter, pointer, hasEdgeLevels])
 
   return (
     <>
@@ -162,8 +172,40 @@ export function BinaryLiquidationLevels({
           {note}
         </span>
       )}
+      {edges.map((edge) => (
+        <EdgeLevelLine
+          key={edge.side}
+          edge={edge}
+          color={edge.side === 'long' ? settings.longColor : settings.shortColor}
+        />
+      ))}
       {hovered && <LevelReadout level={hovered} />}
     </>
+  )
+}
+
+/** A line at the edge the level lies beyond, with its price and distance. */
+function EdgeLevelLine({ edge, color }: { edge: EdgeLevel; color: string }) {
+  const { side, price, percent, y, right } = edge
+  const isTop = side === 'short'
+  return (
+    <div
+      data-edge-level={side}
+      style={{ top: y, right, color }}
+      className="pointer-events-none absolute left-0 border-t border-dashed border-current/60"
+    >
+      <span
+        className={cn(
+          // Left of the status dot in the corner.
+          'absolute right-5 text-[10px]/3 font-medium whitespace-nowrap tabular-nums [-webkit-text-stroke:3px_var(--card)] [paint-order:stroke_fill]',
+          isTop ? 'top-1' : 'bottom-1',
+        )}
+      >
+        {isTop ? '↑' : '↓'}
+        <span className="hidden @lg:inline"> {isTop ? 'Short' : 'Long'} liq</span> $
+        {price.toLocaleString('en-US', { maximumFractionDigits: 0 })} · {signed(percent, 2)}%
+      </span>
+    </div>
   )
 }
 
@@ -248,14 +290,29 @@ function rowAt(
   return nearest
 }
 
-function nearestLevels(price: number): string | null {
+function nearestLevels(price: number) {
   const index = liquidationLevelsFeed.index()
   const sides = [
     ['long', index.nearestLongBelowSpot(price, price)],
     ['short', index.nearestShortAboveSpot(price, price)],
   ] as const
-  const texts = sides.flatMap(([side, level]) =>
-    level ? [`${side} ${signed((level.price / price - 1) * 100, 2)}%`] : [],
+  return sides.flatMap(([side, level]) =>
+    level ? [{ side, price: level.price, percent: (level.price / price - 1) * 100 }] : [],
   )
+}
+
+function edgeLevels(price: number, area: PlotArea, chartWidth: number): EdgeLevel[] {
+  const { top, height, width, topPrice, bottomPrice } = area
+  return nearestLevels(price)
+    .filter((level) => level.price > topPrice || level.price < bottomPrice)
+    .map((level) => ({
+      ...level,
+      y: level.side === 'short' ? top : top + height,
+      right: chartWidth - width,
+    }))
+}
+
+function nearestLevelsText(price: number): string | null {
+  const texts = nearestLevels(price).map(({ side, percent }) => `${side} ${signed(percent, 2)}%`)
   return texts.length > 0 ? `Nearest liq levels · ${texts.join(' · ')}` : null
 }

@@ -68,18 +68,25 @@ type BinaryView = {
   /** Seconds before and after the live price. */
   past: number
   ahead: number
-  /** The candle of the round stands at the right edge, not on the end line. */
+  /** The candle of the round stands near the right edge, not on the end line. */
   isCandlePinned: boolean
+  /** The nearest liquidation level on each side stands at the chart's edge while it is out of view. */
+  hasEdgeLevels: boolean
 }
 
 /** The live price stays in the middle; 15m has a longer past. */
 function wideView(windowSecs: number): BinaryView {
-  const isCandlePinned = false
-  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, isCandlePinned }
-  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, isCandlePinned }
+  const common = { isCandlePinned: false, hasEdgeLevels: false }
+  if (windowSecs !== ROUND_SECONDS) return { past: windowSecs, ahead: windowSecs, ...common }
+  return { past: WIDE_PAST_SECONDS, ahead: LEAD_SECONDS + ROUND_SECONDS, ...common }
 }
 
-const ZOOM_VIEW: BinaryView = { past: 3 * 60, ahead: 2 * 60, isCandlePinned: true }
+const ZOOM_VIEW: BinaryView = {
+  past: 3 * 60,
+  ahead: 2 * 60,
+  isCandlePinned: true,
+  hasEdgeLevels: true,
+}
 
 export function BinaryWidePanel(props: WidgetInstanceProps) {
   const { windowSecs } = usePanelSetting(binaryWideSettingsStore, props.panelId)
@@ -178,7 +185,7 @@ function BinaryChart({
   panelId,
   points,
   price,
-  view: { past, ahead, isCandlePinned },
+  view: { past, ahead, isCandlePinned, hasEdgeLevels },
   start,
   referencePrice,
   range,
@@ -254,7 +261,9 @@ function BinaryChart({
   const latestStyle = useRef<BinaryChartStyle>(style)
   const placeBadges = useCallback(
     ({ toX, w, h, pad }: LivelineLayout) => {
-      const top = w < READOUT.minWidth ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
+      // Below the readout, or the level at the top edge.
+      const isFree = w < READOUT.minWidth && !hasEdgeLevels
+      const top = isFree ? BADGE_TOP.min : pad.top + READOUT.top + READOUT.height
       const y = Math.max(top, Math.min(BADGE_TOP.max, h * BADGE_TOP.part))
       const place = (element: HTMLElement, side: 'left' | 'right' | 'none', x: number) => {
         element.dataset.side = side
@@ -282,7 +291,7 @@ function BinaryChart({
       end.dataset.short = String(x + endBadgeWidth.current > w)
       place(end, x + end.offsetWidth > w ? 'left' : 'right', x)
     },
-    [onEndLabel],
+    [onEndLabel, hasEdgeLevels],
   )
   const shownFrom = (points.at(-1)?.time ?? 0) - past
   const shownPrices = [price, referencePrice ?? price]
@@ -411,6 +420,7 @@ function BinaryChart({
             pointer={pointer}
             price={price}
             settings={levels}
+            hasEdgeLevels={hasEdgeLevels}
           />
         )}
         <Liveline
