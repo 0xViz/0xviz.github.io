@@ -128,7 +128,9 @@ export function stripFrame(
     context.strokeStyle = colors.card
     const widths = parts.map(({ text }) => context.measureText(text).width)
     const total = widths.reduce((sum, width) => sum + width, 0)
-    let at = x + READOUT_GAP + total > right ? x - READOUT_GAP - total : x + READOUT_GAP
+    // Never cut off at the left edge of a narrow panel.
+    let at =
+      x + READOUT_GAP + total > right ? Math.max(0, x - READOUT_GAP - total) : x + READOUT_GAP
     parts.forEach(({ text, color }, index) => {
       context.strokeText(text, at, READOUT_Y)
       context.fillStyle = color

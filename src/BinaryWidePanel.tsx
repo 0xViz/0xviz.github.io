@@ -82,8 +82,8 @@ function wideView(windowSecs: number): BinaryView {
 }
 
 const ZOOM_VIEW: BinaryView = {
-  past: 3 * 60,
-  ahead: 2 * 60,
+  past: 2.5 * 60,
+  ahead: 2.5 * 60,
   isCandlePinned: true,
   hasEdgeLevels: true,
 }

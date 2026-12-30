@@ -45,7 +45,7 @@ test('the widget has the header of the Perp Chart and keeps its time window', as
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
 
-test('Binary Zoom has one time window, with the live price at three fifths', async ({ page }) => {
+test('Binary Zoom has one time window, with the live price in the middle', async ({ page }) => {
   await mockBinance(page)
   await mockLiquidations(page)
   await open(page, [ZOOM])
@@ -59,8 +59,8 @@ test('Binary Zoom has one time window, with the live price at three fifths', asy
   await expect(line).toBeVisible()
   const chart = (await panel.locator('[data-pane="candle"]').boundingBox())!
   const part = ((await line.boundingBox())!.x - chart.x) / (chart.width - 66)
-  expect(part).toBeGreaterThan(0.57)
-  expect(part).toBeLessThan(0.65)
+  expect(part).toBeGreaterThan(0.47)
+  expect(part).toBeLessThan(0.55)
   await header.getByLabel('Chart settings').click()
   await expect(page.getByRole('menuitem')).toHaveText(['Clone chart'])
 })
