@@ -20,15 +20,34 @@ export function readMarketNumber(exchange: string, value: unknown): number {
 }
 
 /** The exchange answered, and will keep refusing for a while. */
-export class MarketRefusedError extends Error {}
+export class MarketRefusedError extends Error {
+  /** When it answers again, in epoch milliseconds, if it said so. */
+  readonly retryAt?: number
+  readonly isRateLimit: boolean
 
-function httpError(exchange: string, status: number): Error {
+  constructor(message: string, retryAt?: number, isRateLimit = true) {
+    super(message)
+    this.retryAt = retryAt
+    this.isRateLimit = isRateLimit
+  }
+}
+
+async function httpError(exchange: string, response: Response): Promise<Error> {
+  const { status } = response
   if (status === 429 || status === 418) {
-    return new MarketRefusedError(`${exchange} rate limit reached. This can take a few minutes.`)
+    // A page may not read the header that says how long, but Binance also says it in the text.
+    const text = await response.text().catch(() => '')
+    const until = Number(/banned until (\d{13})/.exec(text)?.[1])
+    return new MarketRefusedError(
+      `${exchange} rate limit reached. This can take a few minutes.`,
+      until || undefined,
+    )
   }
   if (status === 451 || status === 403) {
     return new MarketRefusedError(
       `${exchange} does not serve market data to your current location or network.`,
+      undefined,
+      false,
     )
   }
   return new Error(`${exchange} market data request failed (HTTP ${status})`)
@@ -48,7 +67,7 @@ export async function requestMarketRows(
       ...init,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    if (!response.ok) throw httpError(exchange, response.status)
+    if (!response.ok) throw await httpError(exchange, response)
     body = await response.json()
   } catch (error) {
     signal?.throwIfAborted()

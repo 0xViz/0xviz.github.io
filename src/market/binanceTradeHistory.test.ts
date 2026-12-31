@@ -54,3 +54,26 @@ test('an extreme rush stops at the request budget', async () => {
   await fetchTradesSince(9_100, () => {}, { fetchImpl, pause: async () => {} })
   assert.ok(requested.length <= 80)
 })
+
+test('an interrupted reading goes on where it stopped, without holes or repeated trades', async () => {
+  const { fetchImpl } = market(30)
+  const ids: number[] = []
+  const collect = (trades: { price: number }[]) => ids.push(...trades.map(({ price }) => price))
+  const stop = new AbortController()
+  let reached = { id: 0, time: 0 }
+  await assert.rejects(
+    fetchTradesSince(9_100, collect, {
+      fetchImpl,
+      signal: stop.signal,
+      onReached: (oldest) => (reached = oldest),
+      pause: async () => {
+        stop.abort()
+        throw stop.signal.reason
+      },
+    }),
+  )
+  assert.equal(reached.id, LAST_ID - 20 * 1000 + 1)
+  await fetchTradesSince(9_100, collect, { fetchImpl, beforeId: reached.id, pause: async () => {} })
+  assert.equal(ids.length, 900 * 30 + 1)
+  assert.equal(new Set(ids).size, ids.length)
+})

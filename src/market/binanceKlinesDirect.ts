@@ -5,12 +5,8 @@
  * response shape), so the chart cannot tell which one answered.
  */
 import { candleIntervalDurationSeconds } from './candleIntervalDuration.ts'
-import {
-  invalidMarketResponse,
-  readMarketNumber,
-  requestMarketRows,
-  type DirectMarketDeps,
-} from './directMarketRequest.ts'
+import { requestBinanceRows, type BinanceRequestDeps } from './binanceRequest.ts'
+import { invalidMarketResponse, readMarketNumber } from './directMarketRequest.ts'
 import type { VwapContextLevel } from './indicators.ts'
 import type { SourceCandle, SourceInterval } from './sourceInterval.ts'
 import type { CandleInterval, MarketCandle, MarketKlinesResponse } from './types.ts'
@@ -43,12 +39,19 @@ export function parseBinanceRestKline<Interval extends SourceInterval>(
   }
 }
 
+/** What Binance counts for one page of `limit` candles. */
+function klinesWeight(limit: number): number {
+  if (limit < 100) return 1
+  return limit < 500 ? 2 : 5
+}
+
 function requestRows(
   params: Record<string, string>,
-  deps: DirectMarketDeps,
+  deps: BinanceRequestDeps,
 ): Promise<unknown[]> {
   const query = new URLSearchParams({ symbol: 'BTCUSDT', ...params })
-  return requestMarketRows(EXCHANGE, `${BINANCE_KLINES_URL}?${query}`, {}, deps)
+  const cost = { weight: klinesWeight(Number(params.limit)), budget: 'candles' } as const
+  return requestBinanceRows(`${BINANCE_KLINES_URL}?${query}`, cost, deps)
 }
 
 /** Every candle whose open time is inside `[startMs, endMs]`, oldest first. */
@@ -56,7 +59,7 @@ export async function fetchBinanceKlinesRange<Interval extends SourceInterval>(
   interval: Interval,
   startMs: number,
   endMs: number,
-  deps: DirectMarketDeps = {},
+  deps: BinanceRequestDeps = {},
 ): Promise<SourceCandle<Interval>[]> {
   const nowMs = (deps.now ?? Date.now)()
   const byTime = new Map<number, SourceCandle<Interval>>()
@@ -95,7 +98,7 @@ function toResponse(interval: CandleInterval, candles: MarketCandle[]): MarketKl
 export async function fetchBinanceKlinesLatest(
   interval: CandleInterval,
   limit: number,
-  deps: DirectMarketDeps = {},
+  deps: BinanceRequestDeps = {},
 ): Promise<MarketKlinesResponse> {
   const nowMs = (deps.now ?? Date.now)()
   const safeLimit = Math.max(1, Math.min(limit, BINANCE_KLINES_PAGE_LIMIT))
@@ -109,7 +112,7 @@ export async function fetchBinanceKlinesLatest(
 export async function fetchBinanceKlinesContext(
   level: VwapContextLevel,
   interval: CandleInterval,
-  deps: DirectMarketDeps = {},
+  deps: BinanceRequestDeps = {},
 ): Promise<MarketKlinesResponse> {
   const nowMs = (deps.now ?? Date.now)()
   const startMs = contextFetchStartMs(level, interval, nowMs)
@@ -119,7 +122,7 @@ export async function fetchBinanceKlinesContext(
 export async function fetchBinanceKlinesHistory(
   interval: CandleInterval,
   beforeEpochSeconds: number,
-  deps: DirectMarketDeps = {},
+  deps: BinanceRequestDeps = {},
 ): Promise<MarketKlinesResponse> {
   const beforeMs = beforeEpochSeconds * 1000
   const startMs =
