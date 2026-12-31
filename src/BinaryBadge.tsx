@@ -13,6 +13,7 @@ export function BinaryBadge({
   title,
   tone = 'text-foreground',
   isStrong = false,
+  isCompact = false,
   below,
   children,
 }: {
@@ -22,6 +23,8 @@ export function BinaryBadge({
   /** Color class of the value. */
   tone?: string
   isStrong?: boolean
+  /** A step smaller in a wide chart. */
+  isCompact?: boolean
   /** Hangs below the badge and does not count for its size. */
   below?: ReactNode
   children: ReactNode
@@ -42,7 +45,12 @@ export function BinaryBadge({
       >
         <path d="M7 0C6 4 3 5.5 0 7C3 8.5 6 10 7 14Z" />
       </svg>
-      <div className="flex items-baseline gap-1.5 rounded-full bg-current px-1.5 py-0.5 whitespace-nowrap @lg:px-3 @lg:py-1">
+      <div
+        className={cn(
+          'flex items-baseline gap-1.5 rounded-full bg-current px-1.5 py-0.5 whitespace-nowrap',
+          isCompact ? '@lg:px-2.5' : '@lg:px-3 @lg:py-1',
+        )}
+      >
         {word && (
           <span
             className={cn(
@@ -55,7 +63,8 @@ export function BinaryBadge({
         )}{' '}
         <span
           className={cn(
-            'font-mono text-[11px]/3 font-semibold tabular-nums transition-colors duration-500 @lg:text-lg/6',
+            'font-mono text-[11px]/3 font-semibold tabular-nums transition-colors duration-500',
+            isCompact ? '@lg:text-[15px]/5' : '@lg:text-lg/6',
             isStrong ? 'text-background' : tone,
           )}
         >

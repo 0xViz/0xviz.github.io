@@ -592,6 +592,7 @@ function BinaryChart({
             ref={dotBadge}
             title="Distance from the opening price of this round"
             tone={price < referencePrice ? 'text-down' : 'text-win'}
+            isCompact={hasYesPrice}
             below={hasYesPrice && <BinaryYesPrice start={start} />}
           >
             {formatDistance((price / referencePrice - 1) * 100)}

@@ -119,7 +119,7 @@ type Span = { top: number; bottom: number }
 /** Between the badge and the curve or a past candle. */
 const BADGE_CLEARANCE = 6
 /** Between what hangs below the badge and the live candle. */
-const LIVE_CANDLE_CLEARANCE = 14
+const LIVE_CANDLE_CLEARANCE = 28
 
 /**
  * Place of the badge at the live dot with the candle around it: always above that candle, in its
