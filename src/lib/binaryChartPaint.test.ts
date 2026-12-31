@@ -27,14 +27,14 @@ test('the badge always stands above the live candle, clear of the curve and the 
       x, { top: 100, bottom: 140 }, { width: 50, height: 16, hang: 14 }, { right, top: 10 }, () => taken,
     )
   // In the middle of the candle, also with much room right of it.
-  assert.deepEqual(at(230, 263), { x: 205, y: 64 })
-  assert.deepEqual(at(230, 900), { x: 205, y: 64 })
+  assert.deepEqual(at(230, 263), { x: 205, y: 42 })
+  assert.deepEqual(at(230, 900), { x: 205, y: 42 })
   // The lanes are never covered.
-  assert.deepEqual(at(246, 263), { x: 213, y: 64 })
+  assert.deepEqual(at(246, 263), { x: 213, y: 42 })
   // Higher where something is in the way, one after the other.
   assert.equal(at(230, 263, [{ top: 50, bottom: 60 }, { top: 80, bottom: 200 }]).y, 14)
   // What is lower than the candle's top does not matter, and it never leaves the chart.
-  assert.equal(at(230, 263, [{ top: 110, bottom: 200 }]).y, 64)
+  assert.equal(at(230, 263, [{ top: 110, bottom: 200 }]).y, 42)
   assert.equal(at(230, 263, [{ top: 20, bottom: 200 }]).y, 10)
 })
 
