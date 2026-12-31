@@ -116,8 +116,10 @@ export const DOT_BADGE_GAP = 9
 
 type Span = { top: number; bottom: number }
 
-/** Between the badge and what it stands clear of. */
+/** Between the badge and the curve or a past candle. */
 const BADGE_CLEARANCE = 6
+/** Between what hangs below the badge and the live candle. */
+const LIVE_CANDLE_CLEARANCE = 14
 
 /**
  * Place of the badge at the live dot with the candle around it: always above that candle, in its
@@ -134,7 +136,7 @@ export function liveCandleBadgePlace(
 ): { x: number; y: number } {
   const height = badge.height + badge.hang
   const left = Math.max(0, Math.min(x - badge.width / 2, chart.right - badge.width))
-  let y = candle.top - BADGE_CLEARANCE - height
+  let y = candle.top - LIVE_CANDLE_CLEARANCE - height
   const taken = [...takenBetween(left, left + badge.width)].sort((a, b) => b.bottom - a.bottom)
   for (const { top, bottom } of taken) {
     if (y >= bottom + BADGE_CLEARANCE || y + height + BADGE_CLEARANCE <= top) continue
