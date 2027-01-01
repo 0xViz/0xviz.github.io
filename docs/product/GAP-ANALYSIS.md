@@ -4,6 +4,8 @@
 
 > Which goals are met, what needs to change, and what supports that judgment?
 
+> **Snapshot of `7ec3886`, not of the current `main`.** For what changed since then and for the current status, see [Where work stands](../NEXT-STEPS.md#where-work-stands). The roadmap that V-002 and GAP-001 call missing now exists, and the launch review has started.
+
 **Status: comparison complete for this pass, interim until the launch audit reports · revision 4.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
 
 ## 01 Assessment Scope

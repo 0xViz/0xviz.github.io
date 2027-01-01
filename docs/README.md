@@ -59,8 +59,8 @@ The three documents below are **methods and blank templates**. They explain how 
 
 | Method | Inputs | Where the completed work belongs |
 | --- | --- | --- |
-| [02 · Current State](product/templates/02-CURRENT-STATE.md) | A selected revision, its capabilities, conditions and evidence | A version-specific assessment in `docs/product/CURRENT-STATE.md` when available |
-| [03 · Gap Analysis](product/templates/03-GAP-ANALYSIS.md) | A vision goal and comparable current-state evidence | Verified differences and unresolved questions in `docs/product/GAP-ANALYSIS.md` when available |
+| [02 · Current State](product/templates/02-CURRENT-STATE.md) | A selected revision, its capabilities, conditions and evidence | [Current state](product/CURRENT-STATE.md) at `7ec3886` |
+| [03 · Gap Analysis](product/templates/03-GAP-ANALYSIS.md) | A vision goal and comparable current-state evidence | [Gap analysis](product/GAP-ANALYSIS.md) at `7ec3886` |
 | [04 · Evolution Roadmap](product/templates/04-EVOLUTION-ROADMAP.md) | Verified gaps, decisions, dependencies and approved priorities | Update [Next Steps](NEXT-STEPS.md) in place |
 
 For a planning assignment, begin with the relevant method. If current-state evidence is missing, inventory goals and record the missing inputs. Keep unverified assumptions out of the implementation queue.

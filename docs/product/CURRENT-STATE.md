@@ -4,6 +4,8 @@
 
 > What does this version do, how does it work and what evidence supports each claim?
 
+> **Snapshot of `7ec3886`, not of the current `main`.** For what changed since then and for the current status, see [Where work stands](../NEXT-STEPS.md#where-work-stands).
+
 **Status: interim, scope of this pass complete · revision 4.** Revisions 2 to 4 (2027-01-01) correct timestamps, evidence states, M10, the Playwright viewport description and the remaining verification claims after two independent reviews; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
 
 ## 01 Assessment Scope
