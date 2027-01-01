@@ -59,6 +59,8 @@ import {
   applyDefaultMarketChartPresentation,
   applySavedVisibleTimeRange,
   captureMarketChartViewport,
+  freshPriceLeavesManualRange,
+  manualPriceRangeToCheckOnReturn,
   restoreMarketChartViewport,
   savedVisibleTimeRangeIsRestorable,
 } from '@/market/marketChartViewport'
@@ -471,7 +473,11 @@ import {
   priceLevelKindForIndicator,
   type PriceLevelKind,
 } from '@/market/priceLevelsKind'
-import { registerCandleChartSeries, subscribeCandlePaneChange } from '@/market/candlePane'
+import {
+  registerCandleChartSeries,
+  resolveCandlePriceScale,
+  subscribeCandlePaneChange,
+} from '@/market/candlePane'
 import { bindChartPaneHeightPersistence, savedChartPaneHeight } from '@/market/chartPaneHeights'
 import {
   loadWidgetLiquidationsSettings,
@@ -1247,6 +1253,13 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const anchoredVwapArmClaimTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const frvpArmClaimTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const suppressViewportPersistRef = useRef(false)
+  /**
+   * Manual price range restored from a viewport that followed the latest candle.
+   * The first fresh stream price decides it: outside the range switches the candle
+   * scale to autoscale, inside keeps it. Cleared by that decision, by a new load
+   * and by any chart interaction before it.
+   */
+  const returnPriceRangeCheckRef = useRef<{ from: number; to: number } | null>(null)
   const viewportPersistTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const accountMarkersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const accountFillsRangeRef = useRef<string | null>(null)
@@ -5026,6 +5039,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       }
     })
     const onViewportPointerUp = () => {
+      // The user touched the chart first: their own scale choice wins.
+      returnPriceRangeCheckRef.current = null
       scheduleMarketChartViewportPersist()
     }
     container.addEventListener('pointerup', onViewportPointerUp)
@@ -5159,6 +5174,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
     const controller = new AbortController()
     abortRef.current = controller
+    returnPriceRangeCheckRef.current = null
 
     const channel = marketKlineChannelForInterval(exchange, interval)
     const streamBuffer = new Map<number, MarketCandle>()
@@ -5204,6 +5220,16 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           anchoredVwapInstancesRef.current,
         )
         syncFixedRangeVolumeProfileLiveRightEdge()
+
+        const returnRange = returnPriceRangeCheckRef.current
+        if (returnRange) {
+          returnPriceRangeCheckRef.current = null
+          const chartLive = chartRef.current
+          if (chartLive && freshPriceLeavesManualRange(returnRange, candle.close)) {
+            resolveCandlePriceScale(chartLive).setAutoScale(true)
+            scheduleMarketChartViewportPersist()
+          }
+        }
       },
     })
     streamUnsubscribeRef.current = unsubscribe
@@ -5243,6 +5269,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           applyDefaultMarketChartPresentation(chart, barCount)
         } else {
           const restoreResult = restoreMarketChartViewport(chart, saved, candles)
+          if (restoreResult === 'restored') {
+            returnPriceRangeCheckRef.current = manualPriceRangeToCheckOnReturn(saved)
+          }
           if (restoreResult === 'invalid') {
             applyDefaultMarketChartPresentation(chart, barCount)
           } else if (restoreResult === 'needs_history') {
@@ -5425,6 +5454,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     liveVwapContext,
     loadAttempt,
     panelId,
+    scheduleMarketChartViewportPersist,
     stopKlineStream,
     syncAllVwapVisibility,
     syncFixedRangeVolumeProfileLiveRightEdge,

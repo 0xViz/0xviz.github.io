@@ -815,7 +815,7 @@ every event is independent, and two events in one candle produce two marks.
   **≈355.3 h**. Against the candle windows the browser cold loads actually held
   (32.1 / 66.1 / 213.7 h at 1m / 5m / 15m) the filtered walk needs **≈1 / ≈2 / ≈3 pages**, and one
   filtered page is **≈3 346 / ≈669 / ≈223 bars** of the 500-bar
-  presentation (`MARKET_CHART_INITIAL_VISIBLE_BARS`) — **≈6.7 / ≈1.3 / ≈0.45 screens**. A one-screen
+  presentation (`MARKET_CHART_INITIAL_VISIBLE_BARS`, 500 when this was measured; the first-open view is 120 bars now) — **≈6.7 / ≈1.3 / ≈0.45 screens**. A one-screen
   margin (500 bars = ≈8.3 / ≈41.7 / ≈125 h more coverage) costs **≈0 / ≈+1 / ≈0 extra pages**, since
   ≈40.4 / ≈107.8 / ≈338.7 h of required coverage stays inside the same page boundaries —
   **≈0 / ≈+50 / ≈0 %** of that ≈1 / ≈2 / ≈3-page walk, not ≈+25 / +64 / +57 %. At the page-bounded

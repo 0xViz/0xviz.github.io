@@ -7,9 +7,13 @@ import {
   MARKET_CHART_VIEWPORT_VERSION,
   applyDefaultMarketChartPresentation,
   captureMarketChartViewport,
+  freshPriceLeavesManualRange,
+  latestEdgeVisibleLogicalRange,
+  manualPriceRangeToCheckOnReturn,
   parsePersistedMarketChartViewport,
   rebaseSavedVisibleLogicalRange,
   restoreMarketChartViewport,
+  savedViewportFollowedLatestCandle,
   savedVisibleLogicalRangeIsRestorable,
   savedVisibleTimeRangeIsRestorable,
   visibleTimeRangeNeedsHistoryLoad,
@@ -218,7 +222,7 @@ describe('restoreMarketChartViewport', () => {
       autoScale: false,
       priceRange: { from: 90_000, to: 92_000 },
       scaleMargins: { top: 0.05, bottom: 0.15 },
-      rightOffset: 4,
+      rightOffset: -12, // scrolled into history: the saved time window is restored
     }
     assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
     const state = getState()
@@ -237,7 +241,7 @@ describe('restoreMarketChartViewport', () => {
       autoScale: true,
       priceRange: null,
       scaleMargins: { top: 0.1, bottom: 0.1 },
-      rightOffset: 8,
+      rightOffset: -12, // scrolled into history: the saved time window is restored
     }
     assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'needs_history')
     assert.equal(getState().visibleTimeRange, null)
@@ -253,7 +257,7 @@ describe('restoreMarketChartViewport', () => {
       autoScale: true,
       priceRange: null,
       scaleMargins: { top: 0.1, bottom: 0.1 },
-      rightOffset: 8,
+      rightOffset: -12, // scrolled into history: the saved time window is restored
     }
     assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'needs_history')
     assert.deepEqual(getState().scaleMargins, saved.scaleMargins)
@@ -269,7 +273,7 @@ describe('restoreMarketChartViewport', () => {
       autoScale: true,
       priceRange: null,
       scaleMargins: { top: 0.1, bottom: 0.1 },
-      rightOffset: 8,
+      rightOffset: -12, // scrolled into history: the saved time window is restored
     }
     assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'invalid')
     assert.equal(getState().visibleTimeRange, null)
@@ -318,7 +322,7 @@ describe('restoreMarketChartViewport', () => {
       autoScale: true,
       priceRange: null,
       scaleMargins: { top: 0.1, bottom: 0.1 },
-      rightOffset: 0,
+      rightOffset: -12, // scrolled into history: the saved time window is restored
     }
     assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
     assert.deepEqual(getState().logicalRange, saved.visibleLogicalRange)
@@ -593,5 +597,122 @@ describe('candle pane price scale targeting', () => {
       'invalid',
     )
     assert.deepEqual(harness.getState().logicalRange, null)
+  })
+})
+
+describe('return to a chart that followed the latest candle', () => {
+  const minute = 60
+  const start = 1_700_000_000
+  const times = (count: number) => Array.from({ length: count }, (_, i) => start + i * minute)
+  const base = {
+    version: 2 as const,
+    autoScale: true,
+    priceRange: null,
+    scaleMargins: { top: 0.1, bottom: 0.1 },
+  }
+
+  it('U1: counts the viewport as following while the newest bar was on screen', () => {
+    assert.equal(savedViewportFollowedLatestCandle({ rightOffset: 8 }), true)
+    assert.equal(savedViewportFollowedLatestCandle({ rightOffset: 0 }), true)
+    assert.equal(savedViewportFollowedLatestCandle({ rightOffset: -0.99 }), true)
+    assert.equal(savedViewportFollowedLatestCandle({ rightOffset: -1 }), false)
+    assert.equal(savedViewportFollowedLatestCandle({ rightOffset: -5 }), false)
+  })
+
+  it('U2: ends at the newest candle with the same bar count and right offset after new candles', () => {
+    // Saved with 120 bars on screen while 120 candles were loaded; 110 arrived since.
+    const candles = sampleCandles(times(230))
+    const { chart, getState } = makeChartStub(candles.map((c) => c.time))
+    const saved = {
+      ...base,
+      visibleLogicalRange: { from: 7, to: 127 },
+      visibleTimeRange: { from: start + 7 * minute, to: start + 119 * minute },
+      rightOffset: 8,
+    }
+    assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
+    assert.deepEqual(getState().logicalRange, { from: 117, to: 237 })
+  })
+
+  it('U2b: does not ask for older history or fall back when the saved window is long gone', () => {
+    const candles = sampleCandles(times(500).map((t) => t + 86_400))
+    const { chart, getState } = makeChartStub(candles.map((c) => c.time))
+    const saved = {
+      ...base,
+      visibleLogicalRange: { from: 0, to: 120 },
+      visibleTimeRange: { from: start - 7_200, to: start },
+      rightOffset: 8,
+    }
+    assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
+    assert.deepEqual(getState().logicalRange, { from: 387, to: 507 })
+  })
+
+  it('U3: keeps a zoomed-out width of 300 bars', () => {
+    assert.deepEqual(latestEdgeVisibleLogicalRange({ from: 10, to: 310 }, 4, 1000), {
+      from: 703,
+      to: 1003,
+    })
+    assert.equal(latestEdgeVisibleLogicalRange({ from: 10, to: 310 }, 4, 0), null)
+  })
+
+  it('U4: a viewport scrolled into history keeps its time window', () => {
+    const candles = sampleCandles(times(230))
+    const { chart, getState } = makeChartStub(candles.map((c) => c.time))
+    const saved = {
+      ...base,
+      visibleLogicalRange: { from: 40, to: 100 },
+      visibleTimeRange: { from: start + 40 * minute, to: start + 100 * minute },
+      logicalFromOffsetFromTimeAnchor: 0,
+      rightOffset: -19,
+    }
+    assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
+    assert.deepEqual(getState().logicalRange, { from: 40, to: 100 })
+  })
+
+  it('U6a: restores a manual price range first and checks it once a fresh price arrives', () => {
+    const candles = sampleCandles(times(50))
+    const { chart, getState } = makeChartStub(candles.map((c) => c.time))
+    const saved = {
+      ...base,
+      autoScale: false,
+      priceRange: { from: 90_000, to: 92_000 },
+      visibleLogicalRange: { from: 0, to: 57 },
+      visibleTimeRange: { from: start, to: start + 49 * minute },
+      rightOffset: 8,
+    }
+    assert.equal(restoreMarketChartViewport(chart as never, saved, candles), 'restored')
+    assert.equal(getState().autoScale, false)
+    assert.deepEqual(getState().priceVisible, saved.priceRange)
+    assert.deepEqual(manualPriceRangeToCheckOnReturn(saved), saved.priceRange)
+  })
+
+  it('U6b: only a following viewport with a manual range is checked', () => {
+    const manual = {
+      ...base,
+      autoScale: false,
+      priceRange: { from: 90_000, to: 92_000 },
+      visibleLogicalRange: { from: 0, to: 57 },
+      visibleTimeRange: { from: start, to: start + 49 * minute },
+    }
+    assert.deepEqual(manualPriceRangeToCheckOnReturn({ ...manual, rightOffset: 8 }), {
+      from: 90_000,
+      to: 92_000,
+    })
+    // Scrolled into history: the manual scale stays, with no check.
+    assert.equal(manualPriceRangeToCheckOnReturn({ ...manual, rightOffset: -30 }), null)
+    // Autoscale was on: nothing to decide.
+    assert.equal(
+      manualPriceRangeToCheckOnReturn({ ...manual, autoScale: true, priceRange: null, rightOffset: 8 }),
+      null,
+    )
+  })
+
+  it('U6c: switches to autoscale only when the fresh price is outside the saved range', () => {
+    const range = { from: 90_000, to: 92_000 }
+    assert.equal(freshPriceLeavesManualRange(range, 91_000), false)
+    assert.equal(freshPriceLeavesManualRange(range, 90_000), false)
+    assert.equal(freshPriceLeavesManualRange(range, 92_000), false)
+    assert.equal(freshPriceLeavesManualRange(range, 89_999), true)
+    assert.equal(freshPriceLeavesManualRange(range, 95_500), true)
+    assert.equal(freshPriceLeavesManualRange(range, Number.NaN), false)
   })
 })
