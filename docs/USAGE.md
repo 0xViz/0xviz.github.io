@@ -71,20 +71,30 @@ Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter
 
 ### How indicators are calculated
 
-Use this to check a value yourself. Candles, trades and liquidations are the exchange’s own records. Except for Aggregated Liquidations, the indicators below are calculated in your browser from candles of the selected exchange, with BTC as the volume unit. The time axis of Perp Chart is in UTC, not in your local time.
+Use this to check a value on Perp Chart yourself. The app calculates these indicators in your browser from the candles of the selected exchange, at the chart’s interval unless the table says otherwise. Volume is in BTC.
 
 | Indicator | Calculation |
 | --- | --- |
-| VWAP (daily to yearly, rolling, anchored) | Sum of price × volume divided by the sum of volume. The price of a candle is (high + low + close) / 3. A period without volume has no value. |
-| When VWAP starts again | Daily at 00:00 UTC, weekly on Monday, monthly, quarterly and yearly on the first day, all in UTC. Anchored VWAP starts at the candle you choose. |
-| Rolling VWAP | Uses the candles of a moving time window, at least 10 by default. With **Auto**, the window depends on the interval, for example one hour on `1m` and one day on `15m`. |
+| VWAP, daily to yearly | Sum of price × volume divided by the sum of volume. The price of a candle is (high + low + close) / 3. It starts again in UTC: daily at 00:00, weekly on Monday, the others on the first day of the month, quarter or year. A candle belongs to the period in which it opens. Without volume there is no value. |
+| Anchored VWAP | The same sum from the candle you choose. |
+| Rolling VWAP | The same sum over a moving time window, with at least 10 candles by default. A candle that opened exactly one window earlier still counts. With **Auto**, the window depends on the interval, for example one hour on `1m` and one day on `15m`. |
+| VWAP bands | The standard deviation is weighted by volume: √(sum of volume × price² / sum of volume − VWAP²). The two outer lines of daily to yearly VWAP belong to the **previous** period: its last VWAP plus and minus one deviation. Anchored VWAP offers 1, 2 and 3 deviations and shows the first by default. Rolling VWAP bands start without a distance and can use deviations or percent. |
 | Rolling VWAP Distance | 100 × (close − rolling VWAP) / rolling VWAP, in percent. |
-| EMA | Uses closes and the factor 2 / (period + 1). It starts from the simple average of the first closes. |
-| RSI | Wilder’s RSI on closes, 14 candles by default. It starts from the simple average of the first changes. |
-| Fixed Range Volume Profile | Spreads the volume of each candle evenly from its low to its high. A candle that closed above its open counts as up volume, any other as down. The point of control is the row with the most volume. The value area grows from there until it holds its share, 68% by default. |
-| Aggregated Liquidations | The sum of price × quantity in USD of the Binance liquidations in each candle, longs and shorts apart. |
+| 3 EMA and 2 EMA | Periods 13, 21 and 35, and 100 and 200. Each uses closes and the factor 2 / (period + 1), and starts from the simple average of its first closes. |
+| RSI | Wilder’s RSI on closes, 14 candles by default. It starts from the simple average of the first 14 changes. |
+| Fixed Range Volume Profile | Uses the smallest candles, from `1m` up, that cover the range with at most 5,000 candles, not those of the chart. The volume of each candle is spread evenly from its low to its high. A candle that closed above its open counts as up volume, any other as down. The point of control is the price row with the most volume. The value area grows from there until it holds its share, 68% by default. |
+| Aggregated Liquidations | For each candle, the sum of average fill price × filled quantity of the liquidations received from Binance, longs and shorts apart. The unit is USDT, shown as USD. Binance does not report every liquidation in this stream, so it is **not a market total**. |
 
-EMA and RSI depend on how much history is loaded, so the oldest values can differ from another site. Missing candles are left out and never filled in with zeros.
+**Limits**
+
+- EMA and RSI depend on how much history is loaded, so the oldest values can differ from another site.
+- VWAP needs every candle since its start, so the oldest period on the chart can be incomplete. Hyperliquid keeps only the latest 5,000 candles of an interval, so a weekly VWAP on `1m` can start later than Monday. The chart then says that the history does not cover the session.
+- Missing candles are left out and never filled in with zeros.
+- Calculations are not rounded. Price labels show whole dollars.
+- The time axis of Perp Chart is in UTC. The times shown for wallet trades and liquidation marks, and in 15min Binary Wide and Zoom, are in your local time.
+- 15min Binary Wide and Zoom use the same formulas on one-minute candles. RSI and VWAP distance get a new value every five seconds there, and RSI starts with a period of 7.
+
+Past liquidations come from a separate recording service, because Binance offers no public history of them. Liquidation Levels, Stop Loss Levels and Take Profit Levels are data from another provider, not calculations. See [chart sources and limits](../README.md#perp-chart-widget).
 
 ## Follow a 15-minute round
 
