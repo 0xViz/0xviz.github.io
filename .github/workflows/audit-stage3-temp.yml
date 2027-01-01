@@ -1,0 +1,43 @@
+# TEMPORARY launch-audit job (stage 3). Lives only on branch audit/stage3-temp,
+# which is never merged into main. Runs browser checks on main 4f86361 with
+# mocked data. Logs hold test names, pass/fail and short observation lines only.
+name: Audit stage 3 browser checks (temporary)
+
+on:
+  push:
+    branches: [audit/stage3-temp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Tested commit (app code equals main 4f86361)
+        run: |
+          git rev-parse HEAD
+          git diff --stat 4f86361e3b727c793db865e2eda4acbf51f5f538 HEAD -- src package.json package-lock.json vite.config.ts | tail -1 || true
+      - name: New audit specs
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          npx playwright test e2e/audit-stage3 --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | tee audit.log
+      - name: Existing specs mapped to stage 3 rows
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          npx playwright test e2e/data-safety.spec.ts e2e/notes-safety.spec.ts e2e/arrange-panel.spec.ts e2e/position-wallet.spec.ts e2e/clone-chart.spec.ts e2e/stat-card.spec.ts e2e/chart-network-hygiene.spec.ts e2e/add-widget-place.spec.ts e2e/workspace-multitab.spec.ts e2e/settings-preview.spec.ts e2e/chart-perf.spec.ts e2e/chart-load-retry.spec.ts e2e/btc-15m-orderbook.spec.ts --project=chromium --reporter=list 2>&1 | grep -vE '^\s*at ' | tail -80
