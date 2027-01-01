@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [fix/tradingview-attribution, fix/third-party-licenses]
+        ref: [fix/tradingview-attribution, fix/third-party-licenses, fix/chart-label-gray-linux]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: About menu spec
+        if: matrix.ref != 'fix/chart-label-gray-linux'
+        shell: bash
         run: |
           git rev-parse HEAD
           npx playwright test e2e/about-menu.spec.ts --reporter=list 2>&1 | grep -vE '^\s*at '
@@ -49,12 +51,40 @@ jobs:
           for s in 'lightweight-charts' 'TradingView Lightweight Charts' 'SIL Open Font License' 'IBM Plex Mono' 'LiquidityMapperFast' 'Koalafied' 'liveline'; do
             grep -q "$s" "$f" && echo "found: $s" || { echo "missing: $s"; exit 1; }
           done
-          npx vite preview --port 57431 > /dev/null 2>&1 &
-          sleep 4
-          curl -sI http://127.0.0.1:57431/third-party-licenses.txt | grep -iE '^(HTTP|content-type)'
+          npx vite preview --port 57431 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:57431/ && break; sleep 1; done
+          curl -sI http://localhost:57431/third-party-licenses.txt | grep -iE '^(HTTP|content-type)' || { cat preview.log; exit 1; }
+
+      - name: chart-label-gray on the fix branch, twice, then negative checks
+        if: matrix.ref == 'fix/chart-label-gray-linux'
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          run() {
+            out=$(npx playwright test e2e/chart-label-gray.spec.ts --reporter=list 2>&1 || true)
+            echo "$out" | grep -E '✓|✘|passed|failed|Expected|Received' | cut -c1-300 || true
+            if echo "$out" | grep -qE '[0-9]+ failed'; then echo "RESULT $1: spec FAILED"; else echo "RESULT $1: spec PASSED"; fi
+          }
+          echo "=== run 1 unchanged"; run R1
+          echo "=== run 2 unchanged"; run R2
+          echo "=== M1 low-contrast label token"
+          sed -i '71s/oklch(0.708 0 0)/oklch(0.35 0 0)/; 337s/oklch(0.47 0.028 60)/oklch(0.85 0.028 60)/' src/index.css
+          git diff --stat src; run M1; git checkout -- src
+          echo "=== M2 labels at 50 percent alpha"
+          cat > /tmp/m2.py <<'PY'
+          p = 'src/BtcPerpetualChartPanel.tsx'
+          s = open(p).read()
+          old = "    labelText: resolveThemeCssColor(\n      style.getPropertyValue('--muted-foreground'),\n      CHART_LABEL_TEXT_FALLBACK_COLOR,\n    ),"
+          new = "    labelText: ((c: string) => (c.startsWith('rgb(') ? c.replace('rgb(', 'rgba(').replace(')', ', 0.5)') : c))(resolveThemeCssColor(\n      style.getPropertyValue('--muted-foreground'),\n      CHART_LABEL_TEXT_FALLBACK_COLOR,\n    )),"
+          assert s.count(old) == 1, 'labelText block not found'
+          open(p, 'w').write(s.replace(old, new))
+          PY
+          python3 /tmp/m2.py
+          git diff src | grep '^[-+] ' | cut -c1-200; run M2; git checkout -- src
 
   label-gray-linux:
     name: chart-label-gray on Linux, measured
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
