@@ -30,7 +30,7 @@ const LINKS: ReadonlyArray<{ label: string; href: string; icon: ReactNode }> = [
   },
   {
     label: 'Licenses',
-    href: '/third-party-licenses.txt',
+    href: `${import.meta.env.BASE_URL}third-party-licenses.txt`,
     icon: <ScaleIcon />,
   },
   {
