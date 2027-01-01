@@ -10,8 +10,8 @@ This file is the **single active roadmap**. The [planning template](product/temp
 
 | Question | Current answer |
 | --- | --- |
-| Revision | 2027-01-01 · first roadmap built from the verified gap analysis. This page holds the order, dependencies and decisions. The linked issue holds the live status of a task: where the two differ, the issue is right. |
-| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). What has been merged since then and what is still open from the launch review is listed in [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322). Open proposals from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353) and [#354](https://github.com/0xViz/0xviz.github.io/pull/354). |
+| Revision | 2027-01-01 · first roadmap built from the verified gap analysis. This page holds the order, dependencies and decisions. The linked issue holds the live status of a task: where the two differ, the issue is right. Changes to this page: [history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/NEXT-STEPS.md). |
+| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Changes since then: [compare with `main`](https://github.com/0xViz/0xviz.github.io/compare/7ec38867e17da381c7ab9537912b4ba7e3280a99...main). Pull requests still open from the launch review: [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322). Open proposals from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353) and [#354](https://github.com/0xViz/0xviz.github.io/pull/354). |
 | Goal | Let people build a market research workspace from reusable widgets, with clear data sources and control over their work ([approved priorities](product/PRODUCT-VISION.md#approved-priorities)). |
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
@@ -50,7 +50,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 
 | Task | Outcome | Class | State | Waits on |
 | --- | --- | --- | --- | --- |
-| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of [#314](https://github.com/0xViz/0xviz.github.io/pull/314)–[#317](https://github.com/0xViz/0xviz.github.io/pull/317) |
+| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of the pull requests listed as open in the issue |
 | [TASK-002](https://github.com/0xViz/0xviz.github.io/issues/323) | Use a protocol-operated Hyperliquid account as the example wallet | Pre-Launch | Backlog | Plan approval (product code) |
 | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) | Explain a provider that refuses the first load | Pre-Launch | **Ready** | — |
 | [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Blocked | DEC-003; a matrix is proposed in [#354](https://github.com/0xViz/0xviz.github.io/pull/354) |

@@ -28,9 +28,9 @@ The [roadmap](docs/NEXT-STEPS.md) owns priority and dependencies. Once an issue 
 - **“Pick up the next roadmap task”** — Apply the [selection rule](docs/product/templates/04-EVOLUTION-ROADMAP.md#09-execution-order) to the active phase. Review `Ready` items in approved order. Recheck dependencies. When a higher priority item is blocked, explain why before selecting the first independent eligible item. If none qualifies, identify the blocker, owner, resolution condition and work it would unlock.
 - **Insufficient information** — State which decision or record is missing and how that affects the choice. A priority number, example or blank template cannot establish task readiness. Keep future feature work in its approved phase.
 
-For a roadmap task, trace the linked gap to its current-state evidence and the relevant vision section. Give the task link, reason for selection, last verified state, first concrete action and any blocker. Proceed only within the user’s authority.
+For a roadmap task, trace the linked gap to its current-state evidence and the relevant vision section. Link the records you followed from the README, and the standard and checks that apply. Give the task link, reason for selection, last verified state, first concrete action and any blocker. Proceed only within the user’s authority.
 
-**Handoff rehearsal** — For [A14-008](docs/audit/areas/A14-OPEN-SOURCE-READINESS.md), use only the repository URL and the task prompt. Start at the [README](README.md), follow the [documentation index](docs/README.md), and answer each of the six A14-008 rows with links from GitHub records, then stop. Do not open issues, write code, run tests or submit a PR during the rehearsal.
+**Handoff rehearsal** — For [A14-008](docs/audit/areas/A14-OPEN-SOURCE-READINESS.md), use only the repository URL and the task prompt. Start at the [README](README.md), follow the [documentation index](docs/README.md) and the [contribution guide](CONTRIBUTING.md), and answer each of the six A14-008 rows with links from GitHub records, then stop. Do not open issues, write code, run tests or submit a PR during the rehearsal.
 
 ## Working boundaries
 
