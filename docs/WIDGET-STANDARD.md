@@ -1,105 +1,94 @@
-# Widget Standard (normative)
+# Widget standard
 
-Rules for adding a widget to 0xViz. For step-by-step wiring, see [WIDGET-GUIDE.md](./WIDGET-GUIDE.md). For a copy-paste starting point, see [../templates/widget/README.md](../templates/widget/README.md).
-
----
+This is the contract for widgets built in the 0xViz source tree. Follow the [guide](WIDGET-GUIDE.md#add-a-new-widget) for the sequence and the [starter](../templates/widget/README.md) for the registration example. The [product vision](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget) describes future extension paths.
 
 ## WidgetDefinition
 
-Every template is one entry in `src/widgets/registry/definitions.tsx` with these fields:
+Register each type once in [WIDGET_REGISTRY](../src/widgets/registry/definitions.tsx). Match the [TypeScript contract](../src/widgets/registry/types.ts). The registry derives the type union and feeds the panel catalog.
 
-| Field | Requirement |
-|-------|-------------|
-| `id` | Stable template id (kebab-case); used as instance id prefix |
-| `title` | Add widget menu label |
-| `description` | Short hint in catalog / docs |
-| `hideHeaderTitle` | Optional; `true` omits the static title label from the panel header. `title` still labels the Add widget menu and the close button. |
-| `category` | Optional group in the widget gallery: `charts`, `btc-15m` or `general` (the default). Its drawing is an entry in `src/WidgetPreview.tsx`; without one the card shows an empty panel |
-| `bare` | Optional; `true` renders the body alone: no panel, header or resize edges, above all panels, not in the gallery. The body brings its own `.panel-drag-handle`; right-click moves or removes it. Used by Widget Button |
-| `component` | React body implementing `WidgetInstanceProps` |
-| `headerSlot` | Optional; `true` adds an empty header slot that the widget fills through a portal (`src/lib/panelHeaderSlot.ts`), with its controls inside `.panel-controls`. Used by Notes, Stat Card, BTC 15m Odds and BTC 15m Watchlist. |
-| `grid` | Default position and **minimum** size (`minW`, `minH`) |
-| `openSize` | Optional `{ w, h }` for a panel added from the Add widget menu; without it the minimum size. A new panel takes the first free place from the visible part of the workspace down and is scrolled into view (not while Screen Lock is on) |
-| `headerSettings` | Which header controls this widget supports (see below) |
-| `stateScope` | `'instance'` or `'workspace'` |
-| `data` | Data mode metadata (see below); does not fetch by itself |
-
----
+| Field | Contract |
+| --- | --- |
+| `id` | Required stable, unique kebab-case template ID. Check prefix collisions before use. |
+| `title` | Required display name for menus and accessible labels, even when the header hides it. |
+| `description` | Required concise hint. Gallery search includes this text. |
+| `component` | Required body accepting `WidgetInstanceProps` with `panelId` and `headerSettings`. An adapter may pass a subset to a reusable component. |
+| `grid` | Supply initial `x`, `y`, `w`, `h` and usable `minW`, `minH`. Optional `maxW` and `maxH` constrain resizing. |
+| `openSize` | Optional `w` and `h` for additions. Omission uses minimum dimensions. |
+| `headerSettings` | Required. Set `interval` and `indicators` explicitly. Enable other fields only with working controls. |
+| `stateScope` | Required. Choose `instance` for panel state or `workspace` for intentional sharing. The body implements that policy. |
+| `data` | Required declaration of query and channel metadata. The panel or its hook performs the reads. |
+| `category` | Optional gallery group, one of `charts`, `btc-15m` or `general`. Defaults to `general`. |
+| `hideHeaderTitle` | Optional. Hides the static title in the header. |
+| `headerSlot` | Optional. Provides a portal target for a panel’s own controls. |
+| `bare` | Optional. Renders above panels without a card, header or resize edges. Excluded from the gallery. See [Widget Button](../src/WidgetButtonPanel.tsx). |
 
 ## Identity and instances
 
-- **`id`** is the template id only (e.g. `notes`, `my-tool`).
-- **Runtime instance id** = `{templateId}-{randomSuffix}` (see `createPanelInstance()` in `panels.ts`).
-- **Per-instance state** (settings, layout slot) is keyed by **`panelId`** (the instance id).
-- Use **`stateScope: 'workspace'`** only when state is intentionally shared across all instances (e.g. Notes workspace). Default is **`'instance'`**.
+[createPanelInstance](../src/panels.ts) gives a new panel the template ID followed by a hyphen and a six-character suffix. Use the supplied `panelId` as an opaque key. The layout item’s `i` matches it. Older or initial records can use exact template IDs.
 
----
+The [resolver](../src/widgets/registry/index.ts) checks for an exact match first, then takes the first registered prefix ending in a hyphen. Avoid overlapping IDs such as `notes` and `notes-extra`. A generated `notes-extra-abc123` can otherwise resolve to Notes. Renaming an existing ID requires a migration for layouts and related records.
 
 ## Layout
 
-- `grid` defines default placement and minimum dimensions on the lg grid (36 columns).
-- The widget **body must not** render the outer Card, title bar, close button, drag handle, or resize chrome — `App.tsx` owns the shell.
+The [grid](../src/breakpoints.ts) has 36, 24 and 12 columns at large, medium and small widths. Initial coordinates are on the large grid. The Add widget menu searches down from the visible area. A gallery pick searches near its button. Allow room for content at minimum size and verify the narrow layout separately.
 
----
+[App](../src/App.tsx) owns the standard card, header, drag handle, close control and resize edges. Render only the body. A bare control provides its own `.panel-drag-handle` and uses the shell’s move and remove actions. For a custom gallery drawing, use [WidgetPreview](../src/WidgetPreview.tsx) with theme colors and static content.
+
+### Semantic colors
+
+Use existing shadcn components and [theme tokens](THEME-GUIDE.md). Use `text-foreground` for values, `text-muted-foreground` for labels, `text-bid` and `text-ask` for sides of a book, `text-up` and `text-down` for direction, and `text-long` and `text-short` for positions. Use tabular figures for changing numbers. Avoid hardcoded widget colors.
 
 ## Header settings
 
-- **`headerSettings` in the registry is the single source of truth** for which header fields appear.
-- Do not enable a field the body does not support.
-- Perp Chart registers exchange, interval, indicators, and tools via **`useMarketWidgetSettings`**.
-- `PanelHeaderControls` renders the shared header in the order Exchange | Interval | Indicators | Tools | Chart settings | Chart note. Perp Chart sets `hideHeaderTitle` so the static title label is not rendered; the row starts with the Exchange dropdown and the close button stays right-aligned.
+Keep [field declarations](../src/widgetSettings/types.ts) consistent with the mounted registration and its handlers. The shell checks [widgetHasHeaderControls](../src/widgets/registry/index.ts) before mounting [PanelHeaderControls](../src/PanelHeaderControls.tsx). At least one of `interval`, `indicators` or `tools` must be enabled for this path. Setting only `exchange` or `chartMenu` cannot mount it.
 
-| Field | Meaning |
-|-------|---------|
-| `exchange` | Market exchange picker (Perp Chart: Binance, Hyperliquid) |
-| `interval` | Candle interval (`1m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `1d`, `1w`) for live market widgets |
-| `indicators` | Market indicator multi-select (Perp Chart; availability is interval-specific) |
-| `tools` | Chart tools menu (Perp Chart: FRVP, rectangle/box, line, anchored VWAP) |
+| Field | Behavior |
+| --- | --- |
+| `exchange` | Market selector with a registered value and change handler. |
+| `interval` | Use the shared candle labels or the widget’s registered interval options. |
+| `indicators` | Supply supported choices, availability, actions and settings. |
+| `tools` | Enable the drawing menu only with the corresponding handlers. |
+| `chartMenu` | Enables chart settings and note for a non-candle chart. Perp Chart gets them through its exchange controls. |
 
----
+Perp Chart uses [useMarketWidgetSettings](../src/hooks/useMarketWidgetSettings.ts). For custom options see [binary indicators](../src/hooks/useBinaryWideIndicators.ts) and [useWidgetSettingsRegistration](../src/hooks/useWidgetSettingsRegistration.ts). Chart tools, indicators and interactions follow the [chart object standard](CHART-OBJECT-STANDARD.md).
 
-## Data modes (`data`)
+For custom header content, set `headerSlot`, resolve [panelHeaderSlotId](../src/lib/panelHeaderSlot.ts) with the current panel ID and wrap interactive elements in `.panel-controls` so they do not start a drag. [Stat Card](../src/StatCardPanel.tsx) demonstrates a standalone exchange picker.
 
-| `kind` | Meaning |
-|--------|---------|
-| `none` | No backend/stream queries declared |
-| `rest` | REST queries only; `queries: readonly WidgetDataQuerySource[]` |
-| `stream` | Live channel only; **`channel: string`** required |
-| `query-and-stream` | REST `queries` + **`channel`** or **`channels`** |
+## Data modes
 
-**REST query sources** (metadata labels; hooks fetch today via `api/client.ts`):
+| `kind` | Required metadata |
+| --- | --- |
+| `none` | No static queries or channels declared. |
+| `rest` | `queries`, a readonly list of supported query sources. |
+| `stream` | A single `channel` string. |
+| `query-and-stream` | `queries` plus either `channel` or a readonly `channels` list. |
 
-- `candles` — BTC perpetual klines, read from the exchange by default and from `/api/market/…/klines` with `VITE_MARKET_DATA_SOURCE=relay`
+The current [query type](../src/widgets/data/types.ts) accepts `candles`. Declare supported sources accurately. Document any dynamic source in the guide. For example, BTC 15m Odds declares `none` while its [hook](../src/hooks/useBtc15mOdds.ts) selects a changing round. Inspect the hook and transport before claiming that a widget works offline.
 
-**Stream:** `channel` or `channels` name the feed; they match the backend's `/api/ws/{channel}` (see `src/widgets/stream/`). **Perp Chart** (`btc-perpetual-chart`) uses `query-and-stream`: REST klines + context endpoints for VWAP, fixed-range volume profile source (`/klines/volume-profile`), and one WebSocket relay channel per interval (`binance.usdm.btcusdt.kline.{interval}`), shared by every instance that renders it (one live connection per channel, never one per panel). Indicator availability is interval-specific (see README Perp Chart section). Instance interval, indicators, rolling VWAP, and drawing tools persist via the `0xdeck-widget-market-*` and related keys in [AGENTS.md](../AGENTS.md).
-
----
+- Use existing clients and [share identical requests](../src/lib/requestCache.ts) by all inputs that affect the response. Route Binance futures requests through [requestBinanceRows](../src/market/binanceRequest.ts) with the correct endpoint weight.
+- Use [subscribeWidgetStream](../src/widgets/stream/sharedClient.ts) for shared channels. Release the subscription on source change or unmount. Guard against late responses. Another subscriber must keep receiving events until it unsubscribes.
+- Document provider, instrument, units, time basis, coverage and fallback behavior where relevant. Keep the [direct and relay paths](WIDGET-GUIDE.md#websocket-stream-foundation) explicit.
 
 ## Data states
 
-- **Non-ready** (`WidgetDataNotReadyState`: `loading`, `error`) → **`WidgetDataStateView`** with optional `loadingFallback`.
-- **`ready`** content is rendered only in the widget component.
-- **Do not** show mock or placeholder market data as a fallback when real data is unavailable.
+For loading and errors use [WidgetDataStateView](../src/widgets/components/WidgetDataStateView.tsx) with `WidgetDataNotReadyState`. A custom skeleton can use `loadingFallback`. Supply an error message. Pass `onRetry` only when automatic retries also occur. Use `retrying` while a requested retry is pending.
 
-Non-data widgets (`data.kind: 'none'`) do not require `WidgetDataStateView`.
-
----
+Render ready content in the body. Distinguish missing values from zero and stale readings from live ones. Never substitute mock prices for unavailable data. Local widgets with no data requests need no network state view.
 
 ## Persistence
 
-- Instance settings use existing storage keyed by **`panelId`** (`0xdeck-widget-market-intervals`, etc.).
-- **New** workspace keys must use the **`0xdeck-`** prefix.
-- **Changing a template `id`** breaks saved layouts and stored settings that reference old instance prefixes — treat `id` as stable.
+- For panel settings, use [the panel store](../src/lib/panelSettingStore.ts) with a sanitizer and stable defaults. Preserve the `{ [panelId]: record }` shape under `0xdeck-widget-*` for [chart cloning](../src/lib/clonePanel.ts). See [Stat Card settings](../src/statCardSettings.ts).
+- For workspace values, pass the ID from [useWorkspaceScope](../src/context/workspaceScopeContextValue.ts) explicitly to scoped reads and writes. Another tab can change the active ID in storage. Never choose the mounted widget’s write target by rereading that global value.
+- Use `writeStorage` or `writeStorageOrThrow` from [browser storage](../src/lib/browserStorage.ts) for local storage writes. Preserve the `0xdeck-` prefix for [backup](../src/lib/appBackup.ts) coverage. Document key ownership, defaults and migration behavior in the [storage inventory](../AGENTS.md#persistence-keys-localstorage).
 
----
+## Definition of done
 
-## Definition of Done
+Apply the relevant checks to the implementation revision. Record the action, expected result, observed result and any missing evidence. See [verification](../CONTRIBUTING.md#verification) for commands and permissions.
 
-- [ ] `WidgetDefinition` added to `definitions.tsx`
-- [ ] Body component (`WidgetInstanceProps`); no duplicate shell
-- [ ] `headerSettings` match actual header registration
-- [ ] `data` metadata matches real hooks (when added)
-- [ ] Data widgets use `WidgetDataStateView` for non-ready states
-- [ ] Instance state keyed by `panelId`; `stateScope` correct
-- [ ] `npm run build` and `npm run lint` (no new lint debt)
-- [ ] [WIDGET-GUIDE.md](./WIDGET-GUIDE.md) or this doc updated if behavior is non-obvious
+- [ ] One stable definition, compatible body and correct picker placement. No duplicated shell controls.
+- [ ] Two instances have distinct IDs. Moving or closing one leaves the other usable. Reload preserves the intended settings and layout.
+- [ ] Check minimum size, narrow layout, keyboard access and light and dark themes. Verify each exposed control changes the intended instance.
+- [ ] For shared state, verify the intended sharing boundary in two workspaces and two tabs. Check backup and restore using disposable data if persistence changes.
+- [ ] For live data, check loading, failure, recovery, source changes, late results and last-subscriber cleanup. Compare metadata with actual data paths.
+- [ ] Record `npm run build`, `npm run lint` and the applicable unit and browser checks. Report checks skipped or blocked.
+- [ ] Update usage, widget examples, storage and technical references affected by the change. Include [handoff evidence](../AGENTS.md#handoff) for outstanding work.

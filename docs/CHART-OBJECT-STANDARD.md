@@ -677,7 +677,7 @@ verified live schema and provenance are in
 - **Interaction stays shared.** The bars are hit-tested through
   `hitTestChartObjectSettingsTarget` (rebuilt geometry, same price conversions), so single click
   selects them as an overlay indicator (halo drawn by the primitive in its own colors), double click
-  opens `LiquidationLevelsSettingsDialog`, and outside click / `Esc` release the selection. Hover uses
+  opens `PriceLevelsSettingsDialog`, and outside click / `Esc` release the selection. Hover uses
   `chart.subscribeCrosshairMove` and only reads state, so pan/zoom/crosshair/drawing tools are
   untouched.
 - **Chart availability and source label.** The feed is Hyperliquid BTC data, and the three profiles
@@ -840,7 +840,7 @@ every event is independent, and two events in one candle produce two marks.
   the head. The gap fill keeps its own legacy bound, `AGGREGATED_LIQUIDATIONS_HISTORY_MAX_PAGES`
   pages of `AGGREGATED_LIQUIDATIONS_HISTORY_MAX_LIMIT` = 1 000 events (12 000 events); that cap is
   never the progressive window walk's bound, and when a reconnect gap reaches it the panel resets the walk to
-  the head (`BtcPerpetualChartPanel.tsx:3700-3706`) even for a walk a retention truncation had
+  the head (see the `gapFill.truncated` branch in [BtcPerpetualChartPanel](../src/BtcPerpetualChartPanel.tsx)) even for a walk a retention truncation had
   stopped — so "terminal" describes backfill from the truncated edge, not every later request.
   Disabling the indicator drops the buffer and the walk state, so re-enabling always starts a fresh
   walk. The truncation notice names the retention bound that actually stopped that walk and is shown
@@ -913,8 +913,8 @@ from then on live ticks MUST keep it identical to an always-active reference —
 boundaries, anchor math and final values. A latest-point live update MUST NEVER be applied to a series
 that was not hydrated, and a deferral MUST NOT change the final loaded candles or the saved viewport.
 The existing RSI pane creation (`syncRsiPane` → `setRsiPaneHistoryData`) is the hydration reference.
-Status at base `6544e96`: not met — see the conformance gap P1 below; the fix is owned by the open
-task, not by this rule.
+The [P1 record](#known-conformance-gaps) describes the behavior at `6544e96`. Check the target revision
+before carrying that finding forward.
 
 **History and viewport invariants (MUST).** Any change on the history, live or paint path MUST
 preserve: the final requested candle count and pages actually honoured; the exact saved viewport
@@ -951,14 +951,14 @@ and a library upgrade is never an unmeasured performance fix.
 - O(visible) complexity for all indicators — only per-paint work must be V-bounded;
 - workers, conflation, decimation, batching or a rewrite of the numerical code;
 - a blanket ban on full recomputation for EMA/RSI/session VWAP;
-- an automatic Principal Engineer review or a new approval flow.
+- an automatic specialist review or a new approval flow.
 
 **Current status at base `6544e96`.** Redraw lifecycle: met for the primitives that ship the counting
 tests (see [Series primitive redraw lifecycle](#series-primitive-redraw-lifecycle-must)). Visible-
 window paint bounding: met for session VWAP bands, Rolling VWAP bands, the Aggregated Liquidations
 overlay (visible time range, #300) and the live liquidation-level profile (visible price band + pane
 rows); not yet measured/gated for the anchored VWAP band fill (audit risk R5). Inactive-object
-derivation: **not met** (P1). Box visibility for a start that predates loaded history is a product
+derivation failed at `6544e96` (P1). Box visibility for a start that predates loaded history is a product
 geometry decision tracked separately; it is a visibility limitation, not a performance contract.
 
 ## Feature parity (MUST)
@@ -975,13 +975,13 @@ Functionally equivalent chart objects MUST expose the same capabilities and the 
 
 ## Known conformance gaps
 
-Audit of the current code (base `origin/main` at the time of writing). These are deviations from the rules above, listed as work items — not approved exceptions, and not claims that the standard is already enforced. Re-audit and update this list whenever a chart object's settings change.
+The P1 observation below belongs to `6544e96`. For the target revision, inspect [history application](../src/market/applyChartHistorySeries.ts), including `applyPlannedChartIndicatorSeries`, and verify the affected objects before assigning a current status. Reassess this list whenever a chart object’s settings change. Historical gaps never authorize exceptions.
 
 | ID | Gap | Where (verified) | User-visible consequence |
 |----|-----|------------------|--------------------------|
-| P1 | History application derives and writes indicator/instance series even when the object is not rendered (inactive indicator, disabled/hidden instance) | `src/market/applyChartHistorySeries.ts:39-60` writes the candle, 5 EMA and 5 session VWAP levels (21 native `setData` calls) plus every Rolling and Anchored instance, and RSI when its pane exists | Panning back and restoring a deep viewport pay full-series derivation and native updates for objects the user cannot see; measured page and restore cost grows with loaded N — owned by the open history-application task (#264) |
+| P1 | At `6544e96`, history application derived and wrote series for inactive indicators and hidden or disabled instances | [Historical implementation at 6544e96](https://github.com/0xViz/0xviz.github.io/blob/6544e96bf6e44c093e0acf574d2bc9d8e7b87ee6/src/market/applyChartHistorySeries.ts#L39-L60) wrote the candle, 5 EMA and 5 session VWAP levels (21 native `setData` calls) plus every Rolling and Anchored instance, and RSI when its pane exists | At that revision, panning back or restoring a deep viewport incurred work for invisible objects. Measured cost grew with loaded history (#264). |
 
-#288 adds no gap: the distance pane uses native series only, exposes the line style plus its own non-style Rolling VWAP window, level and glow settings, and derives its centre with the shared Rolling VWAP calculation for that window instead of a parallel implementation. At base `6544e96` one gap is open: **P1**, the inactive-object derivation contract above, which the open history-application task owns. #194 (Rolling VWAP per-band widths, per-series time-based VWAP styling) and #195 (overlay indicator single-click selection, `hidden` / `enabled` semantics) stay resolved. A gap removed from this table MUST NOT be cited as precedent for a new object. **#292 adds no row to this table:** its fixed side colours, data-encoded geometry and gear-only settings are recorded exceptions (see *Fixed / semantic geometry-less data overlays* and *Liquidation event marks*), and its progressive history with a 40 000-event retention bound is a stated data limit, not a capability gap. **#299 adds no row either:** its deliberately omitted prefetch margin (scope item 1) is a recorded scope decision, with the filtered-store cost derived under *Liquidation event marks → History and progressive loading*, not a missing capability the matrix requires. **#301 adds no row:** the marks became a source-labelled overlay available on both candle exchanges, so they join the data-source labelling table instead of being an exempt single-exchange object, and the accepted raw-price consequence (a Binance price may sit outside a Hyperliquid candle's band) is recorded in their own section rather than as a gap.
+#288 adds no gap: the distance pane uses native series only, exposes the line style plus its own non-style Rolling VWAP window, level and glow settings, and derives its centre with the shared Rolling VWAP calculation for that window instead of a parallel implementation. At `6544e96`, **P1** was recorded against the inactive-object derivation contract. #194 (Rolling VWAP per-band widths, per-series time-based VWAP styling) and #195 (overlay indicator single-click selection, `hidden` / `enabled` semantics) stay resolved. A gap removed from this table MUST NOT be cited as precedent for a new object. **#292 adds no row to this table:** its fixed side colours, data-encoded geometry and gear-only settings are recorded exceptions (see *Fixed / semantic geometry-less data overlays* and *Liquidation event marks*), and its progressive history with a 40 000-event retention bound is a stated data limit, not a capability gap. **#299 adds no row either:** its deliberately omitted prefetch margin (scope item 1) is a recorded scope decision, with the filtered-store cost derived under *Liquidation event marks → History and progressive loading*, not a missing capability the matrix requires. **#301 adds no row:** the marks became a source-labelled overlay available on both candle exchanges, so they join the data-source labelling table instead of being an exempt single-exchange object, and the accepted raw-price consequence (a Binance price may sit outside a Hyperliquid candle's band) is recorded in their own section rather than as a gap.
 
 ---
 
@@ -1005,7 +1005,7 @@ Audit of the current code (base `origin/main` at the time of writing). These are
 | Keyboard ownership | `src/market/rectangleKeyboardScope.ts` |
 | Navigation lock application | `src/market/chartDrawingInteractionMode.ts` |
 | Per-tool interactions | `rectangleInteraction.ts`, `lineInteraction.ts`, `fixedRangeVolumeProfileInteraction.ts`, `anchoredVwapDrawingInteraction.ts` |
-| Settings dialogs | `src/widgetSettings/LineStyleDialog.tsx`, `RectangleFillStyleDialog.tsx`, `MarketIndicatorStyleDialog.tsx`, `FixedRangeVolumeProfileSettingsDialog.tsx`, `CandleColorsDialog.tsx`, `src/market/RollingVwapSettingsDialog.tsx`, `src/market/RollingVwapDistanceSettingsDialog.tsx`, `src/market/AnchoredVwapSettingsDialog.tsx`, `src/market/AggregatedLiquidationsSettingsDialog.tsx`, `src/market/LiquidationLevelsSettingsDialog.tsx`, `src/market/LiquidationEventMarksSettingsDialog.tsx`, `src/widgetSettings/MarketPositionMarkerSettingsDialog.tsx`, `src/components/ui/dialog.tsx` |
+| Settings dialogs | `src/widgetSettings/LineStyleDialog.tsx`, `RectangleFillStyleDialog.tsx`, `MarketIndicatorStyleDialog.tsx`, `FixedRangeVolumeProfileSettingsDialog.tsx`, `CandleColorsDialog.tsx`, `src/market/RollingVwapSettingsDialog.tsx`, `src/market/RollingVwapDistanceSettingsDialog.tsx`, `src/market/AnchoredVwapSettingsDialog.tsx`, `src/market/AggregatedLiquidationsSettingsDialog.tsx`, [PriceLevelsSettingsDialog](../src/market/PriceLevelsSettingsDialog.tsx), `src/market/LiquidationEventMarksSettingsDialog.tsx`, `src/widgetSettings/MarketPositionMarkerSettingsDialog.tsx`, `src/components/ui/dialog.tsx` |
 | Dialog width/spacing + non-blackout overlay | `src/widgetSettings/chartSettingsDialogLayout.ts` (`CHART_SETTINGS_DIALOG_CONTENT_CLASS`, `CHART_SETTINGS_DIALOG_OVERLAY_CLASS`, `CHART_SETTINGS_DIALOG_BODY_CLASS`) |
 | Dialog draft/diff/sanitize logic | `src/widgetSettings/lineStyleDraft.ts`, `rectangleFillStyleDraft.ts`, `marketIndicatorStyleDraft.ts`, `fixedRangeVolumeProfileSettingsDraft.ts`, `src/market/aggregatedLiquidationsSettingsDraft.ts`, `src/market/liquidationEventMarksSettingsDraft.ts` |
 | Candle appearance of one chart | `src/market/candleColors.ts`, `src/lib/panelSettingStore.ts`, `src/widgetSettings/HeaderChartSettingsMenu.tsx`, `src/widgetSettings/CandleColorsDialog.tsx` |

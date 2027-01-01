@@ -1,171 +1,48 @@
-# Product Positioning
+# Product positioning
 
-## Core Position
+> **0xViz is a browser-first, open-source workspace for crypto market research.** Arrange live charts, market data and notes on your own canvas. Developers can add reusable widgets through the project’s registry.
 
-**Market research workspace canvas**
+[Open 0xViz](https://0xviz.github.io/) · [Use the workspace](USAGE.md) · [Build a widget](WIDGET-GUIDE.md#add-a-new-widget) · [Product vision](product/PRODUCT-VISION.md) · [Roadmap](NEXT-STEPS.md)
 
-0xViz is not primarily a trading terminal. It is a research-first canvas for building custom market workspaces.
+## What makes the workspace useful
 
-The product gives users a blank surface where they can place, arrange, and combine widgets related to market research, trading workflows, datasets, notes, charts, KPIs, bots, and analytics.
+A trader following a 15-minute BTC market might want a large countdown beside a price chart. A researcher looking back at the same period might want two charts at different intervals and a note. In 0xViz, each can keep a separate workspace and choose which panels deserve the most space.
 
-## Product Identity
+The canvas is the starting point. **BTC is the focus of the current market widgets.** A widget can work without market data. For example, the [15min Countdown](README.md#widgets-at-a-glance) uses the clock on your device.
 
-- Research-first
-- Widget-native
-- **Reusable widgets** — template once, many instances, portable across projects
-- Trading-aware
-- Canvas-based
-- Customizable by default
+### Try a two-chart workspace
 
-## Main Promise
+1. Open 0xViz. Your first workspace starts with **Perp Chart** and **Notes**.
+2. On the first chart, select Binance and `15m`. Use **Add widget** to add a second **Perp Chart**. Select the same exchange and `1H` on the second chart.
+3. Place the two charts side by side and write down what you see in **Notes**. Change the interval of one chart while keeping the other as a reference.
 
-Start with a live chart and a note, add built-in widgets, or create your own reusable panels.
+Use **+** to start another workspace with an empty canvas. See [workspace controls](USAGE.md#build-your-workspace) and [chart settings](USAGE.md#use-the-chart) for the full interaction.
 
-## Reusable widget model
+## Who can do what today?
 
-**Reusable widget** means three things in this project:
+| Audience | Current path | Scope |
+| --- | --- | --- |
+| Traders and researchers | [Follow a 15-minute round](USAGE.md#follow-a-15-minute-round), compare charts or inspect trades for a public address. | Market research and read-only observation. Order entry, signing and custody are outside official support. |
+| People who customize their screens | Add built-in widgets, change colors, resize panels and save several workspaces. | The available controls depend on the widget. The gallery in **Widget Button** shows built-in choices. |
+| Developers and people using coding agents | Start with the [widget template](../templates/widget/README.md) and follow the [widget standard](WIDGET-STANDARD.md). | Add the component and its registry entry to a source checkout, then build the project. An agent can help with that same process. |
 
-1. **Template** — one `WidgetDefinition` in `src/widgets/registry/definitions.tsx` (`chart`, `market-times`, …)
-2. **Instances** — each add from the Add widget menu creates a unique id (`chart-a1b2c3`) with its own config and layout slot
-3. **Portable** — widget body + libs can be brought from another project; shell and grid stay in `App.tsx`
+## What reusable means
 
-Messaging hierarchy:
+A widget definition describes a type of panel. Every time you add a **Perp Chart**, 0xViz creates an instance with its own identity, grid position and chart settings. The same definition can serve both charts in the example. Some data is shared deliberately, such as note content within a workspace.
 
-| Layer | Phrase |
-|-------|--------|
-| Hero | market research workspace canvas |
-| Product | custom widgets · built-in widgets |
-| Technical | reusable widget model |
+For contributors, the [registry](../src/widgets/registry/definitions.tsx) describes the component, layout, controls and data needs. The workspace shell handles placement. A developer can bring a panel body and supporting logic from another project and adapt them to the [widget contract](WIDGET-STANDARD.md#widgetdefinition). The [widget guide](WIDGET-GUIDE.md#add-a-new-widget) walks through registration.
 
-Do **not** replace the hero with “reusable widget” alone — use it as a supporting keyword in README, docs, and GitHub topics.
+## What users should know
 
-## Short Messaging
+- **Access.** Open the browser app without a 0xViz account or a connected wallet. Live prices depend on the relevant external providers. The default chart path works without installing the optional local backend.
+- **Source.** Perp Chart offers Binance USD-M and Hyperliquid BTC perpetual candles. Check each series separately. For example, Aggregated Liquidations uses Binance data even on a Hyperliquid chart. [Perp Chart details](../README.md#perp-chart-widget)
+- **Public addresses.** To see Entry and Close markers, choose a public Hyperliquid or Lighter address under **Chart settings → Wallet** and enable **Indicators → Position Markers**. A sample address may already be selected. The markers describe the selected account’s trades. Entering the address gives you read-only access to public data.
+- **Ownership.** Workspaces, drawings, settings and notes stay in this browser. Moving to another device requires a backup. Restoring replaces the target browser’s saved data. Backups may include notes and wallet addresses, so keep them private. [Backup guide](USAGE.md#keep-your-work-safe)
 
-- Build your own market workspace.
-- A market research workspace canvas.
-- Bring your own trading and research widgets.
-- Reusable widgets — register once, add many instances.
-- One canvas for charts, KPIs, notes, datasets, and workflows.
+## How to describe the direction
 
-## GitHub / README Direction
+Lead with what people can arrange in their workspace. Explain modularity with the two-chart example. For developers, show the component and registry path. When describing a specific data series, name its venue, market and limits.
 
-Use this framing instead of "trading terminal shell":
+The [vision](product/PRODUCT-VISION.md) extends that model to [open, independently verifiable data](product/PRODUCT-VISION.md#open-data-philosophy) and a broader set of [crypto and onchain markets](product/PRODUCT-VISION.md#markets-and-sources). Its [widget creation goal](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget) is a standalone file that someone can write by hand or describe to an agent using 0xViz MCP tools, then load in the browser. Both routes would use the same documented contract.
 
-> A market research workspace canvas for building reusable custom trading and research widgets.
-
-Support it with:
-
-- Built-in widgets for common workflows
-- **Reusable widget model** — template + instances + portable bodies
-- Easy custom widget creation (registry entry + panel component)
-- Persistent draggable canvas layout
-- shadcn themes and UI components
-
-## README Structure
-
-### Hero
-
-```md
-# 0xViz
-
-A market research workspace canvas for building reusable custom trading and research widgets.
-
-The first visit opens with a live BTC chart and a note. Move, resize or close them, and add more panels from the **Add widget** menu. Create your own widgets — register once, add many instances, port from other projects.
-```
-
-### Why this exists
-
-Most market tools force a fixed workflow.
-
-0xViz gives users a surface they can reshape around their own research process.
-
-### What you can build
-
-- Strategy monitoring panels
-- Bot control surfaces
-- Trade review workspaces
-- Custom market workflows
-
-### Built-in widgets
-
-- Perp Chart
-- Notes
-- Market Times
-- Stat Card
-- BTC 15m Odds
-- BTC 15m Watchlist
-- BTC 15m Cheapest Pair
-- BTC 15m Up vs Down
-- BTC 15m Orderbook
-- 15min Countdown
-- 15min Binary Wide
-- 15min Binary Zoom
-
-### Reusable widget model
-
-- **Template** in `src/widgets/registry/definitions.tsx` — id, title, layout, header settings (`panels.ts` derives catalog and instances)
-- **Instance** per add — unique id, own settings, own grid slot
-- **Body only** — shared Card shell in `App.tsx`; widget code lives in `*Panel.tsx`
-- **Portable** — bring libs + panel from another repo (e.g. Market Times from a prior terminal project)
-
-### Create your own widget
-
-The docs should make widget creation feel simple:
-
-- Add a `WidgetDefinition` in `src/widgets/registry/definitions.tsx`
-- Add a panel component (`WidgetInstanceProps`)
-- Use built-in data hooks if needed
-
-Link to `docs/WIDGET-GUIDE.md` from this section.
-
-## Technical Reinforcement
-
-This positioning should be visible in the code and docs, not only in marketing text.
-
-Planned reinforcement:
-
-- Make `docs/WIDGET-GUIDE.md` the central guide
-- Add a clear "Create your own widget" path
-- Emphasize the registry + panel flow:
-  - `src/widgets/registry/definitions.tsx`
-  - `src/*Panel.tsx`
-- Expand `src/widgets/` in later standard stages (folder layout, scaffold)
-- Add starter widget templates
-- Add widget gallery / examples
-- Add research workflow examples
-
-## Widget Configuration UX
-
-Widget settings are the dropdowns in the widget header (`PanelHeaderControls`).
-
-`headerSettings` on each `WidgetDefinition` drives which fields `PanelHeaderControls` shows (via `useMarketWidgetSettings`). Notes and Market Times leave all flags false.
-
-### Settings in the header
-
-- Exchange, interval — `HeaderSelect`
-- Indicators, tools — header menus
-
-Not every widget shows every control. The set comes from the registry entry's `headerSettings`.
-
-### UX rules
-
-- Settings for a widget stay in that widget's header
-
-## Roadmap Ideas
-
-- Blank widget template
-- Widget scaffold guide
-- Widget gallery
-- Research workflow examples
-- Bot monitor widget example
-- Strategy notebook widget
-- Saved query / report widget
-- Plugin-like widget folder structure
-- README positioning refresh
-- GitHub description/topics refresh (`reusable-widgets`, `widget-canvas`, `market-research`)
-- Widget-first docs index
-- Example custom widget walkthrough
-
-## Working Rule
-
-The product should feel like a useful market research canvas first, with trading workflows as the strongest default use case.
+Describe **AI-native widget development**, file import and a personal widget library as future goals. For approved work and its status, consult the [roadmap](NEXT-STEPS.md). Earlier feature and documentation suggestions are tracked there under [ideas awaiting a decision](NEXT-STEPS.md#ideas-awaiting-a-decision).

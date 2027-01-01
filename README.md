@@ -1,90 +1,89 @@
 # 0xViz
 
-**[Open 0xViz](https://0xviz.github.io/)** — live BTC charts in your browser. No install, no account.
+**A browser-first, open-source workspace for crypto market research.** Arrange live BTC charts, market data and notes on your own canvas. Add the same widget several times and give each copy its own place and settings.
 
-**[How to use it](docs/USAGE.md)** — panels, chart, backup and shortcuts on one page.
+**[Open 0xViz](https://0xviz.github.io/)** · [How to use it](docs/USAGE.md) · [Build a widget](docs/WIDGET-GUIDE.md#add-a-new-widget) · [Vision](docs/product/PRODUCT-VISION.md) · [Roadmap](docs/NEXT-STEPS.md) · [Contribute](CONTRIBUTING.md)
 
-A market research workspace canvas for building **reusable** custom trading and research widgets.
+No installation, account or wallet connection is needed to start. Your workspaces stay in this browser.
 
-The first visit opens with a live BTC chart and a note. Move, resize or close them, and add more panels from the **Add widget** menu. Create your own widgets — register once, add many instances, port from other projects.
+![A workspace with three BTC charts, separate Binance, Hyperliquid and Lighter price cards, Notes and Market Times](docs/0xviz-preview.png)
 
-![A 0xViz workspace: three BTC charts, three price cards, a note and exchange opening times](docs/0xviz-preview.png)
+*One workspace, three uses of Stat Card. Each card follows a different exchange.*
 
-## Why this exists
+## Try it in the browser
 
-Most market tools force a fixed workflow. 0xViz gives you a surface you can reshape around your own research process.
+1. [Open the app](https://0xviz.github.io/). On your first visit, keep the **Perp Chart** and **Notes** panels that open together. If you already have a workspace, use **Add widget** to add either panel if it is missing.
+2. Choose **Add widget → Stat Card** three times. Set one card to **BN** (Binance), one to **HL** (Hyperliquid) and one to **LT** (Lighter).
+3. Put the cards beside the chart. Change one card’s exchange and watch the other two keep their selections. Add a note about what you see.
 
-## What you can build
+The [13 built-in widgets](docs/README.md#widgets-at-a-glance) also let you [follow a 15-minute BTC market](docs/USAGE.md#follow-a-15-minute-round), inspect an order book or keep a large countdown in view. **Widget Button** opens a searchable gallery wherever you place it.
 
-- Strategy monitoring panels
-- Bot control surfaces
-- Trade review workspaces
-- Custom market workflows
+## What you can do today
 
-## What you get
+| Goal | How it works |
+| --- | --- |
+| Compare markets | Perp Chart shows BTC perpetual candles from Binance USD-M or Hyperliquid. Stat Card also supports Lighter. Check the source for each series in the [chart reference](#perp-chart-widget). |
+| Inspect public trades | [Select a public Hyperliquid or Lighter address](docs/USAGE.md#inspect-a-public-address) on a chart. The app reads public data without signing or placing orders. |
+| Make the layout your own | Drag, resize, overlap or [arrange panels with the keyboard](docs/USAGE.md#arrange-panels). Choose one of 17 built-in themes or create your own. |
+| Keep your work | Layouts, notes, settings and drawings are stored locally. [Download a backup](docs/USAGE.md#keep-your-work-safe) before clearing browser data or moving devices. Restoring replaces the destination’s saved data. |
 
-| Area | Details |
-|------|---------|
-| **Canvas** | Draggable, resizable panels that can overlap and stay where you put them. The first workspace opens with a chart and a note; each one you add with `+` starts empty. Double-click a panel's header to fill the current screen, again to put it back. Right-click it (or press `Enter` on its move button, reached with `Tab`) to move or resize the panel with the arrow keys or buttons instead of dragging |
-| **Backend** | Optional FastAPI service; every built-in widget runs without it |
-| **Backup** | Everything lives in your browser; **Backup** → **Download backup** saves it to a file, **Restore from backup…** brings it back |
-| **Widgets** | Notes, Market Times, Stat Card, BTC 15m Odds, BTC 15m Watchlist, BTC 15m Cheapest Pair, BTC 15m Up vs Down, BTC 15m Orderbook, 15min Countdown, 15min Binary Wide, 15min Binary Zoom, **Perp Chart** (Binance USD-M + Hyperliquid) |
-| **Reusable widgets** | Register a template once in `src/widgets/registry/definitions.tsx`; add many instances; each keeps its own config |
-| **Custom widgets** | Add your own panels through `WIDGET_REGISTRY` (`src/widgets/registry/`) |
-| **Themes** | 17 built-in palettes — Neutral, Stone, Mauve, Taupe, Olive, Black (`#000000` background; Neutral-derived), Cream (warm light), and ten in the style of publication charts: Salmon, Terminal, Crimson, Slate, Ledger, Atlas, Forecast, Vivid, Indigo and Print, each with its own candle colors and most with their own title font, plus your own (**New theme** in the theme menu). Each theme remembers its own candle, indicator and drawing colors, line widths and line styles per chart |
-| **Persistence** | Workspace layout + widget config in `localStorage` (`0xdeck-*` keys) |
-
-**Stack:** Vite · React 19 · TypeScript · Tailwind v4 · shadcn/ui · [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) v2 · FastAPI · DuckDB
-
-The draggable canvas grid is built on **react-grid-layout** — drag, resize, overlap, and layout persistence all flow through it.
-
-## Reusable widget model
-
-Widgets are **templates + instances**:
-
-- Register once in `src/widgets/registry/definitions.tsx` → appears in the **Add widget** menu (`panels.ts` handles instances and layout)
-- Each add creates a unique instance (`chart-a1b2c3`) with its own layout slot and settings
-- Shell (title, header dropdowns, close, drag) is shared — you only build the **body**
-- Port widget logic from another project: libs under `src/lib/`, body in `*Panel.tsx`, one registry entry
-
-See [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) for the full path.
+Live widgets depend on external providers. The browser reads most feeds directly. Historical Binance liquidations come from a separate recording service. The [data guide](docs/USAGE.md#check-the-source) explains why two panels may show data from different sources.
 
 ## Create your own widget
 
-Widget creation is intentionally small:
+A **widget definition** connects a panel body to the workspace. Each time you add it, the workspace creates an **instance** with a separate ID. The shell handles the grid and standard panel controls. The widget owns its content and declares which state it shares. For example, Notes panels in one workspace share files.
 
-1. Add a `WidgetDefinition` in `src/widgets/registry/definitions.tsx`
-2. Create a panel component, e.g. `src/MyWidgetPanel.tsx` (implements `WidgetInstanceProps`)
-3. Widget picker and grid shell pick up the registry entry automatically
+1. Work in a [local checkout](CONTRIBUTING.md#set-up). Start from the [sample panel](templates/widget/README.md).
+2. Adapt its body and add one entry to the [registry](src/widgets/registry/definitions.tsx). The picker reads that registry.
+3. Add two instances to your local workspace. Check that each keeps its position after reload. For a live panel, [trace Stat Card](docs/WIDGET-GUIDE.md#trace-a-live-widget) from its exchange selector to the shared subscription.
 
-Use [docs/WIDGET-STANDARD.md](docs/WIDGET-STANDARD.md) for rules, [templates/widget/README.md](templates/widget/README.md) to start from a copy-paste body, and [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) for wiring details.
+[Widget contract](docs/WIDGET-STANDARD.md) · [Development guide](docs/WIDGET-GUIDE.md) · [Agent instructions](AGENTS.md)
+
+## Where we want to go
+
+We want people to visualize open data from crypto and onchain markets, trace a result to its source and build tools they can take with them. Modularity makes this possible.
+
+One goal is a standalone widget file you can write by hand or describe to an agent using 0xViz MCP tools, then import into your browser. File import, MCP-assisted creation and a personal widget library are **future goals**. Today, custom widgets are built in source.
+
+[Current product](docs/PRODUCT-POSITIONING.md) · [Product vision](docs/product/PRODUCT-VISION.md) · [Roadmap and task status](docs/NEXT-STEPS.md) · [Launch review method](docs/audit/README.md)
 
 ## Quick start
 
-### 1. Frontend
+For local development, follow [setup and verification](CONTRIBUTING.md#set-up). The frontend uses Node.js 24 and runs on port `57341`. The optional [FastAPI service](backend/README.md) runs on `57342` for API and relay work. Live data requires network access.
 
-```bash
-git clone https://github.com/0xViz/0xviz.github.io.git 0xViz
-cd 0xViz
-npm install
-npm run dev
-```
+The frontend uses React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui and react-grid-layout v2. The optional backend uses FastAPI and DuckDB.
 
-Open [http://localhost:57341](http://localhost:57341).
+## Contributing
 
-### 2. Backend (optional)
+- [Report a bug or suggest an idea](CONTRIBUTING.md#report-a-bug-or-suggest-an-idea). For sensitive findings, [report privately](SECURITY.md).
+- [Choose a change](CONTRIBUTING.md#choose-a-change) and [check it locally](CONTRIBUTING.md#verification).
+- [Continue an assigned task](AGENTS.md#select-or-resume-work) from the GitHub issue and latest handoff. The owner decides what merges.
 
-The app works without this step. Run the backend only to develop against its API or to route market data through it (`VITE_MARKET_DATA_SOURCE=relay`); Vite proxies `/api` from port **57341** to **57342**.
+## Documentation
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 57342
-```
+Use the [documentation index](docs/README.md) to find guides for users, contributors and agents. For implementation details, see the [architecture](AGENTS.md#architecture-read-this-first), [chart object standard](docs/CHART-OBJECT-STANDARD.md), [theme guide](docs/THEME-GUIDE.md) and [deployment guide](docs/DEPLOY.md).
+
+## Workspace navigation
+
+Press `m` and then `1`–`9` to jump between nine screens within a workspace. The right-side buttons reach screens I–V. **Screen Lock** holds the current screen while still allowing jumps. [Workspace controls](docs/USAGE.md#workspaces-and-screens)
+
+<details>
+<summary>Screen position, scrolling and keyboard behavior</summary>
+
+Double-click a screen button to name it for that workspace. With focus outside an editable field, press the digit within about half a second of `m`. Each browser tab remembers its screen on reload. New tabs start on Screen 1.
+
+With **Screen Lock** on, the workspace returns to the selected screen after scrolling or resizing. You can still jump to a different screen, drag a panel, scroll inside a panel or zoom a chart. The lock resets on reload.
+
+For the implementation, see [screen navigation](src/screenNavigationShortcuts.ts) and [workspace persistence](AGENTS.md#persistence-keys-localstorage).
+
+</details>
 
 ## Perp Chart widget
+
+Select an exchange and interval in the header. Use **Indicators** to add a study, **Tools** to draw and **Chart settings** to clone the chart. [Chart controls and examples](docs/USAGE.md#use-the-chart)
+
+<details>
+<summary>Data sources, history limits, indicator availability, tools and saved settings</summary>
 
 Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Exchange** picker (`BN` = Binance, `HL` = Hyperliquid). The panel header shows only its **Exchange** and **Interval** dropdowns and the **Indicators**, **Tools**, **Chart settings** and **Chart note** icons — no static `Perp Chart` title. Each chart has its own **read-only wallet**, chosen in its Chart settings menu, which supplies Entry/Close **Position Markers** on its candle series:
 
@@ -130,34 +129,10 @@ Klines, VWAP context and live candles of both exchanges are fetched directly (`s
 | **Wallet sources** | **Hyperliquid**: fills page through `userFillsByTime`; a wallet with more fills than one read allows (5 pages of 2000, oldest first) names the time after which markers can be missing. A wallet without BTC fills in the loaded range says so on the chart, for both exchanges. Each panel keeps its own range-scoped Hyperliquid history request (unchanged, pre-existing behavior); only the live fills relay is shared per account. A wallet or exchange switch re-requests that panel's range for the new wallet even when the candle window did not move. **Lighter**: trades are read from the public `/api/v1/trades?account_index=…&market_id=1` (100 per page, cursor) and merged/deduped by trade id; the public API exposes at most the ~3000 most recent trades per account, and the panel says so instead of presenting that window as complete history. Every mounted panel shares one Lighter session (one discovery, one history walk, one 12 s newest-page poll) — a wallet/exchange switch clears the old fills, aborts in-flight requests and releases the session. A transient start failure (network/429/5xx) retries with capped backoff (1 s → 30 s) while the error stays visible. The account's BTC position is not part of the marker feed: the wallet menu checks it on open/save (and after choosing another Lighter account) and shows “No open BTC position” as a legitimate empty state. |
 | **Persistence** | Per-chart Position Markers wallet and candle colors, exchange, interval, indicators, liquidation settings, rolling VWAP, drawings and workspace layout survive refresh (see [AGENTS.md](AGENTS.md) persistence keys) |
 
-## Workspace navigation
+</details>
 
-The outer workspace (`main.workspace-scroller` in `App.tsx`) scrolls vertically when panels extend below the viewport. Scrollbars are hidden for `.workspace-scroller` and `.panel-body` in `App.css` (content still scrolls).
-
-**Screen shortcuts:** use the buttons in the right-side bar for Screens 1–5 (double-click one to name it; the name shows in its tooltip and belongs to that workspace; the **About** menu at the bottom of the bar lists every mouse and keyboard shortcut under **Shortcuts**), or press `m`, then `1`–`9` within ~500ms to jump to workspace screen positions 1–9 (scroll offsets 0…8 viewport heights). Both paths reuse the same smooth/locked alignment and persistence behavior; the active button exposes the current screen. Keyboard shortcuts are ignored while focus is in an editable field. Implementation: `src/screenNavigationShortcuts.ts`. The active screen index is remembered per tab (`sessionStorage` key `0xdeck-workspace-screen`), so a refresh reopens the screen the tab was on; a new tab still starts on Screen 1.
-
-**Screens 1–9 always exist:** a wrapper inside `main.workspace-scroller` reserves a virtual 9-viewport scroll extent (`resolveWorkspaceScreenExtentHeight`), so empty screens below the last panel are still reachable. Widget positions and sizes are unchanged by screen navigation; the persisted `0xdeck-workspace` payload now holds one lg layout per workspace ([AGENTS.md](AGENTS.md) persistence keys).
-
-**Screen Lock:** the icon-only toggle sits under Screens 1–5 in the right-side bar and pins the workspace to the active screen (in-memory, not persisted). Hover or focus any of these buttons for its tooltip; every icon-only trigger also has an accessible name.
-
-- **OFF** — free vertical workspace scrolling, exactly as before.
-- **ON** — wheel, trackpad, keyboard and focus scrolling cannot leave the active screen; any offset is returned to that screen's exact top, so the workspace never rests between two screens. `m` then `1`–`9` still jumps to the requested screen's top (instant, no animation). Turning the lock ON from an arbitrary offset aligns to the nearest screen, or to the destination of an `m` + digit jump that is still animating; resizing the viewport re-aligns to the active screen at the new height.
-- Widget interactions are unaffected: panel drag/resize, `.panel-body` internal scrolling and Perp Chart zoom/pan/drawings keep working because the lock only watches the workspace scroller.
-
-## Documentation
-
-| Guide | Description |
-|-------|-------------|
-| [docs/USAGE.md](docs/USAGE.md) | Use the app: panels, chart, backup, shortcuts |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Set up, check and send a change |
-| [SECURITY.md](SECURITY.md) | Report a security problem privately |
-| [docs/README.md](docs/README.md) | Documentation index + typical workflows |
-| [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) | Add widgets, wire live data, formatters |
-| [docs/THEME-GUIDE.md](docs/THEME-GUIDE.md) | Themes, tokens, shell rules |
-| [backend/README.md](backend/README.md) | API reference — preview, series, KPI, time range |
-| [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md) | Roadmap |
-| [AGENTS.md](AGENTS.md) | Architecture + AI agent conventions |
-| [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) | Product positioning + UX direction |
+<details>
+<summary>Project layout and key files</summary>
 
 ## Project layout
 
@@ -181,6 +156,8 @@ docs/                      Guides (see docs/README.md)
 | `src/lib/workspaceScope.ts` | Fallback active-workspace accessor for workspace-scoped storage keys (mounted widgets pass their workspace id explicitly) |
 | `backend/.canvas-state.json` | Parquet folder path (gitignored) |
 
+</details>
+
 ## Credits
 
 | Project | Role | License |
@@ -191,14 +168,6 @@ docs/                      Guides (see docs/README.md)
 
 See `package.json` for the full dependency list. Third-party packages keep their original licenses.
 
-## Contributing
-
-Bug reports, ideas and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and how to open a pull request. Report security problems privately, see [SECURITY.md](SECURITY.md).
-
-Repository: [github.com/0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io)
-
 ## License
 
-**MIT** — see [LICENSE](LICENSE). Free to use, change and share, also commercially.
-
-Files that carry their own license notice keep that license; see [Credits](#credits).
+0xViz is available under the [MIT license](LICENSE). Files with their own license notices retain those licenses. See [Credits](#credits).

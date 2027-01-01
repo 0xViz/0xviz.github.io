@@ -1,83 +1,118 @@
-# Documentation
+# 0xViz documentation
 
-Guides for building and extending the 0xViz market research workspace canvas.
+0xViz is a browser-first workspace for market research. You can [open the app](https://0xviz.github.io/) and [build your first workspace](USAGE.md#build-your-workspace) without setting up a development environment.
+
+**Quick links** · [Create a widget](#create-a-reusable-widget) · [Product vision](product/PRODUCT-VISION.md) · [Active roadmap](NEXT-STEPS.md) · [Agent guide](../AGENTS.md) · [How the launch audit works](audit/README.md)
 
 ## Start here
 
-| Guide | What it covers |
-|-------|----------------|
-| [USAGE.md](./USAGE.md) | **Using the app:** panels, chart, backup, shortcuts |
-| [../README.md](../README.md) | Product overview, quick start, custom widget path |
-| [WIDGET-STANDARD.md](./WIDGET-STANDARD.md) | Normative widget rules (registry, data, states, DoD) |
-| [WIDGET-GUIDE.md](./WIDGET-GUIDE.md) | How-to: add widgets, wire data |
-| [CHART-OBJECT-STANDARD.md](./CHART-OBJECT-STANDARD.md) | Normative chart tool / indicator rules: capability matrix, color picker, mouse, settings, persistence, primitive redraw lifecycle, performance/cost contracts, feature parity |
-| [CHART-PERFORMANCE-AUDIT.md](./CHART-PERFORMANCE-AUDIT.md) | Per-object performance inventory and audit: what each chart object costs today, measured evidence, unmeasured risks and follow-up register |
-| [MARKETLENS-LIQUIDATION-LEVELS.md](./MARKETLENS-LIQUIDATION-LEVELS.md) | Live **price-level** profiles: Liquidation Levels plus the stop-loss / take-profit trigger-order profiles, their MarketLens Hyperliquid L4 sources and protocol (incl. verified TPSL semantics), rendering/cost contract, settings/persistence, and the PR #279 shared-module convergence note |
-| [../templates/widget/README.md](../templates/widget/README.md) | Copy-paste starter panel + registry snippet |
-| [THEME-GUIDE.md](./THEME-GUIDE.md) | Color themes, shadcn tokens, shell rules |
-| [../backend/README.md](../backend/README.md) | FastAPI + DuckDB API, streams, KPI, time range |
-| [NEXT-STEPS.md](./NEXT-STEPS.md) | Roadmap — done vs remaining |
-| [MARKETLENS-LIQUIDATIONS-DEMO.md](./MARKETLENS-LIQUIDATIONS-DEMO.md) | Standalone experiment: live BTC liquidation-price liquidity ladder from the public MarketLens L4 stream |
-| [../AGENTS.md](../AGENTS.md) | Architecture + AI agent conventions |
-| [../.agents/WORKFLOW.md](../.agents/WORKFLOW.md) | Agent-independent development lifecycle, including mandatory post-merge preview cleanup |
-| [DEPLOY.md](./DEPLOY.md) | **Mac = development, VPS = production.** Artifact deploy on merge, one-step rollback, backend restart rules and the no-build-on-the-VPS rule (Issue #333) |
-| [../.agents/runtimes/pi.md](../.agents/runtimes/pi.md) | Pi runtime adapter: Mac development machine, why the VPS worktree slots are retired, and the `deck-role` launcher status |
-| [../.agents/runtimes/hostinger-pargali.md](../.agents/runtimes/hostinger-pargali.md) | Hostinger production-only adapter: what runs on the VPS, the artifact publish/rollback convention, and the retired per-PR preview mechanism |
-| [PRODUCT-POSITIONING.md](./PRODUCT-POSITIONING.md) | Product positioning + UX direction |
-
-## AI-assisted development
-
-The project's development process is **agent and model independent**. See:
-
-- [Development workflow](../.agents/WORKFLOW.md) — Issue → Coder → PR → independent review → user-only merge
-- [Role contracts](../.agents/roles/) — Orchestrator, Coder, Reviewer, on-demand Principal Engineer
-- [AGENTS.md](../AGENTS.md) — project architecture, conventions, verification and skills
-
-Runtime adapters configure how a particular agent tool loads these rules; the shared workflow is not tied to a specific provider.
-
-## Browser regression tests (e2e)
-
-`npm run test:e2e` runs **locally on the Mac** only (Playwright starts its own
-Vite dev server on `57421`). There is no hosted PR preview: the VPS is
-production-only and the reserved `/previews/*` prefix is retired, answering
-`410` (Issue #333). Pixel/geometry assertions are calibrated against the Linux
-baseline recorded on a Linux host — no workflow runs e2e, and Playwright is
-never run on the VPS; platform-sensitive rasterisation lives in one shared helper,
-[`e2e/platformTolerances.ts`](../e2e/platformTolerances.ts), whose Linux branch
-keeps the original values and whose macOS branch names the measured difference
-(for example, macOS text antialiasing makes an edge pixel the modal exact RGBA
-instead of the glyph core). Any new platform difference belongs there with its
-measured values; never widen a Linux tolerance to make another platform pass.
+| I want to… | Start with | What to look for |
+| --- | --- | --- |
+| Use the current release | [Project overview](../README.md) · [Usage](USAGE.md) | Add a chart, select a data source, arrange panels and back up your work. |
+| Run it locally | [Setup](../CONTRIBUTING.md#set-up) · [Backend](../backend/README.md) | Begin with the frontend. Use the optional service for API and relay work. |
+| Add a widget | [Widget standard](WIDGET-STANDARD.md) · [Guide](WIDGET-GUIDE.md) · [Starter](../templates/widget/README.md) | Implement a component and register it in source. Check instance ownership, layout and data states. |
+| Change a chart tool or indicator | [Chart object standard](CHART-OBJECT-STANDARD.md) · [Chart performance audit](CHART-PERFORMANCE-AUDIT.md) | Check the capability matrix, shared controls, input, persistence, redraw and cost limits. |
+| Change a theme | [Theme guide](THEME-GUIDE.md) | Use semantic tokens, shared controls and shell conventions. |
+| Understand the product direction | [Positioning](PRODUCT-POSITIONING.md) · [Vision](product/PRODUCT-VISION.md) · [Product planning](#product-planning) | Distinguish the current experience, approved goals and open ideas. |
+| Continue a task | [Handoff path](#pick-up-the-next-roadmap-task) · [Roadmap](NEXT-STEPS.md) | Find the priority, scope, latest evidence, blocker and next step. |
+| Propose or verify a change | [Contributing](../CONTRIBUTING.md) · [Verification](../CONTRIBUTING.md#verification) | Use the same acceptance criteria and technical standards with or without an agent. |
+| Report a problem | [Bugs and ideas](../CONTRIBUTING.md#report-a-bug-or-suggest-an-idea) · [Private security reports](../SECURITY.md) | Choose a channel before sharing details. |
+| Understand publishing | [Deployment guide](DEPLOY.md) | Trace GitHub Pages from commit to live files. Find the boundary with 0xDeck. |
+| Understand the launch review | [Audit method](#launch-audit) | Find the five stages, areas, evidence rules and blank forms. |
 
 ## Typical workflows
 
-**Build a workspace** (for users: [USAGE.md](./USAGE.md))
+### Build a workspace
 
-1. Add a widget: Notes, Market Times, Stat Card, BTC 15m Odds, BTC 15m Watchlist, BTC 15m Cheapest Pair, BTC 15m Up vs Down, BTC 15m Orderbook, 15min Countdown, 15min Binary Wide, 15min Binary Zoom, **Perp Chart**
-2. Use the dropdowns in the Perp Chart header for exchange, interval, indicators and tools
-3. Drag, resize, stack panels — layout persists in `localStorage`
-4. Scroll the workspace when content extends below the viewport; jump to screens 1–9 with `m` then `1`–`9`, or use the **Screen Lock** button in the right-side bar to pin the workspace to the active screen (see [README](../README.md#workspace-navigation))
+1. Open [0xViz](https://0xviz.github.io/). Your first workspace includes **Perp Chart** and **Notes**. Choose an exchange and candle interval on the chart.
+2. Move and resize the panels to suit your screen. To start from scratch, select **+** and use **Add widget** to populate the empty workspace.
+3. Use the [workspace navigation controls](../README.md#workspace-navigation) to jump between screens or lock a screen. Layouts are stored in the browser.
+4. Follow the [backup instructions](USAGE.md#keep-your-work-safe) before moving to another browser or clearing site data. Treat backups as private files.
 
-**Create a reusable widget**
+### Create a reusable widget
 
-- Register template → `widgets/registry/definitions.tsx` + panel component ([WIDGET-GUIDE](./WIDGET-GUIDE.md)); `panels.ts` derives catalog and instance helpers
-- Port from another project → libs in `src/lib/`, body in `*Panel.tsx`, one registry entry
-- New theme → `index.css` + `themeStorage.ts` ([THEME-GUIDE](./THEME-GUIDE.md))
-- New API endpoint → `backend/app/` ([backend README](../backend/README.md))
+The documented extension path is to edit a source checkout and build it. A contributor can write the component directly or ask an agent to follow the same contract.
+
+1. Read [WidgetDefinition](WIDGET-STANDARD.md#widgetdefinition), then follow the [widget guide](WIDGET-GUIDE.md) and [starter template](../templates/widget/README.md).
+2. Put the body in a panel component under `src/`. Add one entry in [the registry](../src/widgets/registry/definitions.tsx). [Panel helpers](../src/panels.ts) derive catalog and instance behavior from the registered definitions.
+3. Identify which fields belong to a panel, a workspace or the browser. Check the [architecture notes](../AGENTS.md#architecture-read-this-first) for tab behavior and shared data streams. Reuse existing pieces in `src/lib/` where applicable.
+4. Apply the [widget definition of done](WIDGET-STANDARD.md#definition-of-done) and [verification rules](../CONTRIBUTING.md#verification). The [local clock example](../CONTRIBUTING.md#example-of-a-scoped-widget-contribution) illustrates a small, testable change.
+
+### Pick up the next roadmap task
+
+Start with [the roadmap](NEXT-STEPS.md) for priority and prerequisites. For an assigned task, follow its linked issue to the latest handoff, then compare the active PR and checked revision. For a general request, use the [selection rule](product/templates/04-EVOLUTION-ROADMAP.md#09-execution-order). A missing decision or an unresolved tie needs an explicit explanation before work can proceed.
+
+| Question | Authoritative record |
+| --- | --- |
+| Why this task now? | The active roadmap entry, its priority, dependencies and linked gap or decision |
+| What would count as complete? | The scoped task card until an issue exists, then the linked issue with expected outcomes, exclusions and checks. See the [issue template](../.github/ISSUE_TEMPLATE/development-task.md). |
+| What changed and what was verified? | The actual PR, exact commit, linked checks and review evidence. See the [PR template](../.github/pull_request_template.md). |
+| Where do I resume? | The latest issue handoff with last verified action, open questions, owner and next step |
+
+When an approved item is ready for implementation and issue creation is authorized, link the issue and roadmap entry both ways. The [agent guide](../AGENTS.md#select-or-resume-work) describes how to handle blocked work and handoff rehearsals.
+
+## Product planning
+
+The [product vision](product/PRODUCT-VISION.md) describes where 0xViz is headed. The [active roadmap](NEXT-STEPS.md) is the single place for work order and progress. For example, developers can follow the [source-based widget path](WIDGET-GUIDE.md) today. Importing a standalone widget file and asking an agent to create one through MCP are [design goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
+
+The three documents below are **methods and blank templates**. They explain how to produce and update records. An empty form provides no evidence about a release or its priorities.
+
+| Method | Inputs | Where the completed work belongs |
+| --- | --- | --- |
+| [02 · Current State](product/templates/02-CURRENT-STATE.md) | A selected revision, its capabilities, conditions and evidence | A version-specific assessment in `docs/product/CURRENT-STATE.md` when available |
+| [03 · Gap Analysis](product/templates/03-GAP-ANALYSIS.md) | A vision goal and comparable current-state evidence | Verified differences and unresolved questions in `docs/product/GAP-ANALYSIS.md` when available |
+| [04 · Evolution Roadmap](product/templates/04-EVOLUTION-ROADMAP.md) | Verified gaps, decisions, dependencies and approved priorities | Update [Next Steps](NEXT-STEPS.md) in place |
+
+For a planning assignment, begin with the relevant method. If current-state evidence is missing, inventory goals and record the missing inputs. Keep unverified assumptions out of the implementation queue.
+
+## Launch audit
+
+[How the launch audit works](audit/README.md) covers the existing release and the public claims proposed for it. The [five stages and blank templates](audit/README.md#five-stages-and-blank-templates), [16 review areas](audit/README.md#area-index) and [evaluation rules](audit/foundation/EVALUATION.md) describe how to assess readiness. They contain no release verdict. The [chart performance audit](CHART-PERFORMANCE-AUDIT.md) has a narrower scope and records costs for individual chart objects.
+
+Follow the [assignment boundaries](audit/foundation/AGENT-RULES.md). A documentation task ends with its assigned text and consistency checks. Completed audit records and evidence stay private. Only an approved, sanitized summary may be shared as a release result.
+
+## Keep records current
+
+Write project documentation and GitHub handoffs in English. Update the affected material in the same change and leave unrelated documents alone.
+
+| When this changes | Update before marking the work complete |
+| --- | --- |
+| Visible behavior | [Usage](USAGE.md), affected examples and the [project overview](../README.md) where relevant |
+| Architecture, module boundary or technical contract | The relevant standard, implementation guide and [architecture map](../AGENTS.md#architecture-read-this-first) |
+| Important decision | Its rationale in the owning guide and a link to the decision record or PR |
+| Task status or dependency | The roadmap and linked issue with current evidence, remaining work and the next action |
+| PR revision | Checks for the new commit, open limitations and the [handoff](../AGENTS.md#handoff) |
+
+If a required update is outside your permissions, identify the pending change and its owner. Keep the task open until the affected records reflect the delivered work.
+
+## Chart data and experiments
+
+- [MarketLens price-level profiles](MARKETLENS-LIQUIDATION-LEVELS.md) documents Liquidation Levels, stop-loss and take-profit profiles, source semantics, rendering costs and persistence.
+- The [MarketLens liquidation ladder](MARKETLENS-LIQUIDATIONS-DEMO.md) is a standalone experiment. Its setup and data requirements are specific to the demo.
+- The [backend guide](../backend/README.md) covers FastAPI, DuckDB, Parquet data, streams and the optional relay. A new API endpoint belongs under `backend/app/`.
+
+## Browser regression tests (e2e)
+
+Run browser checks locally. [Playwright](../playwright.config.ts) starts its own Vite server. See [local ports](../CONTRIBUTING.md#set-up) and [targeted checks](../CONTRIBUTING.md#targeted-checks). Agents need an explicit user request to start servers, including through test commands. GitHub Actions runs [PR checks](../.github/workflows/pr-checks.yml). The Playwright suite runs separately.
+
+Pixel and geometry assertions use a Linux baseline. The [platform tolerance helper](../e2e/platformTolerances.ts) records measured macOS differences separately, including text antialiasing at edges. Keep new platform-specific evidence in that helper. Preserve the Linux baseline. See [performance measurement](../perf/README.md) for workload and comparison rules.
 
 ## Widgets at a glance
 
-| Widget | Live data | Notes |
-|--------|-----------|-------|
-| Notes | localStorage | Markdown edit + preview |
-| Market Times | — | Exchange sessions, open/close countdown |
-| Stat Card | — | BTC price, 24h change and the last hour, read from the exchange |
-| BTC 15m Odds | — | Up and Down price, time left and the course of this round of the 15-minute BTC market that is open now, on the market chosen in its header: Polymarket, Lighter, Outfox or Outcome |
-| BTC 15m Watchlist | — | The open 15-minute BTC markets of Polymarket, Lighter and Hyperliquid (Outfox, Outcome): Up and Down price, spread, target and time left |
-| BTC 15m Cheapest Pair | — | The cheapest Up and the cheapest Down across the markets that always end alike, against the 100¢ one of them pays |
-| BTC 15m Up vs Down | — | One bar per open 15-minute BTC market: the price of Up and of Down |
-| BTC 15m Orderbook | — | Buyers and sellers of the 15-minute BTC market chosen in its header, for Up or Down, and the average price of an order of the size you enter |
-| 15min Countdown | — | Time left in the 15-minute round, as an orange poster |
-| 15min Binary Zoom | Same as 15min Binary Wide | 15min Binary Wide in one fixed window, 16 minutes back and 8 ahead, with the candle of the round at the live price |
-| 15min Binary Wide | Trades and candles straight from Binance USD-M or Hyperliquid; stored Binance liquidations like the Perp Chart | BTC price against the opening price of the current 15-minute round, the time left and five Perp Chart indicators with their settings |
-| Perp Chart | REST klines + WebSocket straight from the exchange (Binance USD-M / Hyperliquid); Position Markers from the chart's own Hyperliquid/Lighter wallet; opt-in live Liquidation Levels from MarketLens Hyperliquid L4 | Candles, indicators, rolling VWAP overlays, FRVP / rectangle / line / anchored VWAP tools, Entry/Close markers, open-position liquidation-price profile |
+The [widget registry](../src/widgets/registry/definitions.tsx) defines these widgets. The [widget reference](../AGENTS.md#widgets) explains each panel’s data route, settings and instance behavior.
+
+| Widget | What it shows or does |
+| --- | --- |
+| Notes | Markdown editing and preview with local storage |
+| Market Times | Exchange sessions, open or close times and a countdown |
+| Stat Card | BTC perpetual price, 24-hour change and an hourly trend |
+| BTC 15m Odds | Up and Down prices, time remaining and the current round’s trend |
+| BTC 15m Watchlist | Open markets, prices, spread, target and time remaining |
+| BTC 15m Cheapest Pair | Combined price of complementary outcomes for eligible markets with matching settlement terms |
+| BTC 15m Up vs Down | One price split per market and a summary of which side leads |
+| BTC 15m Orderbook | Bid and ask depth for one market and estimated fill prices for a quantity |
+| 15min Countdown | Time remaining in the current quarter hour, using the local clock |
+| Widget Button | A movable shortcut to the widget gallery |
+| 15min Binary Wide | Live BTC price against the current round’s opening price, with liquidations and indicators |
+| 15min Binary Zoom | A fixed window around the same round, with the candle at the live price |
+| Perp Chart | Binance USD-M or Hyperliquid candles, indicators, drawing tools and optional read-only account markers |

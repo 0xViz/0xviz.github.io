@@ -1,75 +1,86 @@
-<!-- Contributing from outside? Fill in Summary, Verification and Risk / limitations, and leave the rest;
-see CONTRIBUTING.md.
-
-Canonical process for the project's own agents: .agents/WORKFLOW.md.
-The PR author must supply real verification evidence, not assumptions.
-This template does NOT permit an agent to merge or alter unrelated work. -->
-
-## Linked Issue
-<!-- When this PR implements a scoped task Issue, use Closes #<issue-number>.
-Use Refs #<issue-number> only for migration or multi-PR tracking Issues that must remain open.
-If no dedicated Issue exists for a small authorized change, write **N/A** and a brief rationale (see .agents/WORKFLOW.md — whether every tiny change needs its own Issue is not fixed policy). -->
-
-## Task reference
-- **Branch:**
-- **Head commit:**
+<!--
+See CONTRIBUTING.md for the shared contribution and verification rules.
+Keep secrets, private notes, wallet addresses, raw backups and private links out of this PR.
+Use the private reporting path in SECURITY.md for sensitive issues.
+-->
 
 ## Summary
-<!-- What changed, and why? -->
 
-## Implementation
-<!-- Files / key decisions / deviations from Issue scope. -->
+<!-- What changed, why and for whom? For roadmap work, link the task and its issue.
+Use “Closes #123” only for completed work and “Refs #123” for partial work.
+For a small change without an issue, state the scope here. -->
 
-## Tests changed
-<!-- New or updated automated tests; write "None" if not applicable. -->
+- **Issue and roadmap task, if applicable** —
+- **Outcome** —
+
+## Scope and decisions
+
+<!-- Identify the affected behavior or documents, important design choices and exclusions.
+Explain any agreed deviation from the original scope. -->
+
+## Acceptance criteria
+
+<!-- Reuse the criterion IDs from the task. Add one row per independent outcome.
+Link to the evidence at the revision checked. State any unmet condition explicitly. -->
+
+| Criterion | Expected result | Observed result | Evidence or remaining gap |
+| --- | --- | --- | --- |
+| AC1 | | | |
 
 ## Verification
-<!-- For each, enter PASS / FAIL / NOT RUN and a short note or log link.
-For docs-only PRs, mark application tests NOT RUN (docs-only). -->
 
-| Check | Result | Evidence / reason |
+- **Change type** — <!-- docs-only, code or data-contract -->
+- **Branch and current PR head SHA** —
+- **Verified commit and check run links** —
+- **Tests added or updated** —
+
+<!-- Record PASS, FAIL, NOT RUN or N/A with a concrete reason for omissions.
+Separate local evidence from CI and state the SHA for any result from another revision.
+For text-only work, record document checks. Mark unrun application checks NOT RUN.
+Link the CI run when available. Do not assume a result before it completes. -->
+
+| Check | Result | Evidence or reason |
 | --- | --- | --- |
+| Documentation, links and whitespace | NOT RUN | |
 | `npm run build` | NOT RUN | |
 | `npm run lint` | NOT RUN | |
 | `npm run test:market` | NOT RUN | |
 | `npm run test:ui` | NOT RUN | |
 | `npm run test:navigation` | NOT RUN | |
+| `npm run test:deploy` | NOT RUN | |
 | Backend `python -m unittest discover -s tests` | NOT RUN | |
-| Manual UI / browser check (when needed) | NOT RUN | |
+| Targeted checks, including browser automation where applicable | NOT RUN | |
 
-## Browser check
-<!-- For visible changes: run the app on your own computer (`npm run dev`). There are no hosted previews. -->
-- **Applicability:** Required for browser-visible work / N/A with reason
-- **Head commit checked:**
-- **What was tried, and the result:**
+## Local browser check
 
-## Acceptance criteria
-<!-- Which Issue criteria passed? Which remain unverified? -->
+<!-- Required for browser-visible changes. Otherwise give a reason for N/A.
+Use a local preview. Record hands-on checks separately from automation. -->
 
-## Risk / limitations
-<!-- Regression risks, unresolved problems, untested paths; write "None known" if appropriate. -->
+- **Applicability and result** —
+- **Checked commit, browser, local command, port and data mode** —
+- **Who checked, steps and actual outcome** —
 
-## Blockers
-<!-- Open issues preventing merge or further implementation; write "None" when clear. -->
+## Documentation impact
 
-## Review findings
-<!-- Reviewer verdict and summary. Put durable, actionable defect notes in GitHub PR review comments; link threads here.
-Per defect: severity, file/line or location, user impact, suggested correction. Separate proven defects from questions. -->
-- **Reviewer verdict:** Pending / Changes requested / Approved for user decision
-- **Reviewed head SHA:**
-- **Browser check at the reviewed head:** Pending / PASS / FAIL / N/A with concrete reason
-- **Summary:**
+<!-- Link affected files. Include changes to usage, contracts or decisions and their rationale.
+Give a reason for an inapplicable row. Leave unfinished updates visible in the handoff. -->
 
-## Merge readiness
-- **Conclusion:** NOT MERGE-READY / MERGE-READY
-- **Evidence/blockers:** <!-- Required checks, a browser check at the current head and independent review must all pass for browser-visible work. -->
+- **User guidance and examples** —
+- **Developer guides, standards and agent instructions** —
+- **Roadmap status and issue handoff** —
 
-## Review & handoff
-- [ ] PR targets the approved base (normally `main`) from the assigned task branch.
-- [ ] Implementation stays within the linked Issue and avoids unrelated changes.
-- [ ] Relevant verification evidence is recorded above.
-- [ ] The browser check was done at the current head, or its N/A has a concrete non-browser reason.
-- [ ] Independent Reviewer evaluated the actual PR diff and acceptance criteria. A review exception is invalid for browser-visible work; any user-approved exception for non-browser work is documented with approver and rationale.
-- [ ] Orchestrator has reported the browser check, verdict, blockers, residual risks and exactly one merge-ready/not-ready conclusion to the user.
+## Risk and limitations
 
-**Merge decision: user only.** Approval, a passing check or a GitHub label does not authorize an agent to merge.
+<!-- Describe regressions to watch, unverified conditions, compatibility and recovery concerns. -->
+
+## Handoff
+
+<!-- Link relevant reviews and unresolved discussions. Update the linked issue with the latest
+resume point where authorized. A passing check alone cannot establish merge or live status. -->
+
+- **Last verified step and UTC update** —
+- **Remaining changes, checks and document updates** —
+- **Blocker, owner and condition to resume** —
+- **Next action** —
+
+Only the project owner merges to `main`. Agents must never merge or enable auto-merge.
