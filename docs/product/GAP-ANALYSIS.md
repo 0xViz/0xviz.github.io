@@ -10,7 +10,7 @@
 
 | Field | Record |
 |---|---|
-| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:12 UTC (review follow-up) · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
+| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:11 UTC (review follow-up) · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
 | Ideal state | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) v1.0 at `7ec3886` · approved priorities, decisions and principles |
 | Current state | [CS-20270101-01](CURRENT-STATE.md) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` |
 | Conditions | Source, local build and unit tests; published site in one cloud browser with unknown region; no Playwright; no relay |
@@ -505,7 +505,7 @@ No cycles found. The smallest independent foundation items are the permission de
 - [x] Launch issues, future ideas and open decisions are separate.
 - [x] Shared record sanitized; sensitive items referred to the private audit record.
 
-**Handoff** — Comparison complete for this pass · revision 4, 2027-01-01 08:12 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
+**Handoff** — Comparison complete for this pass · revision 4, 2027-01-01 08:11 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
 
 ## Revision history
 
@@ -514,4 +514,4 @@ No cycles found. The smallest independent foundation items are the permission de
 | 1 | 2027-01-01 02:31–02:34 | First record, committed 02:34:25 |
 | 2 | 2027-01-01 02:46–02:49 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |
 | 3 | 2027-01-01 03:04–03:06 | After a second review, states now follow the Current State evidence: V-008/a, V-008/b and V-009 moved from Implemented to Unverified (only one network and no browser check of labels), V-008/c from Partial to Missing (no verification path found), V-012 and V-024 cite a recorded search. Summary and counts updated: Implemented 2, Partial 8, Missing 9, Misaligned 1, Unverified 7. Gap cards unchanged. |
-| 4 | 2027-01-01 08:10–08:12 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the NEXT-STEPS link points to its `7ec3886` revision; a note records that the roadmap moved GAP-016 and the first GAP-008 step into PH-02 Foundations. States and counts are unchanged. |
+| 4 | 2027-01-01 08:10–08:11 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the NEXT-STEPS link points to its `7ec3886` revision; a note records that the roadmap moved GAP-016 and the first GAP-008 step into PH-02 Foundations. States and counts are unchanged. |

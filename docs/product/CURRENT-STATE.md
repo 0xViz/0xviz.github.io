@@ -10,7 +10,7 @@
 
 | Field | Record |
 |---|---|
-| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:12 UTC (review follow-up) · prepared by an AI agent for the project owner |
+| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:11 UTC (review follow-up) · prepared by an AI agent for the project owner |
 | Authority | Owner instruction of 2027-01-01: document the current state and gap analysis for candidate `7ec3886`. Install, build, tests, Playwright and local preview allowed in an isolated environment. Live site observation only. No application changes. Public documents only on GitHub; sensitive findings stay in the private audit record. |
 | Source | [0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` · `main` (merge of PR #312, 2027-01-01T02:06:26Z) · no local changes |
 | Vision | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) at the same revision · all sections |
@@ -299,7 +299,7 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 
 | Field | Record |
 |---|---|
-| Status and version | Interim, scope complete · CS-20270101-01 revision 4 · 2027-01-01 08:12 UTC · `7ec3886` |
+| Status and version | Interim, scope complete · CS-20270101-01 revision 4 · 2027-01-01 08:11 UTC · `7ec3886` |
 | References | Vision at `7ec3886`, sections 03–11, evidence E-001 to E-018 |
 | Comparable targets | Source and unit results for all CAPs; live observations for CAP-001, CAP-002, CAP-003, CAP-011 and CAP-016 under one network, with the limits stated in each row |
 | Open items | Browser-level behavior (needs a machine with Playwright browsers or a manual preview); provider reachability from other regions; liquidation host coverage; A14-008 rehearsal |
@@ -312,4 +312,4 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 | 1 | 2027-01-01 02:20–02:34 | First record, committed 02:34:25 |
 | 2 | 2027-01-01 02:46–02:49 | After an independent review: (1) evidence and record times corrected to the observed times; the earlier 02:45 and 03:00 end times were later than the commit. (2) CAP-002 lowered to source-verified because the cloud browser's earlier storage was not ruled out; E-013 reworded to what was compared; CAP-023 renamed to the PR-check commands and re-run on Node 24 and Python 3.12. (3) M10 corrected from "Missing" to "partly possible": widgets extend through the registry without core changes, other extensions need chart or market code, all need a rebuild. (4) Playwright viewport description corrected. E-016 and E-018 re-run with timestamps. |
 | 3 | 2027-01-01 03:04–03:06 | After a second review: CAP-011/b and CAP-003 lowered to partly verified and limited to what E-010 to E-012 show; CAP-016 wording limited to rows being filled; CAP-017 and CAP-019 state which parts have unit tests (Market Times and the gallery have none); the 14 unit-only rows no longer say "Unit VERIFIED"; product overview, summary, counts and the Hyperliquid dependency row match the evidence. Every remaining `VERIFIED` was re-read against its evidence. |
-| 4 | 2027-01-01 08:10–08:12 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the DPR 2 count corrected to three specs; links to the stale NEXT-STEPS now point to its `7ec3886` revision. States and counts are unchanged. |
+| 4 | 2027-01-01 08:10–08:11 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the DPR 2 count corrected to three specs; links to the stale NEXT-STEPS now point to its `7ec3886` revision. States and counts are unchanged. |
