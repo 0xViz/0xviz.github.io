@@ -40,6 +40,19 @@ test('the cheapest pair takes each side where it costs least, only from markets 
   assert.equal(cheapestPair(alone)?.cost, 101)
 })
 
+test('a market without a known target is left out', () => {
+  const unknown = { ...rows, lighter: reading(49, 52, null) }
+  assert.deepEqual(cheapestPair(unknown), {
+    up: 'polymarket',
+    down: 'polymarket',
+    upPrice: 54,
+    downPrice: 47,
+    cost: 101,
+  })
+  const nobody = reading(49, 52, null)
+  assert.equal(cheapestPair({ ...rows, polymarket: nobody, lighter: nobody, 'outfox-chainlink': nobody }), null)
+})
+
 test('there is no pair without an offer for each side, or with different targets', () => {
   assert.equal(cheapestPair({ ...rows, lighter: reading(49, 52, 48157) }), null)
   const upOnly = reading(0, 52)

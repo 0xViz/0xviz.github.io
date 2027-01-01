@@ -29,8 +29,11 @@ test('the cheapest pair and the bars follow the open markets', async ({ page }) 
   await page.route(/zklighter\.elliot\.ai\/api\/v1\/events/, (route) =>
     route.fulfill({ json: { events: [{ start_at: start * 1000, order_books: [{ market_id: 5 }] }] } }),
   )
+  let hasLighterTarget = false
   await page.route(/zklighter\.elliot\.ai\/api\/v1\/upDownCandles/, (route) =>
-    route.fulfill({ json: { candles: [{ timestamp: start, close: '48156.19' }] } }),
+    route.fulfill({
+      json: { candles: hasLighterTarget ? [{ timestamp: start, close: '48156.19' }] : [] },
+    }),
   )
   let lighter: WebSocketRoute | undefined
   const quote = (bid: string, ask: string) =>
@@ -60,7 +63,18 @@ test('the cheapest pair and the bars follow the open markets', async ({ page }) 
   await page.goto('/')
 
   const pair = page.locator(`[data-grid-panel="${PAIR}"]`)
-  await expect(pair).toContainText('Pair costs 92.0¢')
+  // Lighter has prices, but without its target nobody knows that it is the same bet.
+  const bars = page.locator(`[data-grid-panel="${BARS}"]`)
+  await expect(bars).toContainText('All 2 markets say Up')
+  await expect(pair).toContainText('Pair costs 101.0¢')
+  await expect(pair.getByTitle('Open Up · Polymarket')).toContainText('85.0¢')
+  hasLighterTarget = true
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1_000)
+      return pair.textContent()
+    })
+    .toContain('Pair costs 92.0¢')
   await expect(pair).toContainText('may be a late price')
   await expect(pair.getByTitle('Open Up · Lighter')).toContainText('76.0¢')
   await expect(pair.getByTitle('Open Down · Polymarket')).toContainText('16.0¢')
@@ -68,8 +82,6 @@ test('the cheapest pair and the bars follow the open markets', async ({ page }) 
   await page.clock.runFor(5_000)
   await expect(pair).toContainText(/Below 100¢ for \d+ s/)
 
-  const bars = page.locator(`[data-grid-panel="${BARS}"]`)
-  await expect(bars).toContainText('All 2 markets say Up')
   await expect(bars.getByTitle('Up 75¢, Down 25¢')).toBeVisible()
   await expect(bars.getByText('No price')).toHaveCount(3)
 
