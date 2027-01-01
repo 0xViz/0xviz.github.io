@@ -12,8 +12,8 @@ type ChartTextSummaryProps = {
 
 /**
  * The chart is a canvas, so a screen reader finds nothing in it. This hidden sentence says what it
- * shows, the last price and whether live data is late. It is not a live region, and it reads the price on a slow timer, so
- * live ticks neither announce themselves nor render the chart panel.
+ * shows, the last price and whether live data is late. It is not a live region, and it reads the
+ * price on a slow timer, so live ticks neither announce themselves nor render the chart panel.
  */
 export function ChartTextSummary({ description, getLastPrice, delay }: ChartTextSummaryProps) {
   const [lastPrice, setLastPrice] = useState<number>()

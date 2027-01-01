@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { createLiveCandleDelay, isNewCandleData } from './liveCandleDelay.ts'
 import type { MarketCandle } from './types.ts'
 
@@ -13,6 +13,14 @@ const candle: MarketCandle = {
   close: 2,
   volume: 5,
   closed: false,
+}
+
+/** Moves the computer's clock without running timers, as sleep or a clock correction does. */
+function skewedClock(t: TestContext) {
+  const now = Date.now
+  let skew = 0
+  t.mock.method(Date, 'now', () => now() + skew)
+  return { move: (ms: number) => (skew += ms) }
 }
 
 test('only a candle that changes the chart is new data', () => {
@@ -82,4 +90,38 @@ test('steady updates notify nobody, and a stopped feed stays silent', (t) => {
   assert.equal(delay.getNotice(), null)
   assert.equal(calls, 2)
   unsubscribe()
+})
+
+test('after the computer slept the age is right within a second', (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 })
+  const clock = skewedClock(t)
+  const delay = createLiveCandleDelay()
+  delay.start()
+  delay.update()
+  t.mock.timers.tick(5_000)
+  clock.move(3_600_000)
+  t.mock.timers.tick(1_000)
+  assert.equal(delay.getNotice(), 'Live data delayed · last update 1h ago')
+  delay.stop()
+})
+
+test('a clock that is set back neither removes nor postpones the warning', (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 10_000_000 })
+  const clock = skewedClock(t)
+  const delay = createLiveCandleDelay()
+  delay.start()
+  delay.update()
+  t.mock.timers.tick(40_000)
+  clock.move(-600_000)
+  // The step since the last look is unknown, so the warning may come one second late.
+  for (let second = 0; second < 6; second += 1) t.mock.timers.tick(1_000)
+  assert.equal(delay.getNotice(), 'Live data delayed · last update 45s ago')
+  clock.move(-600_000)
+  for (let second = 0; second < 10; second += 1) {
+    t.mock.timers.tick(1_000)
+    assert.match(delay.getNotice() ?? '', /last update \d\ds ago/)
+  }
+  delay.update()
+  assert.equal(delay.getNotice(), null)
+  delay.stop()
 })

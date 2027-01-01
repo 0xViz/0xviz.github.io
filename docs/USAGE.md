@@ -63,7 +63,7 @@ Only a public address is needed. The app reads trades without signing orders. Ke
 
 ### Check the source
 
-**Live data delayed** at the top of Perp Chart means that no new candle data has arrived for 45 seconds or longer. The price you see is as old as the message says. It goes away when new data arrives; a new connection alone does not remove it.
+**Live data delayed** at the top of Perp Chart means that no new candle data has arrived for 45 seconds or longer. The message says how long ago the last live update came, so do not read the price as current. It goes away when new data arrives; a new connection alone does not remove it.
 
 Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter is available for wallet markers and **Stat Card** prices. **Stat Card** also supports Binance and Hyperliquid and shows the 24-hour change and a one-hour trend.
 

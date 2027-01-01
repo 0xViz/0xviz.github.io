@@ -53,10 +53,17 @@ async function mockFeed(page: Page, exchange: Exchange, mode: Mode) {
     await page.route(
       (url) => url.pathname.startsWith('/api/') && url.pathname.includes('/klines'),
       (route) => {
-        const isHistory = new URL(route.request().url()).pathname.endsWith('/history')
-        return route.fulfill({
-          json: { exchange, symbol, interval: '1m', candles: isHistory ? [] : bars.map(relayCandle) },
-        })
+        const { pathname, searchParams } = new URL(route.request().url())
+        const isHyperliquid = pathname.includes('/hyperliquid/')
+        const asked = {
+          exchange: isHyperliquid ? 'hyperliquid' : 'binance',
+          symbol: isHyperliquid ? 'BTC' : 'BTCUSDT',
+          interval: searchParams.get('interval') ?? '1m',
+        }
+        const candles = pathname.endsWith('/history')
+          ? []
+          : bars.map((bar) => ({ ...relayCandle(bar), symbol: asked.symbol, interval: asked.interval }))
+        return route.fulfill({ json: { ...asked, candles } })
       },
     )
     await page.routeWebSocket(/\/api\/ws\//, (socket) => {
@@ -211,6 +218,7 @@ for (const exchange of ['binance', 'hyperliquid'] as const) {
 
       // A new connection that brings the same candle again is no new data.
       const connections = feed.sockets.length
+      const readsBefore = feed.rangeReads()
       await feed.sockets.at(-1)!.close()
       await expect
         .poll(async () => {
@@ -218,10 +226,16 @@ for (const exchange of ['binance', 'hyperliquid'] as const) {
           return feed.sockets.length
         })
         .toBeGreaterThan(connections)
-      const readsBefore = feed.rangeReads()
       feed.send()
+      if (mode === 'direct') {
+        await expect
+          .poll(async () => {
+            await page.clock.runFor(250)
+            return feed.rangeReads()
+          })
+          .toBeGreaterThan(readsBefore)
+      }
       await page.clock.runFor(2_000)
-      if (mode === 'direct') expect(readsBefore).toBeGreaterThan(0)
       await expect(page.getByText('Live reconnecting…')).toHaveCount(0)
       await expect(notice).toContainText('Live data delayed · last update')
       await expect(summary).toContainText('Live data delayed')
@@ -248,17 +262,19 @@ for (const exchange of ['binance', 'hyperliquid'] as const) {
     // The socket stays silent, but the exchange has a newer price to read.
     Object.assign(feed.bars.at(-1)!, { close: 53_456, volume: 99 })
     const reads = feed.rangeReads()
+    await page.clock.runFor(10_000)
+    const steps = { intervals: [100] }
     await expect
       .poll(async () => {
-        await page.clock.runFor(1_000)
+        await page.clock.runFor(250)
         return feed.rangeReads()
-      })
+      }, steps)
       .toBeGreaterThan(reads)
     await expect
       .poll(async () => {
-        await page.clock.runFor(1_000)
+        await page.clock.runFor(250)
         return page.getByTestId('chart-text-summary').textContent()
-      })
+      }, steps)
       .toContain('53,456')
     await page.clock.runFor(10_000)
     await expect(page.getByTestId('live-delay-notice')).toHaveCount(0)
@@ -269,4 +285,32 @@ test('a chart that never gets a live candle says so', async ({ page }) => {
   await openChart(page, 'binance', 'relay')
   await page.clock.runFor(45_000)
   await expect(page.getByTestId('live-delay-notice')).toContainText('Live data delayed · no update for')
+})
+
+test('another interval or exchange starts its own 45 seconds', async ({ page }) => {
+  const feed = await openChart(page, 'binance', 'relay')
+  const notice = page.getByTestId('live-delay-notice')
+  for (const [menu, choice] of [
+    ['Interval', '5m'],
+    ['Exchange', 'HL'],
+  ]) {
+    await page.clock.runFor(46_000)
+    await expect(notice).toContainText('Live data delayed')
+    await page.getByRole('button', { name: menu, exact: true }).click()
+    await page.clock.runFor(300)
+    const connections = feed.sockets.length
+    await page.getByRole('menuitemradio', { name: choice, exact: true }).click()
+    // The time counts from the new feed, which opens once its history is there.
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100)
+        return feed.sockets.length
+      })
+      .toBeGreaterThan(connections)
+    await expect(notice).toHaveCount(0)
+    await page.clock.runFor(30_000)
+    await expect(notice).toHaveCount(0)
+  }
+  await page.clock.runFor(16_000)
+  await expect(notice).toContainText('Live data delayed · no update for')
 })

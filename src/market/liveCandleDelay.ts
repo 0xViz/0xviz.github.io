@@ -46,6 +46,7 @@ export type LiveCandleDelay = {
 export function createLiveCandleDelay(): LiveCandleDelay {
   const listeners = new Set<() => void>()
   let sinceMs = 0
+  let checkedAtMs = 0
   let hasUpdate = false
   let notice: string | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -56,12 +57,23 @@ export function createLiveCandleDelay(): LiveCandleDelay {
     for (const listener of listeners) listener()
   }
 
-  /** One timer that looks at the age when it fires, so a candle costs no timer of its own. */
+  const resetAge = () => {
+    sinceMs = Date.now()
+    checkedAtMs = sinceMs
+  }
+
+  /**
+   * One timer that looks at the age when it fires, so a candle costs no timer of its own. It fires
+   * every second because a sleeping computer pauses timers: after waking, the age is right at once.
+   */
   const check = () => {
-    const ageMs = Math.max(0, Date.now() - sinceMs)
+    const now = Date.now()
+    // The computer's clock was set back. The data did not get newer by that.
+    if (now < checkedAtMs) sinceMs -= checkedAtMs - now
+    checkedAtMs = now
+    const ageMs = now - sinceMs
     if (ageMs < LIVE_CANDLE_DELAY_MS) {
-      setNotice(null)
-      timer = setTimeout(check, LIVE_CANDLE_DELAY_MS - ageMs)
+      timer = setTimeout(check, Math.min(1000, LIVE_CANDLE_DELAY_MS - ageMs))
       return
     }
     const age = ageText(ageMs)
@@ -75,7 +87,8 @@ export function createLiveCandleDelay(): LiveCandleDelay {
 
   const restart = () => {
     clearTimeout(timer)
-    sinceMs = Date.now()
+    resetAge()
+    setNotice(null)
     check()
   }
 
@@ -89,7 +102,7 @@ export function createLiveCandleDelay(): LiveCandleDelay {
       if (timer === undefined) return
       hasUpdate = true
       if (notice !== null) restart()
-      else sinceMs = Date.now()
+      else resetAge()
     },
     stop: () => {
       clearTimeout(timer)
