@@ -62,7 +62,7 @@ jobs:
           git rev-parse HEAD
           for i in 1 2; do
             echo "=== new code, run $i"
-            npx playwright test e2e/chart-viewport-return.spec.ts e2e/right-drag-chart-scaling.spec.ts e2e/theme-chart-switch.spec.ts e2e/live-price-label.spec.ts --reporter=list 2>&1 | grep -E '✓|✘|passed|failed|Expected|Received' | cut -c1-220 || true
+            npx playwright test e2e/chart-viewport-return.spec.ts e2e/right-drag-chart-scaling.spec.ts e2e/theme-chart-switch.spec.ts e2e/live-price-label.spec.ts e2e/box-unloaded-start-visibility.spec.ts e2e/frvp-profile-bar-settings.spec.ts e2e/rolling-vwap-band-interaction.spec.ts --reporter=list 2>&1 | grep -E '✓|✘|passed|failed|Expected|Received' | cut -c1-220 || true
           done
           echo "=== old restore code (origin/main versions of the three product files), new spec"
           git fetch -q origin main
