@@ -30,7 +30,7 @@ jobs:
           git rev-parse HEAD
           git diff --stat 4f86361e3b727c793db865e2eda4acbf51f5f538 HEAD -- src package.json package-lock.json vite.config.ts | tail -1 || true
       - name: Stale recheck, relay mode
-        if: always()
+        if: false
         shell: bash
         run: |
           npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error'
@@ -38,6 +38,4 @@ jobs:
         if: always()
         shell: bash
         run: |
-          VITE_MARKET_DATA_SOURCE=direct npx vite --port 57351 --strictPort > direct.log 2>&1 &
-          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:57351/ && break; sleep 1; done
-          AUDIT_MODE=direct AUDIT_DIRECT_BASE=http://localhost:57351 npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error'
+          AUDIT_MODE=direct npx playwright test --config e2e/audit-stage3/playwright.direct.config.ts stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error' || true

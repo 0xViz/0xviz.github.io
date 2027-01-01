@@ -7,7 +7,6 @@ import { capturePaneCanvasText } from '../paneCanvasText'
 // One live candle, then the stream stays open and silent for 75 s. Every second the
 // chart's notice strip and summary are read, so short "reconnecting" flashes are seen.
 const MODE = process.env.AUDIT_MODE === 'direct' ? 'direct' : 'relay'
-if (MODE === 'direct') test.use({ baseURL: process.env.AUDIT_DIRECT_BASE ?? 'http://localhost:57351' })
 const PANEL = 'btc-perpetual-chart-stale2'
 const MIN = 60_000
 
