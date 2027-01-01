@@ -1,0 +1,55 @@
+# Temporary: independent Tester run for PR #318 at fixed SHAs.
+# Lives only on branch tester/e2e-pr318-08932d6, which is never merged to main.
+name: Tester e2e PR 318 (temporary)
+
+on:
+  push:
+    branches: ['tester/e2e-pr318-08932d6']
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'PR 318 - changed spec (about-menu) in Chromium'
+            sha: 08932d60b81f03d57d1c2db81e2d306f479bb8d3
+            cmd: npx playwright test e2e/about-menu.spec.ts
+          - name: 'PR 318 - full Playwright suite in Chromium'
+            sha: 08932d60b81f03d57d1c2db81e2d306f479bb8d3
+            cmd: npx playwright test
+    steps:
+      - name: Checkout the tested SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Confirm the checked-out SHA
+        env:
+          TEST_SHA: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $(git rev-parse HEAD)"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Versions
+        run: |
+          node --version
+          npx playwright --version
+          node -e "require('@playwright/test').chromium.launch().then(async b => { console.log('Chromium ' + b.version()); await b.close() })"
+          lsb_release -ds || true
+      - name: Run
+        run: ${{ matrix.cmd }}
