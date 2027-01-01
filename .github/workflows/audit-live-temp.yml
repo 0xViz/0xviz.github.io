@@ -43,3 +43,21 @@ jobs:
           echo "Runner region is unknown; provider status codes below tell reachability apart from app behaviour." | tee -a "$GITHUB_STEP_SUMMARY"
           grep -o 'AUDIT-METRIC .*' live.log | tee -a "$GITHUB_STEP_SUMMARY" || echo "no metrics" | tee -a "$GITHUB_STEP_SUMMARY"
           grep -E '^\s+(✓|✘|-)' live.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+
+  label-gray:
+    name: Re-run chart-label-gray spec with messages (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run spec twice
+        run: |
+          for i in 1 2; do npx playwright test e2e/chart-label-gray.spec.ts --reporter=list 2>&1 | grep -vE '^\s*at ' || true; done
