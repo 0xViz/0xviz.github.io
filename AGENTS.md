@@ -28,7 +28,16 @@ The [roadmap](docs/NEXT-STEPS.md) owns priority and dependencies. Once an issue 
 - **“Pick up the next roadmap task”** — Apply the [selection rule](docs/product/templates/04-EVOLUTION-ROADMAP.md#09-execution-order) to the active phase. Review `Ready` items in approved order. Recheck dependencies. When a higher priority item is blocked, explain why before selecting the first independent eligible item. If none qualifies, identify the blocker, owner, resolution condition and work it would unlock.
 - **Insufficient information** — State which decision or record is missing and how that affects the choice. A priority number, example or blank template cannot establish task readiness. Keep future feature work in its approved phase.
 
-For a roadmap task, trace the linked gap to its current-state evidence and the relevant vision section. Link the records you followed from the README, and the standard and checks that apply. Give the task link, reason for selection, last verified state, first concrete action and any blocker. Proceed only within the user’s authority.
+**Write the handoff first.** For a roadmap task, give the user a written handoff before you create a branch, install anything or edit a file. Name the `main` commit and the time you read the records, and link the record behind each point. For a named or resumed task, skip the comparison with other tasks and report only what changed since the last handoff.
+
+1. **Status** — the roadmap's order, the task's live status in its issue and the open decisions.
+2. **Path** — the records you followed from the [README](README.md) through the [documentation index](docs/README.md): present behavior, goal, rationale and the files concerned. Trace the linked gap to its evidence and the relevant vision section.
+3. **Rules** — the standard, the checks ([contribution guide](CONTRIBUTING.md#verification)) and the limits that apply to this task.
+4. **Task** — why this one and why not the ones before it, scope, exclusions, first action, acceptance criteria, verification and where the result goes.
+5. **State** — what is done, the PR if there is one, the last verified commit and result, what remains, any blocker with its owner, and the next step.
+6. **Freshness** — whether the guide, the roadmap and the issue reflect the latest relevant change on `main`.
+
+If the user did not name a task, stop after the handoff and let them confirm the choice, unless they already told you to continue without asking. Proceed only within the user’s authority.
 
 **Handoff rehearsal** — For [A14-008](docs/audit/areas/A14-OPEN-SOURCE-READINESS.md), use only the repository URL and the task prompt. Start at the [README](README.md), follow the [documentation index](docs/README.md) and the [contribution guide](CONTRIBUTING.md), and answer each of the six A14-008 rows with links from GitHub records, then stop. Do not open issues, write code, run tests or submit a PR during the rehearsal.
 
