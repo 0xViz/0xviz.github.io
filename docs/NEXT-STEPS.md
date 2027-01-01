@@ -10,8 +10,8 @@ This file is the **single active roadmap**. The [planning template](product/temp
 
 | Question | Current answer |
 | --- | --- |
-| Revision | 2027-01-01 · first roadmap built from the verified gap analysis |
-| Baseline | Release candidate [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Fixes from the launch review are open as pull requests #313–#321 and not merged yet. |
+| Revision | 2027-01-01 · first roadmap built from the verified gap analysis, status updated at [`a06cbf5`](https://github.com/0xViz/0xviz.github.io/commit/a06cbf5d86712bf9b7d9b982bb8ce1bd2e1fbd26) |
+| Baseline | Release candidate [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Merged since then: #318–#321 and #355–#357. Still open from the launch review: #313–#317. |
 | Goal | Let people build a market research workspace from reusable widgets, with clear data sources and control over their work ([approved priorities](product/PRODUCT-VISION.md#approved-priorities)). |
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
@@ -49,7 +49,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 
 | Task | Outcome | Class | State | Waits on |
 | --- | --- | --- | --- | --- |
-| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of #313–#321 |
+| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of #313–#317 (#318–#321 and #355–#357 are merged) |
 | [TASK-002](https://github.com/0xViz/0xviz.github.io/issues/323) | Use a protocol-operated Hyperliquid account as the example wallet | Pre-Launch | Backlog | Plan approval (product code) |
 | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) | Explain a provider that refuses the first load | Pre-Launch | **Ready** | — |
 | [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Blocked | DEC-003 |
