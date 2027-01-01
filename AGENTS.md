@@ -31,7 +31,7 @@ The [roadmap](docs/NEXT-STEPS.md) owns priority and dependencies. Once an issue 
 **Write the handoff first.** For a roadmap task, give the user a written handoff before you create a branch, install anything or edit a file. Name the `main` commit and the time you read the records, and link the record behind each point. For a named task, skip the comparison with other tasks. For a resumed task, report only what changed since the last handoff.
 
 1. **Status** — the roadmap's order, the task's live status in its issue and the open decisions.
-2. **Path** — the records you followed from the [README](README.md) through the [documentation index](docs/README.md): present behavior, goal, the files concerned and the architectural rationale: why the affected part is built the way it is, from [Architecture](#architecture-read-this-first) or the applicable standard. Trace the linked gap to its evidence and the relevant vision section.
+2. **Path** — the records you followed from the [README](README.md) through the [documentation index](docs/README.md): present behavior, goal and the files concerned. Add the architectural rationale, meaning why the affected part is built the way it is, from [Architecture](#architecture-read-this-first), the applicable standard or the source. If no record gives the reason, say so instead of guessing. Trace the linked gap to its evidence and the relevant vision section.
 3. **Rules** — the standard, the checks ([contribution guide](CONTRIBUTING.md#verification)) and the limits that apply to this task.
 4. **Task** — why this one and why not the ones before it, scope, exclusions, first action, acceptance criteria, verification and where the result goes.
 5. **State** — what is done, the PR if there is one, the last verified commit and result, what remains, any blocker with its owner, and the next step.
@@ -83,6 +83,8 @@ WorkspaceSwitcher.tsx      → header workspace icon switcher (+ new empty works
 WidgetSettingsContext.tsx  → per-widget settings registry
 PanelHeaderControls.tsx    → header dropdowns (market exchange/interval/indicators/tools)
 ```
+
+**Why the browser reads the exchanges directly:** the public site is static and GitHub Pages serves no `/api`, so `direct` is the only mode it can use ([`marketDataSource.ts`](src/api/marketDataSource.ts), [PR 204](https://github.com/0xViz/0xviz.github.io/pull/204)). The cost: requests come from each visitor's own network, so exchange limits and regional blocks apply per visitor. `relay` stays for the Playwright and performance suites, which mock `/api`, and for the optional backend.
 
 Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, the panel moved, resized or added last on top (stored per workspace in `0xdeck-panel-stack`). The **lg** layout is always persisted; md and sm are stacked from it until the user arranges panels at that width, and then stored separately (`narrowLayouts`).
 
