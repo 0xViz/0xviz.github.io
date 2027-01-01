@@ -95,7 +95,7 @@ If a required update is outside your permissions, identify the pending change an
 
 Run browser checks locally. [Playwright](../playwright.config.ts) starts its own Vite server. See [local ports](../CONTRIBUTING.md#set-up) and [targeted checks](../CONTRIBUTING.md#targeted-checks). Agents need an explicit user request to start servers, including through test commands. GitHub Actions runs [PR checks](../.github/workflows/pr-checks.yml). The Playwright suite runs separately.
 
-Pixel and geometry assertions use a Linux baseline. The [platform tolerance helper](../e2e/platformTolerances.ts) records measured macOS differences separately, including text antialiasing at edges. Keep new platform-specific evidence in that helper. Preserve the Linux baseline. See [performance measurement](../perf/README.md) for workload and comparison rules.
+Pixel and geometry assertions compare against fixed expected values and tolerances; those values are the baseline. Axis label ink is sampled by highest coverage on every platform, because antialiasing can make an edge shade more frequent than the text core (measured on macOS and on GitHub's Linux runners). The [platform tolerance helper](../e2e/platformTolerances.ts) holds the sampling rule and the measurements behind it. Record new platform evidence there, and do not lower a tolerance to make a platform pass. See [performance measurement](../perf/README.md) for workload and comparison rules.
 
 ## Widgets at a glance
 
