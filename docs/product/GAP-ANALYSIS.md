@@ -4,13 +4,13 @@
 
 > Which goals are met, what needs to change, and what supports that judgment?
 
-**Status: comparison complete for this pass, interim until the launch audit reports.** This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
+**Status: comparison complete for this pass, interim until the launch audit reports · revision 2.** Revision 2 (2027-01-01 02:50 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Analysis | GA-20270101-01 · 2027-01-01 02:45–03:00 UTC · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
+| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:50 UTC · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
 | Ideal state | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) v1.0 at `7ec3886` · approved priorities, decisions and principles |
 | Current state | [CS-20270101-01](CURRENT-STATE.md) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` |
 | Conditions | Source, local build and unit tests; published site in one cloud browser with unknown region; no Playwright; no relay |
@@ -66,7 +66,7 @@
 | V-012 | No order routing, signing or keys found | CS section 03 map | `Implemented` | — |
 | V-013 | Browser storage, full backup, no account; history host outside the repo | CS CAP-006, CAP-010, CAP-020 | `Partial` — self-hosting the full feature set depends on an external host | GAP-013 |
 | V-014 | Provider modules per venue; BTC only; no connector declaration | CS M04, section 08 | `Partial` | GAP-014 |
-| V-015 | Source-only extension | CS M01, M10, E-015 | `Missing` for browser import | GAP-006 |
+| V-015 | Source-only extension: a widget needs a registry edit and a rebuild, but no core change | CS M01, M10, E-015 | `Missing` for browser import | GAP-006 |
 | V-016 | — | CS E-018 | `Missing` | GAP-006, GAP-008 |
 | V-017 | Widget standard, guide and starter; no per-component input/output/permission reference | CS section 12 | `Partial` | GAP-007 |
 | V-018 | Multiple instances of built-ins; no library or export of a definition | CS CAP-004 | `Partial` | GAP-006 |
@@ -113,7 +113,7 @@
 |---|---|
 | Ideal State Reference | V-001 |
 | Current State Reference | CS E-002, E-009 · 14 capabilities rest on unit tests only |
-| Gap Description | PR checks run no Playwright. The 64 e2e specs were not run for `7ec3886` in CI or in this assessment. No supported browser and device matrix is documented. |
+| Gap Description | PR checks run no Playwright. The 64 e2e specs were not run for `7ec3886` in CI or in this assessment. The suite runs desktop Chromium only (default 1440 × 900; 24 specs set other sizes from 375 × 700 to 1800 × 700). No supported browser and device matrix is documented. |
 | Root Cause | Confirmed for CI: the workflow omits e2e. Local: the assessment environment blocks browser downloads. |
 | User Impact | Regressions in panels, storage or two-tab behavior could reach the published site unnoticed. |
 | Architectural Impact | CI workflow and test infrastructure only. |
@@ -126,15 +126,17 @@
 
 | Field | GAP-004 · Independent handoff not yet rehearsed |
 |---|---|
-| Ideal State Reference | V-003/a–f |
+| Ideal State Reference | V-003/a–f · Agent-First Repository |
 | Current State Reference | CS CAP-025, section 14 |
-| Gap Description | The six principles have not been tested with only the URL and the instruction. |
-| Root Cause | Planned as a later step by the owner. |
-| User Impact | Unknown until rehearsed. |
-| Required Capabilities | A14-008 rehearsal with six observations. |
+| Gap Description | The six principles have not been tested with only the repository URL and "Pick up the next roadmap task". |
+| Root Cause | The owner scheduled the rehearsal after the roadmap. |
+| User Impact | Contributors and agents may need history that is not on GitHub; unknown until rehearsed. |
+| Architectural Impact | None. Documentation and GitHub records only. |
+| Required Capabilities | A14-008 rehearsal with six separate observations. |
 | Dependencies | GAP-001 (the rehearsal needs a roadmap to select from). |
 | Estimated Complexity | Low |
-| Acceptance Criteria | Six A14-008 rows recorded with GitHub links; missing context names its owner. |
+| Recommended Approach | Run the rehearsal with a fresh agent that has no prior chats or memory, record the six rows with GitHub links, then fix any missing context in documentation. |
+| Acceptance Criteria | Six A14-008 rows are recorded with GitHub links. Each row either passes or names the missing record, its owner and the next step. |
 | Timing and basis | `Launch Blocker` if any `REQUIRED` row fails · EVALUATION makes A14-008 `REQUIRED` |
 
 | Field | GAP-005 · First visit differs from the approved design |
@@ -145,23 +147,26 @@
 | Root Cause | The vision was written after the current default. |
 | User Impact | Today's default shows a chart at once, which some visitors may prefer. It does not introduce the creation paths. |
 | Architectural Impact | `DEFAULT_ACTIVE_PANELS`, Add widget menu, preset format (new). |
-| Required Capabilities | Preset workspaces; an entry for the future AI path. |
+| Required Capabilities | Preset workspaces; an Add widget entry for each of the three paths. |
 | Dependencies | Presets need a workspace file format (GAP-015); Build with AI needs GAP-006 and GAP-008. |
 | Estimated Complexity | Medium (presets) to high (AI path) |
-| Acceptance Criteria | A fresh profile shows an empty canvas; Add widget shows Widgets, Workspaces and Build with AI; each path completes without an agent except the AI path. |
-| Timing and basis | `Evolution`. Changing today's default before launch would be a new feature; the announcement should describe the current first visit. |
+| Recommended Approach | Keep today's default for the announcement and describe it accurately. Introduce presets first, then switch the first visit to an empty canvas once presets and at least one other path exist. |
+| Acceptance Criteria | A fresh profile shows an empty canvas; Add widget shows Widgets, Workspaces and Build with AI; the first two complete without an agent. |
+| Timing and basis | `Evolution`. Changing today's default before launch would be a new feature. |
 
 | Field | GAP-006 · No standalone widget file, browser import or library |
 |---|---|
 | Ideal State Reference | V-015, V-016, V-018 |
 | Current State Reference | CS M01, M10, E-015, E-018 |
-| Gap Description | Widgets are compiled into the app. There is no file format, loader, runtime or library. |
-| Root Cause | Architecture is source-registry based by design at this stage. |
+| Gap Description | Widgets are compiled into the app. A new widget needs a source checkout, a registry edit and a rebuild (M01, M10). There is no file format, loader, runtime or library. |
+| Root Cause | The architecture uses a compile-time source registry at this stage. |
 | User Impact | Only developers with a checkout can add widgets; users cannot share or import one. |
 | Architectural Impact | High: file format and versioning, isolated execution, registry at runtime, storage of definitions. Preserve existing instance IDs and `0xdeck-*` keys. |
+| Required Capabilities | A versioned widget file format, a browser loader that validates it, a runtime registry, storage for imported definitions and a library view. |
 | Dependencies | Open decisions in section 16 (file format, runtime, permission scope); GAP-009. |
 | Estimated Complexity | High |
-| Acceptance Criteria | The vision's illustrative acceptance: import a compatible countdown without rebuilding; approving makes it available; cancelling preserves the workspace. |
+| Recommended Approach | Decide the file format and isolation model first, prototype with the local countdown, and keep built-ins on the same registry contract so both paths converge. |
+| Acceptance Criteria | Import a compatible countdown in the browser without modifying or rebuilding the source; approving makes it available in Add widget; cancelling leaves the workspace unchanged; a second workspace can add it without a new upload. |
 | Timing and basis | `Foundation` |
 
 | Field | GAP-007 · Component contracts are not documented for combination |
@@ -169,9 +174,14 @@
 | Ideal State Reference | V-017 |
 | Current State Reference | CS section 12, M05, M08 |
 | Gap Description | The widget standard covers registration and data modes. There is no reference of reusable feeds and calculations with their inputs, outputs and units (for example, what a CVD widget would consume). The data query type supports only `candles`. |
+| Root Cause | Documentation grew around built-in widgets rather than reusable parts. |
+| User Impact | Developers reverse-engineer feeds and helpers from source before they can combine them. |
+| Architectural Impact | Medium: feed and calculation modules need stable, documented signatures. |
+| Required Capabilities | A component reference listing each reusable feed and calculation with inputs, outputs, units, time basis and example consumers. |
 | Dependencies | GAP-014 for feed contracts. |
 | Estimated Complexity | Medium |
-| Acceptance Criteria | A developer can trace trade fields, timestamps and output series for one calculation widget from the docs alone. |
+| Recommended Approach | Start with the trade and candle feeds and two calculations (VWAP, volume profile), document them from existing tests, then extend. |
+| Acceptance Criteria | A developer can trace trade fields, timestamps and the output series for one calculation widget from the documentation alone, and the example compiles. |
 | Timing and basis | `Foundation` |
 
 | Field | GAP-008 · No AI and MCP path |
@@ -179,9 +189,14 @@
 | Ideal State Reference | V-006, V-007, V-016, V-022 |
 | Current State Reference | CS E-018 |
 | Gap Description | No MCP server, tool descriptions, connection guide or import for agent output. |
+| Root Cause | Planned future capability; not started. |
+| User Impact | People who do not write code cannot create widgets or workspaces. |
+| Architectural Impact | High: an MCP server that exposes the widget contract and produces importable files. |
+| Required Capabilities | MCP tools for capability discovery and file generation, a connection guide, and the import path from GAP-006. |
 | Dependencies | GAP-006, GAP-009, GAP-015; open decision on a companion skill. |
 | Estimated Complexity | High |
-| Acceptance Criteria | The vision's "two messages, one timer" scenario completes and the file opens without the agent. |
+| Recommended Approach | Build after the file format exists, exposing the same rules developers use, so both routes share one contract. |
+| Acceptance Criteria | The vision's "two messages, one timer" scenario completes through an agent, and the resulting file opens without the agent. |
 | Timing and basis | `Evolution` |
 
 | Field | GAP-009 · No permission and isolation model |
@@ -189,20 +204,29 @@
 | Ideal State Reference | V-020; supports V-015 |
 | Current State Reference | CS section 04 (five live panels declare `data: none`), E-018 |
 | Gap Description | Built-in widgets run with full page access. Registry metadata does not list every network destination, so it cannot serve as a permission declaration. |
+| Root Cause | All widgets are trusted, first-party source today. |
+| User Impact | None today; becomes a safety risk once third-party widgets can be imported. |
 | Architectural Impact | High: execution boundary, storage partitioning, network mediation. |
+| Required Capabilities | Declared permissions per widget, a review screen, revocation, and enforcement at runtime. |
 | Dependencies | Decision on per-definition or per-instance permissions. |
 | Estimated Complexity | High |
-| Acceptance Criteria | Before a widget runs, the user sees requested access; revoking one grant stops that data while keeping others. |
+| Recommended Approach | Define the permission vocabulary from the vision's example table, then choose an isolation mechanism before any import ships. |
+| Acceptance Criteria | Before a widget runs, the user sees requested access; cancelling prevents it from running; revoking one grant stops that data while keeping others. |
 | Timing and basis | `Foundation` |
 
 | Field | GAP-010 · No widget linking |
 |---|---|
 | Ideal State Reference | V-019 |
 | Current State Reference | CS M09 |
-| Gap Description | Instances cannot pass a selection to chosen panels. |
+| Gap Description | Instances cannot pass a selection to chosen panels. Shared feeds deduplicate requests but are not user links. |
+| Root Cause | Not yet designed. |
+| User Impact | Users change the same setting in each panel by hand. |
+| Architectural Impact | Medium to high: instance addressing and a link model stored per workspace. |
+| Required Capabilities | Link creation and removal, a typed selection message, and persistence. |
 | Dependencies | Instance addressing; GAP-009 for what a link may carry. |
 | Estimated Complexity | Medium to high |
-| Acceptance Criteria | The vision's two-chart watchlist scenario, including unlinking. |
+| Recommended Approach | Start with one link type (instrument selection) between built-in panels. |
+| Acceptance Criteria | With two charts, linking the first to a watchlist and selecting another instrument changes only the first; after unlinking, neither responds. |
 | Timing and basis | `Evolution` |
 
 | Field | GAP-011 · Values cannot be checked in the app against their source records |
@@ -210,17 +234,29 @@
 | Ideal State Reference | V-008/c |
 | Current State Reference | CS section 10 |
 | Gap Description | No raw data view, export or per-value source detail. |
+| Root Cause | Not yet designed. |
+| User Impact | Researchers compare values with provider sites by hand. |
+| Architectural Impact | Medium: access to the records behind a displayed value. |
+| Required Capabilities | A source view or export for at least candles and fills. |
+| Dependencies | None. |
 | Estimated Complexity | Medium |
-| Acceptance Criteria | For one series a user can see the source records and window behind a displayed value. |
+| Recommended Approach | Add a per-series "show source records" view for the visible window. |
+| Acceptance Criteria | For one series a user can see the source records, provider, window and time basis behind a displayed value. |
 | Timing and basis | `Evolution`. Accuracy of today's values is an audit question (A07-009, A07-010). |
 
 | Field | GAP-012 · Open positions and PnL are not available |
 |---|---|
 | Ideal State Reference | V-011 |
-| Current State Reference | CS CAP-014, section 09 |
-| Gap Description | Only fill markers exist. |
+| Current State Reference | CS CAP-014, section 09, E-018 |
+| Gap Description | Only fill markers are shown. Provider position and PnL fields are parsed but not displayed. |
+| Root Cause | Markers were built first. |
+| User Impact | Traders track positions and PnL elsewhere. |
+| Architectural Impact | Medium per provider: new panels or chart layers on existing account modules. |
+| Required Capabilities | Open-position and PnL views with source, time basis and limits. |
+| Dependencies | GAP-010 for wallet linking in the vision's scenario (optional). |
 | Estimated Complexity | Medium per provider |
-| Acceptance Criteria | For a public Hyperliquid address, a panel shows open positions and a PnL series with source and limits. |
+| Recommended Approach | Start with Hyperliquid open positions, reusing the existing account module. |
+| Acceptance Criteria | For a public Hyperliquid address, a panel shows open positions and a PnL series, names the source and limits, and switching the address never shows the old account's values. |
 | Timing and basis | `Evolution` |
 
 | Field | GAP-013 · Full self-hosting depends on an external history host |
@@ -228,7 +264,13 @@
 | Ideal State Reference | V-013 |
 | Current State Reference | CS CAP-020, section 15 |
 | Gap Description | Stored liquidation history is read from a recording host inherited from 0xDeck. The backend can record locally, but the default build points to that host and the self-hosting path is not documented end to end. |
+| Root Cause | Inherited from the 0xDeck setup. |
+| User Impact | A self-hoster gets live liquidations but no history unless they find and run the recorder. |
+| Architectural Impact | Low to medium: configuration of the history source. |
+| Required Capabilities | A documented, configurable history source and a self-hosting guide. |
+| Dependencies | None. |
 | Estimated Complexity | Low (documentation) to medium (configuration) |
+| Recommended Approach | Document the dependency before the announcement; make the source configurable later. |
 | Acceptance Criteria | A self-hoster can follow one guide to run the app with or without the history service and knows what is missing without it. |
 | Timing and basis | `Pre-Launch Improvement` for documenting the dependency; details referred to the audit |
 
@@ -237,9 +279,14 @@
 | Ideal State Reference | V-014 |
 | Current State Reference | CS M04, section 08 |
 | Gap Description | Each venue has its own modules for transport, symbols, ticks and history. Instruments are fixed to BTC. |
+| Root Cause | Venues were added one at a time. |
+| User Impact | New venues and assets take core changes, so coverage grows slowly. |
 | Architectural Impact | High: shared market model across panels. |
+| Required Capabilities | A connector interface that declares instruments, market types and feeds; panels that offer only supported choices. |
+| Dependencies | None; enables GAP-007 and new venues. |
 | Estimated Complexity | High |
-| Acceptance Criteria | Adding a venue requires one connector that declares its instruments and feeds, and existing panels offer only its supported choices. |
+| Recommended Approach | Extract the interface from the Binance and Hyperliquid modules, then port one more venue as proof. |
+| Acceptance Criteria | Adding a venue requires one connector that declares its instruments and feeds, and existing panels offer only its supported choices without other code changes. |
 | Timing and basis | `Foundation` |
 
 | Field | GAP-015 · No single-workspace export or preset format |
@@ -247,17 +294,29 @@
 | Ideal State Reference | V-021; supports V-005, V-022 |
 | Current State Reference | CS CAP-010 |
 | Gap Description | The only transfer is a full backup containing notes and addresses. |
+| Root Cause | Backup was designed for personal recovery. |
+| User Impact | Sharing a layout would leak personal data and other workspaces. |
+| Architectural Impact | Medium: a workspace file schema separating shareable from personal fields. |
+| Required Capabilities | Export and import of one workspace without personal data. |
+| Dependencies | None; enables presets (GAP-005) and agent-made workspaces (GAP-008). |
 | Estimated Complexity | Medium |
-| Acceptance Criteria | Export one workspace; the file omits notes, addresses and other workspaces; importing it recreates layout and settings. |
+| Recommended Approach | Define which stored fields are personal, then export the rest per workspace. |
+| Acceptance Criteria | Export one workspace; the file omits notes, addresses and other workspaces; importing it in a clean profile recreates the layout and settings. |
 | Timing and basis | `Evolution` |
 
 | Field | GAP-016 · Chart extensions are source-only |
 |---|---|
 | Ideal State Reference | V-023 |
-| Current State Reference | CS M06, M07, section 09 |
-| Gap Description | Indicators and tools follow a strong standard but live inside the chart panel and `src/market/`. Calculation and presentation are not separately pluggable. |
+| Current State Reference | CS M06, M07, M10, section 09 |
+| Gap Description | Indicators and tools follow a strong standard but live inside the chart panel and `src/market/`. Adding one changes shared chart code (M06, M07). Calculation and presentation are not separately pluggable. |
+| Root Cause | Chart objects were built as first-party features under one standard. |
+| User Impact | Only contributors who change the chart code can add an indicator, drawing tool, overlay or data layer. |
+| Architectural Impact | High: an extension interface for calculation, presentation (pane or overlay), settings and persistence inside the chart. |
+| Required Capabilities | A chart extension contract covering the four extension types, with registration outside the chart panel. |
 | Dependencies | GAP-006, GAP-009; open decision on a common extension format. |
 | Estimated Complexity | High |
+| Recommended Approach | Define the contract from the existing chart object standard, then move one built-in indicator onto it to prove parity before opening it to files. |
+| Acceptance Criteria | A developer adds a CVD indicator as an extension without editing `BtcPerpetualChartPanel.tsx` or shared modules in `src/market/`. It appears in the Indicators menu, renders in a pane that shares the time axis, its settings persist per panel and survive reload, and the same calculation can render as an overlay by configuration. Proof: the diff touches only the new extension files, plus a browser check and unit tests for the calculation. |
 | Timing and basis | `Evolution` |
 
 ## 03 Functional Gaps
@@ -295,7 +354,7 @@
 | M05 · Data type | Input → processing → views | Query type supports `candles` only (GAP-007) |
 | M06 · Indicator | Calculation → display → settings → persistence | All in source under the standard (GAP-016) |
 | M07 · Drawing | Geometry → interaction → controls → storage | Shared modules, source only (GAP-016) |
-| M10 · Core independence | Documented entry → loading → use | Ends at the source registry (GAP-006) |
+| M10 · Core independence | Documented entry → loading → use | Partly possible: widgets need no core change but a registry edit and rebuild; indicators and tools change chart code; no runtime loading (GAP-006, GAP-016) |
 
 ## 07 Data Infrastructure Gaps
 
@@ -444,4 +503,11 @@ No cycles found. The smallest independent foundation items are the permission de
 - [x] Launch issues, future ideas and open decisions are separate.
 - [x] Shared record sanitized; sensitive items referred to the private audit record.
 
-**Handoff** — Comparison complete for this pass · 2027-01-01 03:00 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
+**Handoff** — Comparison complete for this pass · revision 2, 2027-01-01 02:50 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
+
+## Revision history
+
+| Revision | UTC | Change |
+|---|---|---|
+| 1 | 2027-01-01 02:31–02:34 | First record, committed 02:34:25 |
+| 2 | 2027-01-01 02:46–02:50 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |

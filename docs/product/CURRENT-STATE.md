@@ -4,13 +4,13 @@
 
 > What does this version do, how does it work and what evidence supports each claim?
 
-**Status: interim, scope of this pass complete.** This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
+**Status: interim, scope of this pass complete · revision 2.** Revision 2 (2027-01-01 02:50 UTC) corrects timestamps, evidence states, M10 and the Playwright viewport description after an independent review; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Assessment | CS-20270101-01 · 2027-01-01, 02:20–02:45 UTC · prepared by an AI agent for the project owner |
+| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:50 UTC · prepared by an AI agent for the project owner |
 | Authority | Owner instruction of 2027-01-01: document the current state and gap analysis for candidate `7ec3886`. Install, build, tests, Playwright and local preview allowed in an isolated environment. Live site observation only. No application changes. Public documents only on GitHub; sensitive findings stay in the private audit record. |
 | Source | [0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` · `main` (merge of PR #312, 2027-01-01T02:06:26Z) · no local changes |
 | Vision | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) at the same revision · all sections |
@@ -20,8 +20,8 @@
 | Target | Identity | Conditions | Evidence and boundary |
 |---|---|---|---|
 | Source | `7ec3886` | Repository files listed in sections 04–13 | E-001 |
-| Local build | `npm ci` and `npm run build` at `7ec3886` | Linux container, Node.js 22.24.0 and 24.24.0, Python 3.13.18 | E-004 to E-009, E-014, E-015 |
-| Browser | [0xviz.github.io](https://0xviz.github.io/) | Chromium-based cloud browser, UTC time zone, 1440 × 813, fresh site storage, 2027-01-01 02:23–02:27 UTC | E-010 to E-013. One network location only. |
+| Local build | `npm ci` and `npm run build` at `7ec3886` | Linux container running as root, Node.js 22.24.0 and 24.24.0, Python 3.13.18 and 3.12.3 | E-004 to E-009, E-014, E-015 |
+| Browser | [0xviz.github.io](https://0xviz.github.io/) | Chromium-based cloud browser shared by this project's sessions, UTC time zone, 1440 × 813 window, 2027-01-01 02:22–02:26 UTC. The browser's earlier site storage for 0xviz.github.io was not inspected, so an empty first-visit profile is not confirmed. | E-010 to E-013. One network location only. |
 | Published revision | Pages run [53073512100](https://github.com/0xViz/0xviz.github.io/actions/runs/53073512100) | Live verification step passed at 02:07:22 UTC | E-003, E-013 |
 | Providers | Binance USD-M, Hyperliquid, Lighter, Polymarket, Outfox, Outcome | Direct browser reads, default `direct` mode | E-010 to E-012. Availability can depend on the visitor's network. |
 | GitHub records | Repository settings visible to the assessor, workflow runs, PRs #308–#312 | Read 2027-01-01 02:21–02:24 UTC | E-002, E-003, E-017 |
@@ -30,24 +30,24 @@
 
 | Evidence | Claim | Target, conditions and UTC | Source or reproduction | Observed result and limit |
 |---|---|---|---|---|
-| E-001 | Source structure and documented behavior | `7ec3886`, 02:20–02:45 | Files linked in each section | Establishes structure and intent, not runtime behavior. |
+| E-001 | Source structure and documented behavior | `7ec3886`, 02:20–02:34, rechecked 02:46–02:50 | Files linked in each section | Establishes structure and intent, not runtime behavior. |
 | E-002 | CI passed on the candidate | PR checks, push of `7ec3886`, 02:06 | [Actions history](https://github.com/0xViz/0xviz.github.io/actions/workflows/pr-checks.yml) | Success. The workflow runs build, lint, unit, deploy-script and backend tests. It runs no Playwright. |
 | E-003 | The candidate is published | Pages run 53073512100, 02:07:22 | [Run](https://github.com/0xViz/0xviz.github.io/actions/runs/53073512100) | "Live production deployment verified … 2 generated asset(s) match this build." Valid at that time. |
-| E-004 | Clean install, build and lint | Local, Node 22.24.0, 02:21–02:22 | `npm ci`, `npm run build`, `npm run lint` | All exit 0. `npm ci` reports 0 vulnerabilities. Build warns that one JavaScript chunk is 1.55 MB (468 kB gzip). |
-| E-005 | Unit tests pass | Local, Node 22.24.0, 02:22 | `test:market`, `test:ui`, `test:navigation`, `test:liquidations` | 1,989 + 295 + 56 + 77 = 2,417 tests, 0 failures. Every unit test file in the repository belongs to one of these scripts. |
-| E-006 | Same on the CI Node version | Local, Node 24.24.0, 02:25 | `test:market`, `test:ui`, `test:navigation` | 1,989 + 295 + 56, 0 failures. |
-| E-007 | Backend tests pass | Local, Python 3.13.18 (CI uses 3.12), 02:23 | `python -m unittest discover -s tests` in `backend/` | 299 tests OK. Requirements are lower-bound only, so installed versions can differ from CI. |
-| E-008 | Deployment script fixture passes | Local, Node 24, non-root user, 02:24 | `npm run test:deploy` | 198 passed, 0 failed. As root, 2 checks fail because a read-only directory cannot block root. This is an environment effect. CI runs as a normal user and passed. |
-| E-009 | Browser test suite | Local, 02:24 | `npx playwright install chromium` | `NOT RUN`. The environment blocks the browser download. No e2e result exists for this candidate locally or in CI. |
-| E-010 | First load of the published site | Live, 02:23 | Open the site with empty storage | Workspace 1 opens with Perp Chart and Notes. The chart shows "Could not load data · Binance could not be reached" and retries. After switching the chart to `HL`, Hyperliquid candles load and the screen-reader summary reports the last price. The Binance cause was not identified. |
-| E-011 | Add widget lists the registry | Live, 02:23 | Open **Add widget** | 13 entries matching the registry in the same order. |
-| E-012 | BTC 15m Watchlist | Live, 02:24–02:25 | Add the panel and wait about 15 seconds | Outfox (two series) and Outcome rows show prices, volume, target and trend. Polymarket and Lighter rows stay at "–" (Lighter shows a target only). Cause not identified. |
-| E-013 | Live assets match the local build | Live, 02:26 | Request the hashed stylesheet name produced by the local build | The site serves `index-DUQFBvNx.css`, the same content-hashed file as the local build. |
-| E-014 | Local preview serves the build | Local, 02:26 | `vite preview` on a local port, HTTP requests only | Index and both assets return 200. No browser interaction was possible. |
-| E-015 | The widget starter compiles | Local scratch copy, discarded, 02:28 | Follow [templates/widget](../../templates/widget/README.md) steps 1–4, then build, lint and `test:ui` | Build, lint and 295 UI tests pass. One new file and 14 added lines in the registry. Runtime behavior `UNVERIFIED`. |
-| E-016 | Runtime dependency licenses | `package-lock.json`, 02:30 | Count licenses of non-dev packages | MIT 414, ISC 18, MPL-2.0 24 (build tooling), Apache-2.0 9, OFL-1.1 9 (fonts), BSD 10, other 6. Legal review belongs to audit area A10. |
-| E-017 | Repository presentation | GitHub API, 02:21 | Repository metadata and community profile | Public, MIT, homepage set, 0 open issues, Discussions off, private vulnerability reporting on. Community profile lists README, license, contributing guide and PR template; no code of conduct. Description: "Browser-first, open-source workspace for live BTC charts and crypto market data." |
-| E-018 | Search for vision features | `src/` and `backend/` at `7ec3886`, 02:29 | Case-insensitive search for MCP, dynamic `import(`, widget file loading, panel links, broadcast channels and permission declarations | No matches, except file inputs for backup restore and Notes. Supports the absence claims in sections 03 and 07 within that boundary. |
+| E-004 | Clean install, build and lint | Local, Node 22.24.0, 02:21:10–02:22:14; repeated on Node 24.24.0 in a clean worktree, 02:46:08–02:46:31 | `npm ci`, `npm run build`, `npm run lint` | All exit 0 on both versions, with identical `dist/index.html` (SHA-256 `780e8e09…`). `npm ci` reports 0 vulnerabilities. Build warns that one JavaScript chunk is 1.55 MB (468 kB gzip). |
+| E-005 | Unit tests pass | Local, Node 22.24.0, 02:22:14–02:22:30 | `test:market`, `test:ui`, `test:navigation`, `test:liquidations` | 1,989 + 295 + 56 + 77 = 2,417 tests, 0 failures. Every unit test file in the repository belongs to one of these scripts. |
+| E-006 | Same on the CI Node version | Local, Node 24.24.0, 02:25:11–02:25:27 | `test:market`, `test:ui`, `test:navigation` | 1,989 + 295 + 56, 0 failures. |
+| E-007 | Backend tests pass | Local, Python 3.13.18 at 02:23:45–02:23:49; Python 3.12.3 (the CI version) at 02:47:23–02:47:27 | `python -m unittest discover -s tests` in `backend/` | 299 tests OK on both. Requirements are lower-bound only, so installed versions can differ from CI (this run resolved fastapi 0.170.9, duckdb 2.0.1). |
+| E-008 | Deployment script fixture passes | Local, Node 24, non-root user, 02:24:52–02:25:08 (root run 02:24:00–02:24:27) | `npm run test:deploy` | 198 passed, 0 failed. As root, 2 checks fail because a read-only directory cannot block root. This is an environment effect. CI runs as a normal user and passed. |
+| E-009 | Browser test suite | Local, 02:24:28–02:24:31 | `npx playwright install chromium` | `NOT RUN`. The environment blocks the browser download. No e2e result exists for this candidate locally or in CI. |
+| E-010 | First load of the published site | Live, 02:22:33–02:22:47 | Open the site in the project's cloud browser | Workspace 1 opens with Perp Chart and Notes with sample text, which matches the defaults in source; earlier storage in that browser was not ruled out. The chart shows "Could not load data · Binance could not be reached" and retries. After switching the chart to `HL`, Hyperliquid candles load and the screen-reader summary reports the last price. The Binance cause was not identified. |
+| E-011 | Add widget lists the registry | Live, 02:22:56 | Open **Add widget** | 13 entries matching the registry in the same order. |
+| E-012 | BTC 15m Watchlist | Live, 02:23:05–02:23:19 | Add the panel and wait about 14 seconds | Outfox (two series) and Outcome rows show prices, volume, target and trend. Polymarket and Lighter rows stay at "–" (Lighter shows a target only). Cause not identified. |
+| E-013 | The live site serves the local build's stylesheet name | Live, 02:25:52 | Request the content-hashed stylesheet name produced by the local build | The site serves `index-DUQFBvNx.css`. Vite derives the name from the content, which supports E-003, but the bytes and the JavaScript asset were not compared in this pass. |
+| E-014 | Local preview serves the build | Local, 02:25:46 | `vite preview` on a local port, HTTP requests only | Index and both assets return 200. No browser interaction was possible. |
+| E-015 | The widget starter compiles | Local scratch copy, discarded, 02:26:47 | Follow [templates/widget](../../templates/widget/README.md) steps 1–4, then build, lint and `test:ui` | Build, lint and 295 UI tests pass. One new file and 14 added lines in the registry. Runtime behavior `UNVERIFIED`. |
+| E-016 | Runtime dependency licenses | `package-lock.json`, re-run with timestamp 02:46:37 | Count licenses of non-dev packages | MIT 414, ISC 18, MPL-2.0 24 (build tooling), Apache-2.0 9, OFL-1.1 9 (fonts), BSD 10, other 6. Legal review belongs to audit area A10. |
+| E-017 | Repository presentation | GitHub API, 02:21–02:22 | Repository metadata and community profile | Public, MIT, homepage set, 0 open issues, Discussions off, private vulnerability reporting on. Community profile lists README, license, contributing guide and PR template; no code of conduct. Description: "Browser-first, open-source workspace for live BTC charts and crypto market data." |
+| E-018 | Search for vision features | `src/` and `backend/app/` at `7ec3886`, re-run with timestamp 02:46:37; positions and PnL search 02:47:01 | Case-insensitive search for MCP, dynamic `import(`, widget file loading, panel links, broadcast channels and permission declarations; separately for position and PnL field names | No matches, except file inputs for backup restore and Notes, and one comment stating that no trading permission is involved. Position and PnL fields are parsed in the Lighter and Hyperliquid account modules but no component displays them. Supports the absence claims in sections 03 and 07 within that boundary. |
 
 ## 02 Product Overview
 
@@ -64,7 +64,7 @@ Verification states follow the [method](templates/02-CURRENT-STATE.md#evidence).
 | ID | Task and outcome | Entry point | Record | State |
 |---|---|---|---|---|
 | CAP-001 | Open the app without install, account or wallet | [0xviz.github.io](https://0xviz.github.io/) | E-003, E-010 | `VERIFIED` (one network) |
-| CAP-002 | First workspace opens with Perp Chart and Notes | [`DEFAULT_ACTIVE_PANELS`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/panels.ts#L41) | E-001, E-010 | `VERIFIED` |
+| CAP-002 | First workspace opens with Perp Chart and Notes | [`DEFAULT_ACTIVE_PANELS`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/panels.ts#L41) | E-001, E-010 | Source `VERIFIED`; browser observation consistent, empty-profile first visit `UNVERIFIED` |
 | CAP-003 | Add any of 13 built-in widgets from **Add widget** | [Registry](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/widgets/registry/definitions.tsx#L21-L268) | E-001, E-011 | `VERIFIED` (menu); opening each widget `UNVERIFIED` except CAP-011/b and CAP-016 |
 | CAP-004 | Add several instances with separate IDs, settings and positions | [`panels.ts`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/panels.ts), [`clonePanel.ts`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/lib/clonePanel.ts) | E-001, E-005 | Unit `VERIFIED`; browser `UNVERIFIED` |
 | CAP-005 | Drag, resize, overlap, keyboard arrange, fill a screen, reopen a closed panel | [`App.tsx`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/App.tsx), `src/lib/{arrangePanel,fillScreen,placePanel,closedPanels,panelStack}.ts` | E-001, E-005 | Unit `VERIFIED`; browser `UNVERIFIED` |
@@ -86,7 +86,7 @@ Verification states follow the [method](templates/02-CURRENT-STATE.md#evidence).
 | CAP-020 | Stored Binance liquidation history from a separate recording host; new events from Binance directly | [`liquidationsSource.ts`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/market/liquidationsSource.ts) | E-001 | `UNVERIFIED` (host availability and coverage not checked) |
 | CAP-021 | Optional FastAPI relay and API (`VITE_MARKET_DATA_SOURCE=relay`) | [`backend/README.md`](../../backend/README.md) | E-007 | Backend unit `VERIFIED`; relay end to end `NOT_INSPECTED` |
 | CAP-022 | Add a widget in source from the starter template | [templates/widget](../../templates/widget/README.md) | E-015 | Build-level `VERIFIED`; browser `UNVERIFIED` |
-| CAP-023 | Clone, install, build, lint and test locally | [CONTRIBUTING](../../CONTRIBUTING.md#set-up) | E-004 to E-008 | `VERIFIED` except Playwright (E-009) |
+| CAP-023 | Run the commands of the PR checks locally: install, build, lint, unit, deploy-fixture and backend tests | [CONTRIBUTING](../../CONTRIBUTING.md#automated-checks) | E-004 to E-008 | `VERIFIED` on Node 24 and Python 3.12. Browser tests are a separate targeted check and were `NOT RUN` (E-009). |
 | CAP-024 | CI checks and Pages deployment with live verification | [`pr-checks.yml`](../../.github/workflows/pr-checks.yml), [`pages.yml`](../../.github/workflows/pages.yml) | E-002, E-003 | `VERIFIED` |
 | CAP-025 | Contributor and agent guidance: AGENTS.md, documentation index, templates, audit package | [AGENTS.md](../../AGENTS.md), [docs/README.md](../README.md) | E-001 | Present. The independent handoff rehearsal (A14-008) is `NOT_INSPECTED`. |
 | CAP-026 | Hidden chart summary for screen readers | [`ChartTextSummary.tsx`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/src/ChartTextSummary.tsx) | E-010 | `VERIFIED` for the summary text; wider accessibility `NOT_INSPECTED` |
@@ -146,7 +146,7 @@ Five live panels declare `data: { kind: 'none' }`. The [widget standard](../WIDG
 
 | Scenario | Before and after | State owner | CAP and evidence |
 |---|---|---|---|
-| First and return visits | Empty storage → Workspace 1 with Perp Chart and Notes; saved state restores on load | Browser profile | CAP-002 (E-010); return visit `UNVERIFIED` in browser |
+| First and return visits | Empty storage → Workspace 1 with Perp Chart and Notes (source); saved state restores on load | Browser profile | CAP-002 (source; E-010 consistent); empty-profile and return visits `UNVERIFIED` in browser |
 | Panel layout | Add in the first free place, drag, resize, overlap, keyboard arrange with **Done**/**Cancel**, fill screen, reopen | Workspace (lg layout always; md/sm once arranged) | CAP-005, unit tests |
 | Screen and appearance | Nine screens per tab; theme global | Tab (`sessionStorage`) and browser | CAP-007, CAP-008 |
 | Workspace management | Unlimited workspaces; delete keeps data for restore; last workspace cannot be deleted | Browser envelope `0xdeck-workspace` | CAP-006, unit tests |
@@ -175,7 +175,7 @@ Five live panels declare `data: { kind: 'none' }`. The [widget standard](../WIDG
 
 | ID | Change | Basis | Boundary | Evidence |
 |---|---|---|---|---|
-| M01 | Add a widget | Actual scratch change (E-015) | One new component + one registry entry; build required | Build, lint, unit `VERIFIED`; menu and instances predicted |
+| M01 | Add a widget | Actual scratch change (E-015) | Boundary: registry. One new component file and one entry in the shared registry file; no shell or core change; rebuild required | Build, lint, unit `VERIFIED`; menu and instances predicted |
 | M02 | Modify a widget | Source inspection | Per-panel keys shaped `{ [panelId]: record }`; a new setting must follow the clone and theme-color conventions | AGENTS.md persistence rules; prediction |
 | M03 | Remove a widget type | Source inspection | Stored instance IDs of a removed type remain in storage; behavior on load not traced | `UNVERIFIED` |
 | M04 | Connect an exchange | Source inspection | Provider-specific modules for transport, symbols, tick size and history limits (`marketExchange.ts`, `*Direct.ts`); no connector contract | Prediction: core market code changes |
@@ -184,7 +184,7 @@ Five live panels declare `data: { kind: 'none' }`. The [widget standard](../WIDG
 | M07 | Add a drawing tool | Source inspection + standard | Shared hit testing, selection, color and stroke controls; tool-specific instances and storage key | Prediction |
 | M08 | Reuse a component | Source inspection | Pure helpers in `src/lib/` and `src/market/` are reusable; StatTrendLine is shared by Stat Card and Odds | Example in AGENTS.md |
 | M09 | Link widgets | Search (E-018) | No link mechanism; shared feeds are deduplication, not user links | `Missing` within search boundary |
-| M10 | Extend without core changes | Search (E-018) | Extension ends at the source registry; every extension needs a rebuild and deployment | `Missing` within search boundary |
+| M10 | Extend without core changes | Actual change (E-015) + source inspection + search (E-018) | Partly possible. A widget extends the app without shell or core changes, through one registry edit (M01). Indicators and drawing tools need changes in the chart panel and shared market modules (M06, M07). Every extension needs a source checkout, rebuild and redeployment; no runtime loading exists. | Widget path `VERIFIED` at build level; runtime path absent within the E-018 search boundary |
 
 ## 08 Data Infrastructure
 
@@ -200,7 +200,7 @@ Five live panels declare `data: { kind: 'none' }`. The [widget standard](../WIDG
 
 ## 09 Chart Ecosystem
 
-Perp Chart offers 12 indicator rows, Rolling VWAP instances and four drawing tools (CAP-012, CAP-013). The [chart object standard](../CHART-OBJECT-STANDARD.md) defines capability parity, shared controls, persistence and redraw rules; its known-gap table lists one historical item (P1 at `6544e96`) for re-verification. Account markers use the chart's own wallet, independent of the candle venue. Fills are the only account data type; open positions and PnL are not implemented (search of `src/market/`, E-018 boundary). Marker accuracy against public fills needs audit control A07-010.
+Perp Chart offers 12 indicator rows, Rolling VWAP instances and four drawing tools (CAP-012, CAP-013). The [chart object standard](../CHART-OBJECT-STANDARD.md) defines capability parity, shared controls, persistence and redraw rules; its known-gap table lists one historical item (P1 at `6544e96`) for re-verification. Account markers use the chart's own wallet, independent of the candle venue. Fills are the only account data type shown. Provider position and PnL fields are parsed in the account modules, but no component displays open positions or PnL (E-018). Marker accuracy against public fills needs audit control A07-010.
 
 ## 10 Open Data
 
@@ -227,8 +227,8 @@ The backup file contains every `0xdeck-*` key, including notes and addresses. A 
 
 | Path | Starting document and prerequisites | Steps and first obstacle | CAP, result and evidence |
 |---|---|---|---|
-| Clean install and build | CONTRIBUTING · Node.js 24, Git | `npm ci`, `npm run build`: no obstacle; large-chunk warning | CAP-023 · E-004 |
-| Unit and backend tests | CONTRIBUTING · Python 3.12 | All pass; deploy fixture expects a non-root user | CAP-023 · E-005 to E-008 |
+| Clean install and build | CONTRIBUTING · Node.js 24, Git | `npm ci`, `npm run build`: no obstacle on Node 22 or 24; large-chunk warning | CAP-023 · E-004 |
+| Unit and backend tests | CONTRIBUTING · Python 3.12 | All pass on Python 3.12 and 3.13; deploy fixture expects a non-root user | CAP-023 · E-005 to E-008 |
 | First browser use | CONTRIBUTING · port 57341, network | Not exercised in a browser in this pass | E-014 |
 | First widget | templates/widget | Steps 1–4 compile without extra changes | CAP-022 · E-015 |
 | Browser tests | CONTRIBUTING · `npx playwright install chromium` | Needs a browser download; CI does not run the suite | E-009 |
@@ -262,7 +262,7 @@ The independent rehearsal with only the repository URL and "Pick up the next roa
 | Lightweight Charts 5.2, React 19, Vite 8 | Rendering and build | One 1.55 MB JavaScript chunk | Longer first load on slow networks (not measured) | E-004 |
 | Browser storage | All persistence | Quota and private modes not tested | Save warning shown on failure (source) | E-001 |
 
-Supported browsers and devices are not documented. Automation targets desktop Chromium at 1440 × 900 only. This assessment used one cloud browser, no local interactive preview and no Playwright.
+Supported browsers and devices are not documented. The Playwright configuration has one project, desktop Chromium, with a default viewport of 1440 × 900. 24 of the 64 spec files set other sizes, from 375 × 700 up to 1800 × 700, including 375, 600 and 900 px widths for the header and narrow layouts, and one spec uses a device scale factor of 2. No Firefox, WebKit, touch or mobile-device emulation is configured. This assessment used one cloud browser, no local interactive preview and no Playwright.
 
 ## 16 Current State Summary
 
@@ -270,19 +270,19 @@ Supported browsers and devices are not documented. Automation targets desktop Ch
 
 | Question | Answer and evidence |
 |---|---|
-| What works today? | Fully verified: CAP-001, CAP-002, CAP-011/b, CAP-023, CAP-024, CAP-026. Partly: CAP-003 (menu), CAP-016 (three series), CAP-022 (build). |
+| What works today? | Fully verified: CAP-001, CAP-011/b, CAP-023, CAP-024, CAP-026. Partly: CAP-002 (source), CAP-003 (menu), CAP-016 (three series), CAP-022 (build). |
 | How do the parts interact? | Registry → shell → panel instances → `0xdeck-*` storage; providers read directly by the browser (sections 06 and 08). |
 | What can change independently? | A new widget in source (M01); pure helpers (M08). |
-| What touches shared services or core? | New exchanges, data types, indicators and tools (M04–M07); any runtime extension (M10). |
-| Which claims are verified? | 6 rows fully `VERIFIED` and 3 partly; 14 rest on unit tests with browser behavior `UNVERIFIED` (counts below). |
+| What touches shared services or core? | New exchanges, data types, indicators and tools (M04–M07). A runtime extension path does not exist (M10). |
+| Which claims are verified? | 5 rows fully `VERIFIED` and 4 partly; 14 rest on unit tests with browser behavior `UNVERIFIED` (counts below). |
 | What remains open? | Browser-level checks of CAP-004 to CAP-015 and CAP-017 to CAP-019; provider availability by region; liquidation host coverage; marker accuracy; handoff rehearsal. |
 
 Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 
 | State by row | Rows | IDs |
 |---|---|---|
-| `VERIFIED` | 6 | CAP-001, CAP-002, CAP-011/b, CAP-023, CAP-024, CAP-026 |
-| Partly `VERIFIED`, rest `UNVERIFIED` | 3 | CAP-003, CAP-016, CAP-022 |
+| `VERIFIED` | 5 | CAP-001, CAP-011/b, CAP-023, CAP-024, CAP-026 |
+| Partly `VERIFIED`, rest `UNVERIFIED` | 4 | CAP-002, CAP-003, CAP-016, CAP-022 |
 | Unit tests pass, browser `UNVERIFIED` | 14 | CAP-004 to CAP-010, CAP-012 to CAP-015, CAP-017 to CAP-019 |
 | `UNVERIFIED` | 2 | CAP-011/a, CAP-020 |
 | `NOT_INSPECTED` (end to end) | 2 | CAP-021, CAP-025 |
@@ -299,8 +299,15 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 
 | Field | Record |
 |---|---|
-| Status and version | Interim, scope complete · CS-20270101-01 · 2027-01-01 02:45 UTC · `7ec3886` |
+| Status and version | Interim, scope complete · CS-20270101-01 revision 2 · 2027-01-01 02:50 UTC · `7ec3886` |
 | References | Vision at `7ec3886`, sections 03–11, evidence E-001 to E-018 |
 | Comparable targets | Source and unit results for all CAPs; live results for CAP-001/002/003/011/016 under one network |
 | Open items | Browser-level behavior (needs a machine with Playwright browsers or a manual preview); provider reachability from other regions; liquidation host coverage; A14-008 rehearsal |
 | First step | [GAP-ANALYSIS.md](GAP-ANALYSIS.md), then audit scoping for the `UNVERIFIED` rows |
+
+## Revision history
+
+| Revision | UTC | Change |
+|---|---|---|
+| 1 | 2027-01-01 02:20–02:34 | First record, committed 02:34:25 |
+| 2 | 2027-01-01 02:46–02:50 | After an independent review: (1) evidence and record times corrected to the observed times; the earlier 02:45 and 03:00 end times were later than the commit. (2) CAP-002 lowered to source-verified because the cloud browser's earlier storage was not ruled out; E-013 reworded to what was compared; CAP-023 renamed to the PR-check commands and re-run on Node 24 and Python 3.12. (3) M10 corrected from "Missing" to "partly possible": widgets extend through the registry without core changes, other extensions need chart or market code, all need a rebuild. (4) Playwright viewport description corrected. E-016 and E-018 re-run with timestamps. |
