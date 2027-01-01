@@ -36,7 +36,7 @@ For contributors, the [registry](../src/widgets/registry/definitions.tsx) descri
 
 - **Access.** Open the browser app without a 0xViz account or a connected wallet. Live prices depend on the relevant external providers. The default chart path works without installing the optional local backend.
 - **Source.** Perp Chart offers Binance USD-M and Hyperliquid BTC perpetual candles. Check each series separately. For example, Aggregated Liquidations uses Binance data even on a Hyperliquid chart. [Perp Chart details](../README.md#perp-chart-widget)
-- **Public addresses.** To see Entry and Close markers, choose a public Hyperliquid or Lighter address under **Chart settings → Wallet** and enable **Indicators → Position Markers**. A sample address may already be selected. The markers describe the selected account’s trades. Entering the address gives you read-only access to public data.
+- **Public addresses.** To see an account’s trades on the chart, choose a public Hyperliquid or Lighter address under **Chart settings → Wallet** and enable **Indicators → Position Markers**. A sample address may already be selected. Each arrow shows whether the selected account bought or sold. It does not say whether a trade opened or closed a position. Entering the address gives you read-only access to public data.
 - **Ownership.** Workspaces, drawings, settings and notes stay in this browser. Moving to another device requires a backup. Restoring replaces the target browser’s saved data. Backups may include notes and wallet addresses, so keep them private. [Backup guide](USAGE.md#keep-your-work-safe)
 
 ## How to describe the direction

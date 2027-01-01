@@ -63,6 +63,8 @@ Only a public address is needed. The app reads trades without signing orders. Ke
 
 ### Check the source
 
+**Live data delayed** at the top of Perp Chart means that no new candle data has arrived for 45 seconds or longer. The message says how long ago the last live update came, so do not read the price as current. It goes away when new data arrives; a new connection alone does not remove it.
+
 Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter is available for wallet markers and **Stat Card** prices. **Stat Card** also supports Binance and Hyperliquid and shows the 24-hour change and a one-hour trend.
 
 **Aggregated Liquidations** uses Binance data on either candle exchange. Historical liquidations depend on a separate recording service. Check coverage notices before interpreting a gap. See [chart sources and limits](../README.md#perp-chart-widget).
@@ -76,7 +78,7 @@ Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choo
 | BTC 15m Watchlist | Compare Polymarket, Lighter, Hyperliquid Outfox and Outcome. Up and Down use the midpoint. A spread above 20¢ hides the midpoint. Cost is the combined price of both sides before fees. Vol counts contracts. |
 | BTC 15m Odds | Choose one market to see both sides in cents and the time left. On Polymarket the card can show the last trade while the spread is wide, so it can differ from the watchlist. |
 | BTC 15m Up vs Down | Compare the split between Up and Down across the open markets. |
-| BTC 15m Cheapest Pair | Compares offers across Polymarket, Lighter and Outfox · Chainlink only. Other series use different reference prices. The comparison excludes fees and flags a possible delay during the first three seconds below 100¢. |
+| BTC 15m Cheapest Pair | Compares offers across Polymarket, Lighter and Outfox · Chainlink only. Other series use different reference prices. A market whose target is not known yet is left out. The comparison excludes fees and flags a possible delay during the first three seconds below 100¢. |
 | BTC 15m Orderbook | Choose a market and side, then enter a contract count to estimate the average price from the visible book before fees. This action places no order. |
 
 ### Compare the two price views
@@ -98,4 +100,4 @@ Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choo
 
 ## All shortcuts
 
-Open **About → Shortcuts** at the bottom right. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
+Open **About → Shortcuts** at the bottom right. **About → Credits** lists third-party notices, and **About → Licenses** opens the third-party licenses of the published site. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).

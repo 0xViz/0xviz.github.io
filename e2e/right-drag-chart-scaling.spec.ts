@@ -69,7 +69,9 @@ function viewportSeed(options: {
     autoScale: options.autoScale,
     priceRange: options.priceRange,
     scaleMargins: { top: 0.1, bottom: 0.1 },
-    rightOffset: 8,
+    // Bars 100-200 of 300: the right edge sits 99 bars before the newest candle,
+    // a window scrolled into history, so the app restores this time range.
+    rightOffset: -99,
   }
 }
 

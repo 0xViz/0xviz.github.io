@@ -14,6 +14,7 @@ import {
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ChartTextSummary } from '@/ChartTextSummary'
+import { LiveCandleDelayNotice } from '@/LiveCandleDelayNotice'
 import { useDeletedDrawings } from '@/hooks/useDeletedDrawings'
 import { useMarketWidgetSettings } from '@/hooks/useMarketWidgetSettings'
 import { nextLiveRefreshDelayMs } from '@/lib/liveRefresh'
@@ -59,6 +60,8 @@ import {
   applyDefaultMarketChartPresentation,
   applySavedVisibleTimeRange,
   captureMarketChartViewport,
+  freshPriceLeavesManualRange,
+  manualPriceRangeToCheckOnReturn,
   restoreMarketChartViewport,
   savedVisibleTimeRangeIsRestorable,
 } from '@/market/marketChartViewport'
@@ -471,7 +474,11 @@ import {
   priceLevelKindForIndicator,
   type PriceLevelKind,
 } from '@/market/priceLevelsKind'
-import { registerCandleChartSeries, subscribeCandlePaneChange } from '@/market/candlePane'
+import {
+  registerCandleChartSeries,
+  resolveCandlePriceScale,
+  subscribeCandlePaneChange,
+} from '@/market/candlePane'
 import { bindChartPaneHeightPersistence, savedChartPaneHeight } from '@/market/chartPaneHeights'
 import {
   loadWidgetLiquidationsSettings,
@@ -550,6 +557,7 @@ import { WidgetDataStateView } from '@/widgets/components/WidgetDataStateView'
 import type { WidgetDataNotReadyState } from '@/widgets/data/types'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 import type { WidgetStreamConnectionState } from '@/widgets/stream/client'
+import { createLiveCandleDelay, isNewCandleData } from '@/market/liveCandleDelay'
 import { subscribeWidgetStream } from '@/widgets/stream/sharedClient'
 import type { ServerEventMessage } from '@/widgets/stream/messages'
 import { chartFontFamily, onChartFontLoaded } from '@/lib/chartFont'
@@ -1175,10 +1183,12 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
    * two panels on one interval used to dial two identical sockets).
    */
   const streamUnsubscribeRef = useRef<(() => void) | null>(null)
+  const [liveCandleDelay] = useState(createLiveCandleDelay)
   const stopKlineStream = useCallback(() => {
+    liveCandleDelay.stop()
     streamUnsubscribeRef.current?.()
     streamUnsubscribeRef.current = null
-  }, [])
+  }, [liveCandleDelay])
   const activeExchangeRef = useRef<MarketExchange>(exchange)
   const activeIntervalRef = useRef<CandleInterval>(interval)
   const providerHistoryAvailableFromRef = useRef<number | null>(null)
@@ -1247,6 +1257,15 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   const anchoredVwapArmClaimTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const frvpArmClaimTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const suppressViewportPersistRef = useRef(false)
+  /**
+   * Manual price range restored from a viewport that followed the latest candle.
+   * The first fresh stream price decides it: outside the range switches the candle
+   * scale to autoscale, inside keeps it. "First fresh price" means the first stream
+   * candle handled after history is ready; candles buffered while history loads are
+   * merged without this check, so the decision waits for the next stream message.
+   * Cleared by that decision, by a new load and by any chart interaction before it.
+   */
+  const returnPriceRangeCheckRef = useRef<{ from: number; to: number } | null>(null)
   const viewportPersistTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const accountMarkersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const accountFillsRangeRef = useRef<string | null>(null)
@@ -5026,6 +5045,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       }
     })
     const onViewportPointerUp = () => {
+      // The user touched the chart first: their own scale choice wins.
+      returnPriceRangeCheckRef.current = null
       scheduleMarketChartViewportPersist()
     }
     container.addEventListener('pointerup', onViewportPointerUp)
@@ -5159,6 +5180,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
 
     const controller = new AbortController()
     abortRef.current = controller
+    returnPriceRangeCheckRef.current = null
 
     const channel = marketKlineChannelForInterval(exchange, interval)
     const streamBuffer = new Map<number, MarketCandle>()
@@ -5170,6 +5192,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       streamBuffer.clear()
     }
 
+    liveCandleDelay.start()
     const unsubscribe = subscribeWidgetStream(channel, {
       onStateChange: (state) => {
         if (generation !== loadGenerationRef.current) return
@@ -5187,6 +5210,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           },
         )
         if (!candle) return
+        if (isNewCandleData(candlesRef.current.at(-1), candle)) liveCandleDelay.update()
 
         if (!historyReady) {
           bufferStreamCandle(streamBuffer, candle)
@@ -5204,6 +5228,16 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           anchoredVwapInstancesRef.current,
         )
         syncFixedRangeVolumeProfileLiveRightEdge()
+
+        const returnRange = returnPriceRangeCheckRef.current
+        if (returnRange) {
+          returnPriceRangeCheckRef.current = null
+          const chartLive = chartRef.current
+          if (chartLive && freshPriceLeavesManualRange(returnRange, candle.close)) {
+            resolveCandlePriceScale(chartLive).setAutoScale(true)
+            scheduleMarketChartViewportPersist()
+          }
+        }
       },
     })
     streamUnsubscribeRef.current = unsubscribe
@@ -5243,6 +5277,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
           applyDefaultMarketChartPresentation(chart, barCount)
         } else {
           const restoreResult = restoreMarketChartViewport(chart, saved, candles)
+          if (restoreResult === 'restored') {
+            returnPriceRangeCheckRef.current = manualPriceRangeToCheckOnReturn(saved)
+          }
           if (restoreResult === 'invalid') {
             applyDefaultMarketChartPresentation(chart, barCount)
           } else if (restoreResult === 'needs_history') {
@@ -5422,9 +5459,11 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     exchange,
     flushMarketChartViewportPersist,
     interval,
+    liveCandleDelay,
     liveVwapContext,
     loadAttempt,
     panelId,
+    scheduleMarketChartViewportPersist,
     stopKlineStream,
     syncAllVwapVisibility,
     syncFixedRangeVolumeProfileLiveRightEdge,
@@ -5747,19 +5786,23 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         jumped whenever a connection label came and went. The delay keeps the short connect after
         a workspace switch silent. It ends before the price scale and the feed status marks.
       */}
-      {(streamLabel !== null || historyNotices.length > 0) && (
-        <div
-          data-testid="chart-notices"
-          className="pointer-events-none absolute top-0 left-0 z-10 flex max-w-[calc(100%-6rem)] animate-in flex-wrap gap-x-2 rounded-md bg-card/80 text-[10px] text-muted-foreground delay-1500 duration-200 fade-in fill-mode-backwards"
-        >
-          {streamLabel !== null && <span>{streamLabel}</span>}
-          <div role="status" aria-live="polite" className="contents">
-            {historyNotices.map((notice) => (
-              <span key={notice}>{notice}</span>
-            ))}
+      <div className="pointer-events-none absolute top-0 left-0 z-10 flex max-w-[calc(100%-6rem)] flex-wrap gap-x-2 text-[10px]">
+        {/* Without the delay below: this one says itself how late the candles are. */}
+        {chartReady && <LiveCandleDelayNotice delay={liveCandleDelay} />}
+        {(streamLabel !== null || historyNotices.length > 0) && (
+          <div
+            data-testid="chart-notices"
+            className="flex animate-in flex-wrap gap-x-2 rounded-md bg-card/80 text-muted-foreground delay-1500 duration-200 fade-in fill-mode-backwards"
+          >
+            {streamLabel !== null && <span>{streamLabel}</span>}
+            <div role="status" aria-live="polite" className="contents">
+              {historyNotices.map((notice) => (
+                <span key={notice}>{notice}</span>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {hoveredAccountFills.length > 0 && (
         <div
@@ -6007,6 +6050,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
       <ChartTextSummary
         description={`BTC Perp Chart, ${EXCHANGE_LABELS[exchange]}, ${candleIntervalLabel(interval)}`}
         getLastPrice={getLastPrice}
+        delay={liveCandleDelay}
       />
       <div
         ref={containerRef}

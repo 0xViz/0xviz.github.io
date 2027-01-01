@@ -36,6 +36,47 @@ export type PersistedMarketChartViewport = {
 
 export type RestoreMarketChartViewportResult = 'restored' | 'needs_history' | 'invalid'
 
+/**
+ * A saved viewport "followed the latest candle" when the newest bar was still on
+ * screen at capture time. `rightOffset` is `timeScale().scrollPosition()`: the
+ * right edge sits at `lastIndex + rightOffset`. Lightweight Charts keeps shifting
+ * the view on new bars while `ceil(lastIndex + rightOffset) >= lastIndex`, that is
+ * while `rightOffset > -1`, so the same threshold decides here.
+ */
+export const MARKET_CHART_LIVE_EDGE_SCROLL_POSITION_EXCLUSIVE_MIN = -1
+
+export function savedViewportFollowedLatestCandle(
+  viewport: Pick<PersistedMarketChartViewport, 'rightOffset'>,
+): boolean {
+  return viewport.rightOffset > MARKET_CHART_LIVE_EDGE_SCROLL_POSITION_EXCLUSIVE_MIN
+}
+
+/**
+ * Manual price range to re-check once the first fresh price arrives after a
+ * return: only for a viewport that followed the latest candle and had autoscale
+ * off. A historical viewport, or an autoscaled one, needs no check.
+ */
+export function manualPriceRangeToCheckOnReturn(
+  viewport: PersistedMarketChartViewport,
+): { from: number; to: number } | null {
+  if (!savedViewportFollowedLatestCandle(viewport)) return null
+  if (viewport.autoScale || viewport.priceRange === null) return null
+  return viewport.priceRange
+}
+
+/**
+ * Whether the first fresh price after a return falls outside the saved manual
+ * range, so the candle price scale should switch to autoscale. Inside (inclusive)
+ * keeps the user's manual range.
+ */
+export function freshPriceLeavesManualRange(
+  range: { from: number; to: number },
+  price: number,
+): boolean {
+  if (!Number.isFinite(price)) return false
+  return price < range.from || price > range.to
+}
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
@@ -279,6 +320,15 @@ export function restoreMarketChartViewport(
   const parsed = parsePersistedMarketChartViewport(viewport)
   if (!parsed) return 'invalid'
   if (candles.length === 0) return 'invalid'
+
+  if (savedViewportFollowedLatestCandle(parsed)) {
+    // Left while following the live edge: show the newest candle on return with the
+    // same zoom (bar width) and right offset, not the time window of hours ago.
+    applyViewportPresentationOptions(chart, parsed)
+    applyLatestEdgeVisibleRange(chart, parsed, candles.length)
+    return 'restored'
+  }
+
   if (visibleTimeRangeIsEntirelyAfterLoaded(parsed.visibleTimeRange, candles)) {
     return 'invalid'
   }
@@ -298,6 +348,32 @@ export function restoreMarketChartViewport(
     parsed.logicalFromOffsetFromTimeAnchor,
   )
   return 'restored'
+}
+
+/** Same visible bar count and right offset, anchored at the newest loaded candle. */
+export function latestEdgeVisibleLogicalRange(
+  visibleLogicalRange: { from: number; to: number },
+  rightOffset: number,
+  barCount: number,
+): { from: number; to: number } | null {
+  if (barCount <= 0) return null
+  const width = visibleLogicalRange.to - visibleLogicalRange.from
+  if (!Number.isFinite(width) || width <= 0) return null
+  const to = barCount - 1 + rightOffset
+  return { from: to - width, to }
+}
+
+function applyLatestEdgeVisibleRange(
+  chart: IChartApi,
+  parsed: PersistedMarketChartViewport,
+  barCount: number,
+): void {
+  const range = latestEdgeVisibleLogicalRange(
+    parsed.visibleLogicalRange,
+    parsed.rightOffset,
+    barCount,
+  )
+  if (range) chart.timeScale().setVisibleLogicalRange(range as LogicalRange)
 }
 
 type IRangeTime = { from: Time; to: Time }
