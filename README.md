@@ -85,7 +85,7 @@ Select an exchange and interval in the header. Use **Indicators** to add a study
 <details>
 <summary>Data sources, history limits, indicator availability, tools and saved settings</summary>
 
-Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Exchange** picker (`BN` = Binance, `HL` = Hyperliquid). The panel header shows only its **Exchange** and **Interval** dropdowns and the **Indicators**, **Tools**, **Chart settings** and **Chart note** icons — no static `Perp Chart` title. Each chart has its own **read-only wallet**, chosen in its Chart settings menu, which supplies Entry/Close **Position Markers** on its candle series:
+Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Exchange** picker (`BN` = Binance, `HL` = Hyperliquid). The panel header shows only its **Exchange** and **Interval** dropdowns and the **Indicators**, **Tools**, **Chart settings** and **Chart note** icons — no static `Perp Chart` title. Each chart has its own **read-only wallet**, chosen in its Chart settings menu, which supplies **Position Markers** on its candle series. An arrow shows a buy (up, below the candle) or a sell (down, above it), not whether the trade opened or closed a position:
 
 - **Binance USD-M `BTCUSDT`** (default) — the browser reads candles directly from Binance's public REST and WebSocket endpoints; no backend is needed. A dropped connection retries until it is back and first loads the candles it missed.
 - **Hyperliquid `BTC`** — `POST /info` `candleSnapshot` REST klines + WebSocket candle subscription, also read directly by the browser with the same reconnect behaviour. Fills come from a read-only Hyperliquid account address (`userFills` / `userFillsByTime`); a chart without its own wallet shows an **Example wallet**, a large public BTC trader (`DEFAULT_HYPERLIQUID_ACCOUNT_ADDRESS`).
@@ -167,7 +167,7 @@ docs/                      Guides (see docs/README.md)
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
 | [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 
-See `package.json` for the full dependency list. Third-party packages keep their original licenses.
+See `package.json` for the full dependency list. Third-party packages keep their original licenses. The published site lists the licenses of everything it ships at [third-party-licenses.txt](https://0xviz.github.io/third-party-licenses.txt) (also under **About → Licenses**); the build writes it from the bundle plus [a hand-maintained supplement](docs/licenses/third-party-supplement.md).
 
 ## License
 

@@ -59,13 +59,16 @@ type PairReading = {
   live: boolean
 }
 
-/** The cheapest Up and the cheapest Down that surely belong together; `null` without an offer. */
+/**
+ * The cheapest Up and the cheapest Down that surely belong together; `null` without an offer.
+ * A market whose target is not known yet is left out: only equal targets make it the same bet.
+ */
 export function cheapestPair(rows: Record<Btc15mMarketId, PairReading>): CheapestPair | null {
   const targets = SAME_BET_MARKETS.flatMap((id) => rows[id].target ?? [])
   if (Math.max(...targets) - Math.min(...targets) > MAX_TARGET_GAP) return null
   const offers = SAME_BET_MARKETS.flatMap((id) => {
-    const { quote, live } = rows[id]
-    return quote && live ? [{ id, up: quote.ask, down: 100 - quote.bid }] : []
+    const { quote, live, target } = rows[id]
+    return quote && live && target !== null ? [{ id, up: quote.ask, down: 100 - quote.bid }] : []
   })
   const cheapest = (side: 'up' | 'down') =>
     offers
