@@ -166,8 +166,9 @@ async function chartBackground(page: Page): Promise<Rgba> {
 /**
  * One axis cell's label ink plus its last-value plate.
  *
- * Label ink = modal exact RGBA of pixels with `alpha > 0` that are not within a
- * small distance of the painted background, so the label alpha is measured too.
+ * Label ink = the highest-coverage pixel (see `platformTolerances.ts`) among pixels
+ * with `alpha > 0` that are not within a small distance of the painted background,
+ * so the label alpha is measured too.
  * Plate = the colour with the longest solid horizontal runs (the plate spans the
  * axis); the label histogram excludes its bounding box so the plate cannot win
  * the label vote.
@@ -314,7 +315,7 @@ async function readAxisSample(
       let labelKey: string | null = null
       let labelPixels = 0
       if (inkSampling === 'modal-exact-rgba') {
-        // Linux baseline (#335): the modal exact RGBA is the text core.
+        // Pre-#335 rule, kept for comparison: the modal exact RGBA.
         for (const [key, count] of labelHistogram) {
           if (count > labelPixels) {
             labelKey = key
@@ -322,7 +323,7 @@ async function readAxisSample(
           }
         }
       } else {
-        // macOS (#335): antialias edge pixels are more frequent than the core.
+        // Antialias edge pixels can be more frequent than the core (#335).
         // Coverage is alpha on the transparent dark canvas, and distance from
         // the opaque cream background, so pick the core, not an edge shade.
         let bestAlpha = -1

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { legacyDefaultViewport, VIEWPORT_STORAGE_KEY } from './legacyDefaultViewport.ts'
 
 /**
  * Box/rectangle visible part when its start predates the loaded history
@@ -29,7 +30,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
  *
  * The chart is canvas-only and the backend is mocked with a fixed 15-minute
  * fixture: the initial candle window (the context endpoint the panel loads
- * first) has 750 bars while the default viewport shows the last 500, so the
+ * first) has 750 bars while the seeded viewport shows the last 500 (the former
+ * first-open default, see `legacyDefaultViewport.ts`), so the
  * first loaded bar is off the left edge and no older-history page is
  * requested on mount. Bar spacing is derived from the painted box itself
  * (`width / 629` bar intervals), so it is measured, never assumed.
@@ -142,6 +144,9 @@ function seedPayload(kind: BoxKind) {
       ],
     },
     intervals: { [PANEL_ID]: INTERVAL },
+    // The 500-bar first-open view these expectations were measured on.
+    viewports: { [PANEL_ID]: { [INTERVAL]: legacyDefaultViewport(INITIAL_BARS) } },
+    viewportKey: VIEWPORT_STORAGE_KEY,
     exchanges: { [PANEL_ID]: 'binance' },
     rectangles: { [PANEL_ID]: instance ? [instance] : [] },
   }
@@ -157,6 +162,7 @@ const seedScript = ({ seed, marker }: { seed: ReturnType<typeof seedPayload>; ma
   localStorage.setItem('0xdeck-widget-market-intervals', JSON.stringify(seed.intervals))
   localStorage.setItem('0xdeck-widget-market-exchanges', JSON.stringify(seed.exchanges))
   localStorage.setItem('0xdeck-widget-rectangle-instances', JSON.stringify(seed.rectangles))
+  localStorage.setItem(seed.viewportKey, JSON.stringify(seed.viewports))
   localStorage.setItem(marker, '1')
 }
 

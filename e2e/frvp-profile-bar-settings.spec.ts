@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { legacyDefaultViewport, VIEWPORT_STORAGE_KEY } from './legacyDefaultViewport.ts'
 
 /**
  * FRVP profile-bar size and appearance settings (Issue #272).
@@ -38,7 +39,7 @@ const PANEL_ID = 'btc-perpetual-chart-frvp272'
 const FRVP_STORAGE_KEY = '0xdeck-widget-fixed-range-vp-instances'
 const SEED_MARKER = '0xdeck-e2e-frvp272-seeded'
 
-/** 180 bars, all inside the default 500-bar loaded viewport. */
+/** 180 bars, all inside the seeded 500-bar viewport (the former first-open default). */
 const FRVP_FROM = NOW_SECONDS - 240 * BAR_SECONDS
 const FRVP_TO = NOW_SECONDS - 60 * BAR_SECONDS
 const FRVP_REQUEST_END = FRVP_TO + BAR_SECONDS
@@ -173,6 +174,9 @@ function seedPayload() {
       ],
     },
     intervals: { [PANEL_ID]: INTERVAL },
+    // The 500-bar first-open view these expectations were measured on.
+    viewports: { [PANEL_ID]: { [INTERVAL]: legacyDefaultViewport(INITIAL_BARS) } },
+    viewportKey: VIEWPORT_STORAGE_KEY,
     exchanges: { [PANEL_ID]: 'binance' },
     instances: { [PANEL_ID]: [primaryInstance(), hiddenSibling()] },
   }
@@ -184,6 +188,7 @@ const seedScript = ({ seed, marker }: { seed: ReturnType<typeof seedPayload>; ma
   localStorage.setItem('0xdeck-widget-market-intervals', JSON.stringify(seed.intervals))
   localStorage.setItem('0xdeck-widget-market-exchanges', JSON.stringify(seed.exchanges))
   localStorage.setItem('0xdeck-widget-fixed-range-vp-instances', JSON.stringify(seed.instances))
+  localStorage.setItem(seed.viewportKey, JSON.stringify(seed.viewports))
   localStorage.setItem(marker, '1')
 }
 
