@@ -69,6 +69,23 @@ Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter
 
 **Aggregated Liquidations** uses Binance data on either candle exchange. Historical liquidations depend on a separate recording service. Check coverage notices before interpreting a gap. See [chart sources and limits](../README.md#perp-chart-widget).
 
+### How indicators are calculated
+
+Use this to check a value yourself. Candles, trades and liquidations are the exchange’s own records. The indicators below are calculated in your browser from the candles of the selected exchange, with BTC as the volume unit. The time axis of Perp Chart is in UTC, not in your local time.
+
+| Indicator | Calculation |
+| --- | --- |
+| VWAP (daily to yearly, rolling, anchored) | Sum of price × volume divided by the sum of volume. The price of a candle is (high + low + close) / 3. A period without volume has no value. |
+| When VWAP starts again | Daily at 00:00 UTC, weekly on Monday, monthly, quarterly and yearly on the first day, all in UTC. Anchored VWAP starts at the candle you choose. |
+| Rolling VWAP | Uses the candles of a moving time window, at least 10 by default. With **Auto**, the window depends on the interval, for example one hour on `1m` and one day on `15m`. |
+| Rolling VWAP Distance | 100 × (close − rolling VWAP) / rolling VWAP, in percent. |
+| EMA | Uses closes and the factor 2 / (period + 1). It starts from the simple average of the first closes. |
+| RSI | Wilder’s RSI on closes, 14 candles by default. It starts from the simple average of the first changes. |
+| Fixed Range Volume Profile | Spreads the volume of each candle evenly from its low to its high. A candle that closed above its open counts as up volume, any other as down. The point of control is the row with the most volume. The value area grows from there until it holds its share, 68% by default. |
+| Aggregated Liquidations | The sum of price × quantity in USD of the Binance liquidations in each candle, longs and shorts apart. |
+
+EMA and RSI depend on how much history is loaded, so the oldest values can differ from another site. Missing candles are left out and never filled in with zeros.
+
 ## Follow a 15-minute round
 
 Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choose the same market on the Odds card as the row you are following. Check the venue, target and round time before comparing values.
