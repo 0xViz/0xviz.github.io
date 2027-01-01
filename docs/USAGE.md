@@ -71,7 +71,7 @@ Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter
 
 ### How indicators are calculated
 
-Use this to check a value yourself. Candles, trades and liquidations are the exchange’s own records. The indicators below are calculated in your browser from the candles of the selected exchange, with BTC as the volume unit. The time axis of Perp Chart is in UTC, not in your local time.
+Use this to check a value yourself. Candles, trades and liquidations are the exchange’s own records. Except for Aggregated Liquidations, the indicators below are calculated in your browser from candles of the selected exchange, with BTC as the volume unit. The time axis of Perp Chart is in UTC, not in your local time.
 
 | Indicator | Calculation |
 | --- | --- |
