@@ -167,7 +167,7 @@ docs/                      Guides (see docs/README.md)
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
 | [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 
-See `package.json` for the full dependency list. Third-party packages keep their original licenses.
+See `package.json` for the full dependency list. Third-party packages keep their original licenses. The published site lists the licenses of everything it ships at [third-party-licenses.txt](https://0xviz.github.io/third-party-licenses.txt) (also under **About → Licenses**); the build writes it from the bundle plus [a hand-maintained supplement](docs/licenses/third-party-supplement.md).
 
 ## License
 
