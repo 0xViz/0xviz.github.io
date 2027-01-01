@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [fix/tradingview-attribution, fix/third-party-licenses, fix/chart-label-gray-linux]
+        ref: [fix/chart-viewport-live-edge]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +54,22 @@ jobs:
           npx vite preview --port 57431 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:57431/ && break; sleep 1; done
           curl -sI http://localhost:57431/third-party-licenses.txt | grep -iE '^(HTTP|content-type)' || { cat preview.log; exit 1; }
+
+      - name: Viewport return spec, related specs, then the same spec on the old restore code
+        if: matrix.ref == 'fix/chart-viewport-live-edge'
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          for i in 1 2; do
+            echo "=== new code, run $i"
+            npx playwright test e2e/chart-viewport-return.spec.ts e2e/right-drag-chart-scaling.spec.ts e2e/theme-chart-switch.spec.ts e2e/live-price-label.spec.ts --reporter=list 2>&1 | grep -E '✓|✘|passed|failed|Expected|Received' | cut -c1-220 || true
+          done
+          echo "=== old restore code (origin/main versions of the three product files), new spec"
+          git fetch -q origin main
+          git checkout origin/main -- src/market/marketChartViewport.ts src/BtcPerpetualChartPanel.tsx src/market/chartInitialVisibleRange.ts
+          git status --short | head
+          npx playwright test e2e/chart-viewport-return.spec.ts --reporter=list 2>&1 | grep -E '✓|✘|passed|failed' | cut -c1-220 || true
+          git checkout HEAD -- src
 
       - name: chart-label-gray on the fix branch, twice, then negative checks
         if: matrix.ref == 'fix/chart-label-gray-linux'
@@ -138,3 +154,24 @@ jobs:
           open(p,'w').write(s.replace(old,new))
           PY
           git diff --stat src; run M2; git checkout -- src
+
+  viewport-full-suite:
+    name: Full Chromium suite on fix/chart-viewport-live-edge
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/chart-viewport-live-edge
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Suite
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          npx playwright test --reporter=list 2>&1 | grep -E '✘|passed|failed|skipped|flaky' | cut -c1-220 || true
