@@ -11,13 +11,13 @@ This file is the **single active roadmap**. The [planning template](product/temp
 | Question | Current answer |
 | --- | --- |
 | Revision | 2027-01-01 · first roadmap built from the verified gap analysis, status updated at [`a06cbf5`](https://github.com/0xViz/0xviz.github.io/commit/a06cbf5d86712bf9b7d9b982bb8ce1bd2e1fbd26) |
-| Baseline | Release candidate [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Merged since then: #318–#321 and #355–#357. Still open from the launch review: #313–#317. |
+| Baseline | Release candidate [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Merged since then: #318–#321 and #355–#357. Still open from the launch review: [#314](https://github.com/0xViz/0xviz.github.io/pull/314), [#315](https://github.com/0xViz/0xviz.github.io/pull/315), [#316](https://github.com/0xViz/0xviz.github.io/pull/316) and [#317](https://github.com/0xViz/0xviz.github.io/pull/317). |
 | Goal | Let people build a market research workspace from reusable widgets, with clear data sources and control over their work ([approved priorities](product/PRODUCT-VISION.md#approved-priorities)). |
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
-| Next `Ready` tasks | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) and [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's merges. |
+| Next `Ready` tasks | In this order: [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) (launch blocker), [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324), [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's merges. |
 | Blockers | DEC-003 (supported browsers) blocks [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325); DEC-004 (data-source wording) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). Both are owner decisions. |
-| Inputs | [Vision](product/PRODUCT-VISION.md); current state and gap analysis (#313); launch review control IDs from [`docs/audit`](audit/README.md). |
+| Inputs | [Vision](product/PRODUCT-VISION.md); current state and gap analysis, which also explains the GAP IDs ([#313](https://github.com/0xViz/0xviz.github.io/pull/313)); launch review control IDs from [`docs/audit`](audit/README.md). |
 
 ## Priorities
 
@@ -49,16 +49,16 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 
 | Task | Outcome | Class | State | Waits on |
 | --- | --- | --- | --- | --- |
-| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of #313–#317 (#318–#321 and #355–#357 are merged) |
+| [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of [#314](https://github.com/0xViz/0xviz.github.io/pull/314)–[#317](https://github.com/0xViz/0xviz.github.io/pull/317) |
 | [TASK-002](https://github.com/0xViz/0xviz.github.io/issues/323) | Use a protocol-operated Hyperliquid account as the example wallet | Pre-Launch | Backlog | Plan approval (product code) |
 | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) | Explain a provider that refuses the first load | Pre-Launch | **Ready** | — |
-| [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Blocked | DEC-003 |
+| [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Blocked | DEC-003; a matrix is proposed in [#354](https://github.com/0xViz/0xviz.github.io/pull/354) |
 | [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326) | Document self-hosting and the history service | Pre-Launch | **Ready** | — |
 | [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327) | Add a data-source and no-affiliation notice | Pre-Launch | Blocked | DEC-004 |
-| [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) | Protect main with a ruleset | Pre-Launch | Ready (owner) | Owner settings |
-| [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | Backlog | Owner choice |
-| [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | In Progress | This PR |
-| [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | Backlog | TASK-008 |
+| [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) | Protect main with a ruleset | Pre-Launch | Ready | Owner only: repository settings |
+| [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | In Review | Owner decision on [#353](https://github.com/0xViz/0xviz.github.io/pull/353) |
+| [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | Done | Published with [#352](https://github.com/0xViz/0xviz.github.io/pull/352) |
+| [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | **Ready** | — |
 | [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | Backlog | TASK-001, TASK-009 |
 
 ## PH-02 Foundations for modularity and extensibility (after the announcement)
@@ -69,7 +69,7 @@ Milestones: **MS-04** a widget file runs without a rebuild, then the first agent
 | --- | --- | --- | --- |
 | [TASK-011](https://github.com/0xViz/0xviz.github.io/issues/333) | Define the widget manifest contract | MS-04 | — |
 | [TASK-012](https://github.com/0xViz/0xviz.github.io/issues/334) | Decide the widget file format, runtime and permission scope | MS-04 | TASK-011 (helpful) |
-| [TASK-013](https://github.com/0xViz/0xviz.github.io/issues/335) | Review and revoke widget permissions for one sample widget | MS-04 | DEC-002, TASK-011 |
+| [TASK-013](https://github.com/0xViz/0xviz.github.io/issues/335) | Review and revoke widget permissions for one sample widget | MS-04 | DEC-002 (decided in TASK-012), TASK-011 |
 | [TASK-014](https://github.com/0xViz/0xviz.github.io/issues/336) | Import a countdown widget file in the browser | MS-04 | DEC-001, TASK-013 |
 | [TASK-015](https://github.com/0xViz/0xviz.github.io/issues/337) | Keep imported widgets in a personal library and export them | MS-04 | TASK-014 |
 | [TASK-029](https://github.com/0xViz/0xviz.github.io/issues/338) | Serve widget capabilities and the file schema through a minimal 0xViz MCP server | MS-04 | TASK-011, TASK-013, TASK-014, DEC-001, DEC-007 |
@@ -104,7 +104,7 @@ No cycles. Independent starting points after the announcement: TASK-011, TASK-01
 
 | ID | Question | Owner | Blocks |
 | --- | --- | --- | --- |
-| DEC-001 | Widget file format and runtime isolation | Owner, after the TASK-012 spike | TASK-014, TASK-028 |
+| DEC-001 | Widget file format and runtime isolation | Owner, after the TASK-012 spike | TASK-014, TASK-028, TASK-029 |
 | DEC-002 | Permissions per widget definition or per instance | Owner | TASK-013 |
 | DEC-003 | Supported browsers and devices at announcement | Owner | TASK-004 |
 | DEC-004 | Data-source and no-affiliation wording | Owner | TASK-006 |
