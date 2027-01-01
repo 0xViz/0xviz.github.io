@@ -4,7 +4,7 @@
 
 > Which goals are met, what needs to change, and what supports that judgment?
 
-**Status: comparison complete for this pass, interim until the launch audit reports · revision 2.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
+**Status: comparison complete for this pass, interim until the launch audit reports · revision 3.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
 
 ## 01 Assessment Scope
 
@@ -56,14 +56,14 @@
 | V-005 | Built-ins work without an agent; no presets | CS CAP-003 | `Partial` | GAP-005 |
 | V-006 | No MCP or import | CS E-018 | `Missing` | GAP-008 |
 | V-007 | No MCP server or capability description | CS E-018 | `Missing` | GAP-008 |
-| V-008/a Open Access | Public endpoints, no keys; history limits named | CS section 10 | `Implemented` for the documented feeds | — |
-| V-008/b Transparency | Cross-venue sources labelled in menus and docs | CS section 10 | `Implemented` for labels; registry metadata incomplete (GAP-009) | — |
-| V-008/c Verifiability | No raw data view or export | CS E-018 | `Partial` | GAP-011 |
+| V-008/a Open Access | Source uses public endpoints without keys and names history limits; access observed only for Hyperliquid | CS section 10, E-010, E-012 | `Unverified` — Binance, Polymarket and Lighter did not load from the assessment network (cause unknown) | GAP-002 |
+| V-008/b Transparency | Source labels for cross-venue series are defined in code and asserted by a unit test, and stated in the docs | CS section 10 | `Unverified` — labels not yet observed in the browser; registry metadata is incomplete (GAP-009) | GAP-003 |
+| V-008/c Verifiability | No raw data view or export found | CS E-018 | `Missing` within the search boundary | GAP-011 |
 | V-008/d Permissionless | No sign-in; some providers unreachable from the assessment network | CS E-010, E-012 | `Unverified` by region | GAP-002 |
-| V-009 | App opens without account or wallet | CS CAP-001 | `Implemented` (one network) | GAP-002 for data availability |
+| V-009 | App opened without account or wallet on one network; Hyperliquid data loaded; arranging panels not observed | CS CAP-001, CAP-011/b | `Unverified` — not every condition observed | GAP-002, GAP-003 |
 | V-010 | Per-panel wallet, read-only | CS CAP-014, unit tests | `Unverified` in browser | GAP-003 |
 | V-011 | Fills as markers; no open positions or PnL | CS section 09 | `Partial` | GAP-012 |
-| V-012 | No order routing, signing or keys found | CS section 03 map | `Implemented` | — |
+| V-012 | No order routing, wallet signing or key handling found | CS E-018 (third search) | `Implemented` as a constraint, within the search boundary | — |
 | V-013 | Browser storage, full backup, no account; history host outside the repo | CS CAP-006, CAP-010, CAP-020 | `Partial` — self-hosting the full feature set depends on an external host | GAP-013 |
 | V-014 | Provider modules per venue; BTC only; no connector declaration | CS M04, section 08 | `Partial` | GAP-014 |
 | V-015 | Source-only extension: a widget needs a registry edit and a rebuild, but no core change | CS M01, M10, E-015 | `Missing` for browser import | GAP-006 |
@@ -75,7 +75,7 @@
 | V-021 | Full backup only, includes personal data | CS CAP-010 | `Partial` | GAP-015 |
 | V-022 | — | CS E-018 | `Missing` | GAP-008 |
 | V-023 | Indicators and tools in source under one standard; no plug-in path | CS M06, M07 | `Partial` | GAP-016 |
-| V-024 | Countdown and Market Times use only the clock; chart indicators reuse market modules | CS CAP-017, M08 | `Implemented` at source level | — |
+| V-024 | Countdown and Market Times import no market or network code; chart indicators reuse shared market modules | CS CAP-017, M08, E-018 (third search) | `Implemented` at source level | — |
 
 ### Gap cards
 
@@ -363,7 +363,7 @@
 | Connector | Instruments and unavailable options are explicit in menus (intervals, history limits); no connector declaration (GAP-014) |
 | Normalization | Price tick and history limits are provider-aware (README); cross-provider equivalence for 15m rounds is documented in Cheapest Pair |
 | Open Access | Public endpoints; recording host for history (GAP-013) |
-| Transparency | Labels present (V-008/b) |
+| Transparency | Labels defined in code and docs, not yet observed in the browser (V-008/b) |
 | Verifiability | GAP-011 |
 | Permissionless Access | No sign-in; regional availability unknown (GAP-002) |
 
@@ -450,22 +450,22 @@ No cycles found. The smallest independent foundation items are the permission de
 
 ## 16 Gap Summary
 
-**Summary** — Vision v1.0 against CS-20270101-01 at `7ec3886`. The current product meets the browser-first, no-account and read-only principles and offers a solid, well-tested source base. The modular, AI-native and portable goals are largely future work. Two items block the announcement by explicit decision (roadmap, handoff rehearsal). One observed issue (default data source not loading from the assessment network) needs audit investigation before the announcement.
+**Summary** — Vision v1.0 against CS-20270101-01 at `7ec3886`. The evidence so far is consistent with the browser-first, no-account and read-only principles, but most of it is source and unit-test level; browser verification is pending. The source base is well tested at unit level. The modular, AI-native and portable goals are largely future work. Two items block the announcement by explicit decision (roadmap, handoff rehearsal). One observed issue (default data source not loading from the assessment network) needs audit investigation before the announcement.
 
 | Measure | Record |
 |---|---|
 | Goals | 24 unique V goals, all approved. Design proposals and open questions are in the table below. |
 | Scope | 24 goals in scope; vision exclusions kept. 27 condition rows: V-008 split into four, V-003 kept as one row until the A14-008 rehearsal splits it. |
-| Results | Implemented 5 · Partial 9 · Missing 8 · Misaligned 1 · Unverified 4 (total 27) |
+| Results | Implemented 2 · Partial 8 · Missing 9 · Misaligned 1 · Unverified 7 (total 27) |
 | Gaps | 16 unique GAPs |
 
 | State | Rows | Targets |
 |---|---|---|
-| `Implemented` | 5 | V-008/a, V-008/b, V-009, V-012, V-024 |
-| `Partial` | 9 | V-005, V-008/c, V-011, V-013, V-014, V-017, V-018, V-021, V-023 |
-| `Missing` | 8 | V-002, V-006, V-007, V-015, V-016, V-019, V-020, V-022 |
+| `Implemented` | 2 | V-012, V-024 |
+| `Partial` | 8 | V-005, V-011, V-013, V-014, V-017, V-018, V-021, V-023 |
+| `Missing` | 9 | V-002, V-006, V-007, V-008/c, V-015, V-016, V-019, V-020, V-022 |
 | `Misaligned` | 1 | V-004 |
-| `Unverified` | 4 | V-001, V-003, V-008/d, V-010 |
+| `Unverified` | 7 | V-001, V-003, V-008/a, V-008/b, V-008/d, V-009, V-010 |
 
 | Question | Type | Missing information | Owner and next step |
 |---|---|---|---|
@@ -511,3 +511,4 @@ No cycles found. The smallest independent foundation items are the permission de
 |---|---|---|
 | 1 | 2027-01-01 02:31–02:34 | First record, committed 02:34:25 |
 | 2 | 2027-01-01 02:46–02:49 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |
+| 3 | 2027-01-01 03:04–03:06 | After a second review, states now follow the Current State evidence: V-008/a, V-008/b and V-009 moved from Implemented to Unverified (only one network and no browser check of labels), V-008/c from Partial to Missing (no verification path found), V-012 and V-024 cite a recorded search. Summary and counts updated: Implemented 2, Partial 8, Missing 9, Misaligned 1, Unverified 7. Gap cards unchanged. |
