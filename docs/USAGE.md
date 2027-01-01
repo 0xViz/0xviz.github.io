@@ -98,4 +98,4 @@ Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choo
 
 ## All shortcuts
 
-Open **About → Shortcuts** at the bottom right. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
+Open **About → Shortcuts** at the bottom right. **About → Licenses** opens the third-party licenses of the published site. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).

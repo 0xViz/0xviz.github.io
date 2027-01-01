@@ -13,6 +13,7 @@ test('the About button sits at the bottom of the right-side bar and links out', 
   await button.click()
   for (const [name, href] of [
     ['GitHub', 'https://github.com/0xViz/0xviz.github.io'],
+    ['Licenses', '/third-party-licenses.txt'],
     ['Dev', 'https://x.com/0xAnre'],
   ]) {
     const link = page.getByRole('menuitem', { name, exact: true })
