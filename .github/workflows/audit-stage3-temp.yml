@@ -29,15 +29,15 @@ jobs:
         run: |
           git rev-parse HEAD
           git diff --stat 4f86361e3b727c793db865e2eda4acbf51f5f538 HEAD -- src package.json package-lock.json vite.config.ts | tail -1 || true
-      - name: New audit specs
+      - name: Stale recheck, relay mode
         if: always()
         shell: bash
         run: |
-          set -o pipefail
-          npx playwright test e2e/audit-stage3 --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | tee audit.log
-      - name: Existing specs mapped to stage 3 rows
+          npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error'
+      - name: Stale recheck, direct mode (published site setting)
         if: always()
         shell: bash
         run: |
-          set -o pipefail
-          npx playwright test e2e/data-safety.spec.ts e2e/notes-safety.spec.ts e2e/arrange-panel.spec.ts e2e/position-wallet.spec.ts e2e/clone-chart.spec.ts e2e/stat-card.spec.ts e2e/chart-network-hygiene.spec.ts e2e/add-widget-place.spec.ts e2e/workspace-multitab.spec.ts e2e/settings-preview.spec.ts e2e/chart-perf.spec.ts e2e/chart-load-retry.spec.ts e2e/btc-15m-orderbook.spec.ts --project=chromium --reporter=list 2>&1 | grep -vE '^\s*at ' | tail -80
+          VITE_MARKET_DATA_SOURCE=direct npx vite --port 57351 --strictPort > direct.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:57351/ && break; sleep 1; done
+          AUDIT_MODE=direct AUDIT_DIRECT_BASE=http://localhost:57351 npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error'
