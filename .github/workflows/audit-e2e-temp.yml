@@ -1,0 +1,85 @@
+# TEMPORARY launch-audit job. Lives only on branch audit/e2e-7ec3886-temp,
+# which is never merged into main. Runs the existing Playwright suite against
+# the candidate 7ec3886 unchanged. Logs contain test names and pass/fail only.
+name: Audit e2e (temporary)
+
+on:
+  push:
+    branches: [audit/e2e-7ec3886-temp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-e2e-temp
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    name: Playwright suite, Chromium (repository config)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run suite
+        run: npx playwright test --reporter=list,json > e2e-chromium.json.log 2>&1 || echo "SUITE_EXIT=$?" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-chromium.json
+      - name: Summary
+        if: always()
+        run: |
+          node -e '
+            const r=require("./e2e-chromium.json");
+            const c={passed:0,failed:0,skipped:0,flaky:0,timedOut:0,interrupted:0};
+            const walk=s=>{(s.specs||[]).forEach(sp=>sp.tests.forEach(t=>{const st=t.results.at(-1)?.status||"skipped"; c[st]=(c[st]||0)+1; if(st!=="passed"&&st!=="skipped") console.log(st+" :: "+sp.file+" :: "+sp.title)})); (s.suites||[]).forEach(walk)};
+            r.suites.forEach(walk); console.log(JSON.stringify(c));
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-chromium-report
+          path: e2e-chromium.json
+          retention-days: 14
+
+  other-engines:
+    name: Playwright suite, Firefox and WebKit (engine check, informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - name: Run suite
+        run: npx playwright test -c playwright.audit.config.ts --reporter=json > /dev/null 2>&1 || true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-engines.json
+      - name: Summary
+        if: always()
+        run: |
+          node -e '
+            const r=require("./e2e-engines.json");
+            const c={};
+            const walk=s=>{(s.specs||[]).forEach(sp=>sp.tests.forEach(t=>{const st=t.results.at(-1)?.status||"skipped"; const k=t.projectName+":"+st; c[k]=(c[k]||0)+1; if(st!=="passed"&&st!=="skipped") console.log(t.projectName+" "+st+" :: "+sp.file+" :: "+sp.title)})); (s.suites||[]).forEach(walk)};
+            r.suites.forEach(walk); console.log(JSON.stringify(c));
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-engines-report
+          path: e2e-engines.json
+          retention-days: 14
