@@ -78,7 +78,7 @@ Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choo
 | BTC 15m Watchlist | Compare Polymarket, Lighter, Hyperliquid Outfox and Outcome. Up and Down use the midpoint. A spread above 20¢ hides the midpoint. Cost is the combined price of both sides before fees. Vol counts contracts. |
 | BTC 15m Odds | Choose one market to see both sides in cents and the time left. On Polymarket the card can show the last trade while the spread is wide, so it can differ from the watchlist. |
 | BTC 15m Up vs Down | Compare the split between Up and Down across the open markets. |
-| BTC 15m Cheapest Pair | Compares offers across Polymarket, Lighter and Outfox · Chainlink only. Other series use different reference prices. The comparison excludes fees and flags a possible delay during the first three seconds below 100¢. |
+| BTC 15m Cheapest Pair | Compares offers across Polymarket, Lighter and Outfox · Chainlink only. Other series use different reference prices. A market whose target is not known yet is left out. The comparison excludes fees and flags a possible delay during the first three seconds below 100¢. |
 | BTC 15m Orderbook | Choose a market and side, then enter a contract count to estimate the average price from the visible book before fees. This action places no order. |
 
 ### Compare the two price views
