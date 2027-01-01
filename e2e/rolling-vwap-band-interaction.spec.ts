@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { legacyDefaultViewport, VIEWPORT_STORAGE_KEY } from './legacyDefaultViewport.ts'
 
 /**
  * Real app UI coverage for the consolidated Rolling VWAP band primitive (#262).
@@ -196,7 +197,7 @@ async function mockMarket(page: Page): Promise<void> {
 async function seedWorkspace(page: Page, instances: StoredInstance[]): Promise<void> {
   await mockMarket(page)
   await page.addInitScript(
-    ([workspaceKey, themeKey, instancesKey, panelId, seeded]) => {
+    ([workspaceKey, themeKey, instancesKey, panelId, seeded, viewportKey, viewport]) => {
       // Seed once per storage context: a reload must read the app's saved state,
       // not re-seed over it.
       if (window.localStorage.getItem(workspaceKey) === null) {
@@ -204,6 +205,8 @@ async function seedWorkspace(page: Page, instances: StoredInstance[]): Promise<v
           workspaceKey,
           JSON.stringify({ activePanels: [panelId], layout: [], gridVersion: 3 }),
         )
+        // The 500-bar first-open view the band geometry was measured on (default 1m).
+        window.localStorage.setItem(viewportKey, JSON.stringify({ [panelId]: { '1m': viewport } }))
       }
       // The halo/ink probes rely on the light Cream surface (#FDF6E3).
       window.localStorage.setItem(themeKey, 'cream')
@@ -220,6 +223,8 @@ async function seedWorkspace(page: Page, instances: StoredInstance[]): Promise<v
       ROLLING_VWAP_STORAGE_KEY,
       PANEL_ID,
       instances,
+      VIEWPORT_STORAGE_KEY,
+      legacyDefaultViewport(750),
     ] as const,
   )
 }
