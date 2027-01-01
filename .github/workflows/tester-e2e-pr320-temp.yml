@@ -1,0 +1,54 @@
+# Temporary: independent Tester run for PR #320 at a fixed SHA.
+# Lives only on branch tester/e2e-pr320-983c00e, which is never merged to main.
+name: Tester e2e PR 320 (temporary)
+
+on:
+  push:
+    branches: ['tester/e2e-pr320-983c00e']
+
+permissions:
+  contents: read
+
+env:
+  TEST_SHA: 983c00e99d91f9d3a66845f07b9f7d03dcbe1205
+
+jobs:
+  e2e:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Changed spec (chart-label-gray) in Chromium
+            cmd: npx playwright test e2e/chart-label-gray.spec.ts
+          - name: Full Playwright suite in Chromium
+            cmd: npx playwright test
+    steps:
+      - name: Checkout the tested SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+      - name: Confirm the checked-out SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $(git rev-parse HEAD)"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Versions
+        run: |
+          node --version
+          npx playwright --version
+          node -e "require('@playwright/test').chromium.launch().then(async b => { console.log('Chromium ' + b.version()); await b.close() })"
+          lsb_release -ds || true
+      - name: Run
+        run: ${{ matrix.cmd }}
