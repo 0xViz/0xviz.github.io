@@ -1,0 +1,45 @@
+# TEMPORARY launch-audit job. Lives only on branch audit/e2e-7ec3886-temp,
+# which is never merged into main. Builds 7ec3886 unchanged and checks first
+# load and provider switches against real providers in a clean profile, with
+# no page reload. Logs hold timings, provider hosts and HTTP status codes only.
+name: Audit live first load (temporary)
+
+on:
+  push:
+    branches: [audit/e2e-7ec3886-temp]
+    paths:
+      - 'e2e-live/**'
+      - 'playwright.live.config.ts'
+      - '.github/workflows/audit-live-temp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-live-temp
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: First load and switches, real providers (Chromium, Firefox, WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run checks
+        run: npx playwright test -c playwright.live.config.ts --reporter=list 2>&1 | tee live.log || true
+      - name: Metrics
+        if: always()
+        run: |
+          echo "Runner region is unknown; provider status codes below tell reachability apart from app behaviour." | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -o 'AUDIT-METRIC .*' live.log | tee -a "$GITHUB_STEP_SUMMARY" || echo "no metrics" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E '^\s+(✓|✘|-)' live.log | tee -a "$GITHUB_STEP_SUMMARY" || true

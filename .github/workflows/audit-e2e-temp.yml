@@ -4,8 +4,7 @@
 name: Audit e2e (temporary)
 
 on:
-  push:
-    branches: [audit/e2e-7ec3886-temp]
+  # Push trigger removed so later commits on this branch do not cancel the running suite.
   workflow_dispatch:
 
 permissions:
