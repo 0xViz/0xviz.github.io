@@ -1,178 +1,84 @@
-# Widget Guide
+# Widget guide
 
-How to add or customize widgets in 0xViz. **Normative rules:** [WIDGET-STANDARD.md](./WIDGET-STANDARD.md). **Starter copy-paste:** [../templates/widget/README.md](../templates/widget/README.md). Shell, grid, and themes: [THEME-GUIDE.md](./THEME-GUIDE.md). Backend API: [../backend/README.md](../backend/README.md).
-
-0xViz is widget-native: start from [templates/widget/](../templates/widget/) or built-in panels, then add your own **reusable** market research widgets.
-
-**Scope:** Widget **body** only. The shell (title bar, header dropdowns, close, resize) lives in `App.tsx` as a shadcn `Card` and is shared by all widgets.
-
----
-
-## Reusable widget model
-
-A widget is reusable in three ways:
-
-| Concept | What it means |
-|---------|----------------|
-| **Template** | One entry in `WIDGET_REGISTRY` (`src/widgets/registry/definitions.tsx`) |
-| **Instance** | Each add from the Add widget menu → unique id (`notes-a1b2c3`), own settings and grid slot |
-| **Portable** | Body + libs from another project; wire via one registry entry + `*Panel.tsx` |
-
-Example: **Market Times** — session logic in `src/lib/marketSessions.ts`, body in `MarketTimesPanel.tsx`, no backend required.
-
-Rules:
-
-- Register the template once in the registry; users can add as many instances as they need
-- Key per-instance state by `panelId` unless `stateScope` is `workspace`
-- Do not duplicate shell chrome in widget bodies
-- Prefer shadcn semantic tokens over hardcoded colors when porting CSS
-
----
-
-## Anatomy
-
-| Layer | File | Responsibility |
-|-------|------|----------------|
-| Shell | `src/App.tsx` | shadcn `Card` — title, header dropdowns, close, drag/resize |
-| Registry | `src/widgets/registry/` | `WidgetDefinition` — component, layout, header fields, data metadata |
-| Body | `src/*Panel.tsx` | Widget-specific UI + data hooks |
-
-```
-┌─ CardHeader ──────────────────────────────────────┐
-│  [Exchange ▾] [Interval ▾] [Tools ▾]           ×  │
-├─ CardContent ─────────────────────────────────────┤
-│  … widget content …                               │
-└───────────────────────────────────────────────────┘
-```
-
-Market widgets show compact dropdowns in the panel header (`PanelHeaderControls`).
-
----
-
-## Widget instances
-
-- `WIDGET_REGISTRY` in `src/widgets/registry/definitions.tsx`
-- `panels.ts` derives `PANEL_CATALOG` and instance helpers from the registry
-- Each added widget gets a **unique instance id** (`notes-a1b2c3`) via `createPanelInstance()`
-- **Add widget** menu → pick type → **adds** a new instance (`WidgetSelect` reads the registry)
-- Panel **X** → removes that instance
-- Layout `i` field = instance id
-
----
+To add another copy of an existing panel, use [Add widget](USAGE.md#build-your-workspace). To create a new type, work in a source checkout. The [widget standard](WIDGET-STANDARD.md) defines the contract. The [starter](../templates/widget/README.md) supplies the exact registration example.
 
 ## Add a new widget
 
-Follow [WIDGET-STANDARD.md](./WIDGET-STANDARD.md), then:
+**First milestone** — add **My Widget** twice, see a different ID in each body and keep both positions after reload. No provider, backend or custom header is needed.
 
-1. Copy [templates/widget/WidgetPanel.tsx](../templates/widget/WidgetPanel.tsx) into `src/` (or author your own body).
-2. Add one `WidgetDefinition` in `src/widgets/registry/definitions.tsx`.
+1. Follow [local setup](../CONTRIBUTING.md#set-up). Agents should read [working boundaries](../AGENTS.md#working-boundaries) and confirm the authorized change before editing or running anything.
+2. Choose a stable ID. The example uses `my-widget`. Check the [registry](../src/widgets/registry/definitions.tsx) for duplicates and [ambiguous prefixes](WIDGET-STANDARD.md#identity-and-instances).
+3. Follow the [starter steps](../templates/widget/README.md#steps) to copy the body, rename the export and register it once. Keep the starter’s instance label visible for the first check.
+4. In the local build, choose **Add widget → My Widget** twice. Move one, reload, close one and try **Reopen closed My Widget**. Compare IDs as well as appearance. See the [expected results](../templates/widget/README.md#check-the-result).
+5. Once the two instances are independent, replace the sample body. For a [local clock](../CONTRIBUTING.md#example-of-a-scoped-widget-contribution), follow [15min Countdown](../src/CountdownPosterPanel.tsx). Keep time calculations in a [pure helper](../src/lib/countdownPoster.ts) and clean up the timer on unmount. For a data panel, follow [Stat Card](#trace-a-live-widget).
+6. Update the relevant usage and development references. Apply the [definition of done](WIDGET-STANDARD.md#definition-of-done) to the actual change. Record unverified steps explicitly.
 
-### 1. Register in `definitions.tsx`
+## Anatomy
 
-```tsx
-{
-  id: 'mywidget',
-  title: 'My Widget',
-  description: 'Optional subtitle',
-  component: MyWidgetPanel,
-  grid: { x: 0, y: 0, w: 6, h: 6, minW: 6, minH: 6 },
-  headerSettings: {
-    interval: false,
-    indicators: false,
-  },
-  stateScope: 'instance',
-  data: { kind: 'none' },
-},
-```
+| Follow the action | Where it happens |
+| --- | --- |
+| Define one type | [Definitions](../src/widgets/registry/definitions.tsx) supply `WidgetId`, the body and its metadata. [Types](../src/widgets/registry/types.ts) define the props and fields. |
+| Pick a type | [Add widget](../src/WidgetSelect.tsx) reads the registry. [Gallery](../src/WidgetGallery.tsx) filters out bare entries and groups the rest. [Preview](../src/WidgetPreview.tsx) draws a static card or a generic outline. |
+| Create an instance | [Panel helpers](../src/panels.ts) derive `PANEL_CATALOG`, create the instance and set layout `i` to its ID. [Placement](../src/lib/placePanel.ts) searches for free space. |
+| Render a body | [App](../src/App.tsx) resolves the definition and passes `panelId` and `headerSettings` to its component. The shell supplies normal panel controls. |
 
-- `minW` × `minH` — minimum size
-- `openSize: { w, h }` (next to `grid`) — size when added from the Add widget menu; without it the minimum size
-- lg grid: 36 columns, `rowHeight` 11px → height ≈ `h × 11px`
-- `data.kind: 'none'` when the widget has no backend queries; use `rest` with `candles` for metadata only
-- Live data: `stream` (`channel`) or `query-and-stream` (`queries` + `channel` / `channels`) — **Perp Chart** (`btc-perpetual-chart`) uses `query-and-stream` with REST candles and per-interval WebSocket channels (see [WIDGET-STANDARD](./WIDGET-STANDARD.md))
-- Market widgets can set `headerSettings.interval`, `indicators`, and `tools`; register values via `useMarketWidgetSettings` in the panel body
-- A chart without candles sets `headerSettings.chartMenu` for the Chart settings menu and note, and registers its own `marketIntervalOptions` and indicators with `useWidgetSettingsRegistration` (example: `useBinaryWideIndicators.ts`)
-- `widgetHasHeaderControls(definition)` in the registry drives header chrome (interval, indicators, **tools**) — no separate configurable set
+A normal addition needs no new route, hand-maintained ID union or branch in the shell. When porting a widget, bring its body and reusable calculation logic. Leave the previous application’s window controls, global data clients and storage assumptions behind.
 
-### 2. Create panel component
+## Widget instances
 
-```tsx
-import type { WidgetInstanceProps } from '@/widgets/registry/types'
+Choose who owns each value before choosing storage.
 
-export function MyWidgetPanel({ panelId, headerSettings }: WidgetInstanceProps) {
-  // …
-}
-```
+| Value | Pattern |
+| --- | --- |
+| A temporary hover or draft | Keep it local to the mounted body. It may disappear on a workspace switch. |
+| One panel’s exchange | Read [Stat Card settings](../src/statCardSettings.ts) through [usePanelSetting](../src/hooks/usePanelSetting.ts) with `panelId`. Sanitize stored data and update that record only. |
+| Files shared by Notes panels | Pass the rendered [workspace ID](../src/context/workspaceScopeContextValue.ts) to the [notes session](../src/lib/notesSession.ts). Keep tab selection per panel. |
+| A shared market feed | Share by channel or request identity. Keep the panel’s own controls and selected source separate. |
 
-`App.tsx` renders `definition.component` with `panelId` and `headerSettings` from the registry.
+## Trace a live widget
 
-### 3. Widget picker
+Follow **Stat Card** from the exchange selector to the last unsubscribe.
 
-`WidgetSelect.tsx` lists `WIDGET_REGISTRY` — new entries appear automatically. So does the gallery of the Widget Button (`WidgetGallery.tsx`): set `category` for its group and add a drawing to `WidgetPreview.tsx`.
-
----
-
-## Data contract
-
-Shared types live in `src/widgets/data/types.ts`:
-
-- **Query names** — `WidgetDataQuerySource` (`candles`) appear in each widget’s registry `data` metadata (`definitions.tsx`).
-
-Registry metadata does **not** run queries in this stage — panels fetch via `api/client.ts`.
-
-### Data widget UI states
-
-Data panels use `WidgetDataStateView` (`src/widgets/components/WidgetDataStateView.tsx`) while loading and for errors (`loading`, `error`). Pass an optional `loadingFallback` to keep a widget-specific skeleton; otherwise a simple shared loading placeholder is shown. A widget that can recover retries by itself and passes `onRetry`, which adds a **Retry** button (Perp Chart: `src/market/chartLoadRetry.ts`). **Ready** content stays in each panel component. Notes and Market Times do not use this boundary — they load no market data.
+1. The [definition](../src/widgets/registry/definitions.tsx) declares candle queries and possible ticker channels. [StatCardPanel](../src/StatCardPanel.tsx) reads the selected exchange and renders its picker in the panel’s header slot.
+2. The panel keys its reading by exchange. A change mounts a fresh reading, so the previous exchange’s value cannot label the new one.
+3. [useBtcPriceStat](../src/hooks/useBtcPriceStat.ts) subscribes to `perpTickerChannel(exchange)`. When the connection opens, it requests recent history through a cache shared for ten seconds per exchange. [perpTicker](../src/market/perpTicker.ts) supplies the direct provider paths.
+4. Live events update the price, change and trend. [Trend helpers](../src/lib/statTrend.ts) merge late history with points already received. If history fails, the line can grow from live points.
+5. Before the first reading, the body shows loading or a connection error. After a reading, the status distinguishes live from reconnecting. Cleanup ignores late history and calls the returned unsubscribe function.
+6. With two cards on one exchange, closing one should leave the other live. Changing the second to another exchange should release the old subscription if no other consumer remains. Compare the [Stat Card scenarios](../e2e/stat-card.spec.ts) and [subscription tests](../src/lib/streamSubscriptionRegistry.test.ts).
 
 ### WebSocket stream foundation
 
-Registry `data` kinds `stream` and `query-and-stream` carry `channel` or `channels` for live feeds. Shared transport lives in `src/widgets/stream/` (`WidgetStreamClient`, message types). The price ticker always, and candle channels by default, connect straight to the exchange. Other channels, and candle channels with `VITE_MARKET_DATA_SOURCE=relay`, connect to same-origin `/api/ws/{channel}`, which Vite proxies to the backend on port 57342.
+Use an existing hook or feed when its semantics match. For a channel, [subscribeWidgetStream](../src/widgets/stream/sharedClient.ts) routes the request. The [shared hub](../src/lib/streamSubscriptionRegistry.ts) distributes messages and connection state. Keep the unsubscribe function for each subscription.
 
-Subscribe with `subscribeWidgetStream(channel, handlers)` from `@/widgets/stream/sharedClient`, **not** with a fresh `WidgetStreamClient` per widget: the channel name is the subscription identity, so a ref-counted hub (`src/lib/streamSubscriptionRegistry.ts`) keeps exactly one socket per channel while any panel needs it, fans messages and connection state out to every subscriber, and closes it with the last unsubscribe (Issue #238 measured two panels dialing two identical sockets). Use `WidgetStreamClient` directly only for a deliberately unshared connection.
-
-Identical reads are shared too: `createRequestCache` (`src/lib/requestCache.ts`) joins in-flight requests and reuses a settled response for a short TTL, which is what the market klines/context/history, liquidation page and bucket clients use. A widget that would otherwise re-request the same payload on a remount or a sibling panel should route through the same helper.
-
-**Perp Chart** is the built-in live widget: it loads history over REST and subscribes to `binance.usdm.btcusdt.kline.{interval}` for candle updates. Both go straight to the exchange by default; `VITE_MARKET_DATA_SOURCE=relay` routes them through the backend.
-
----
+Perp Chart reads [history](../src/api/client.ts) and subscribes to the selected exchange and interval. Candle streams go direct by default. With `VITE_MARKET_DATA_SOURCE=relay` they use the [backend](../backend/README.md) through `/api/ws/{channel}`. Tickers and trade streams remain direct. [Stored liquidations](../src/market/liquidationsSource.ts) use a separate historical source in direct mode.
 
 ## Built-in widgets
 
-| Widget | id | Data hook | Header fields |
-|--------|------|-----------|------------------|
-| Notes | `notes` | `notesStorage` | — |
-| Market Times | `market-times` | `marketSessions` lib | — |
-| Stat Card | `stat-card` | `useBtcPriceStat` (REST history + shared ticker stream) | exchange, in its own `headerSlot` |
-| BTC 15m Odds | `polymarket-odds-card` | `useBtc15mOdds`: `polymarketOddsFeed.ts` for Polymarket, `btc15mWatchlistFeed.ts` for the others (one feed each for all cards) | market, in its own `headerSlot` |
-| BTC 15m Watchlist | `btc-15m-watchlist` | `btc15mWatchlistFeed.ts` (market lookup and quote streams of Polymarket, Lighter and Hyperliquid, one for all watchlists) | — |
-| BTC 15m Cheapest Pair | `btc-15m-cheapest-pair` | `btc15mWatchlistFeed.ts`, `cheapestPair` | — |
-| BTC 15m Up vs Down | `btc-15m-up-down` | `btc15mWatchlistFeed.ts`, `describeLean` | — |
-| BTC 15m Orderbook | `btc-15m-orderbook` | `btc15mOrderbookFeed.ts` (one feed per market for all panels), `orderbookStreams.ts`, `orderbook.ts` | market, side and order size, in its own `headerSlot` and body |
-| 15min Countdown | `countdown-15m` | `readCountdownFace` (`lib/countdownPoster.ts`), local clock only | — |
-| 15min Binary Wide | `binary-wide-15m` | `useBinaryRound` (one shared feed per exchange: past trades, 1m candles and the trade stream); liquidations and liquidation levels like the Perp Chart | exchange, interval, indicators, chart settings, note |
-| 15min Binary Zoom | `binary-zoom-15m` | Same as 15min Binary Wide | exchange, indicators, chart settings, note |
-| Perp Chart | `btc-perpetual-chart` | `BtcPerpetualChartPanel` (REST + `WidgetStreamClient`) | exchange, interval, indicators, tools (panel header shows no static title — `hideHeaderTitle`) |
+| Widget | Registry ID | Implementation to follow |
+| --- | --- | --- |
+| Notes | `notes` | [Shared files, panel tabs and header slot](../src/NotesPanel.tsx) |
+| Market Times | `market-times` | [Exchange session calculations](../src/lib/marketSessions.ts) |
+| Perp Chart | `btc-perpetual-chart` | [Candles, indicators, drawings and account markers](../src/BtcPerpetualChartPanel.tsx) |
+| Stat Card | `stat-card` | [Exchange picker and shared price feed](#trace-a-live-widget) |
+| BTC 15m Odds | `polymarket-odds-card` | [Polymarket and watchlist sources](../src/hooks/useBtc15mOdds.ts) |
+| BTC 15m Watchlist | `btc-15m-watchlist` | [Shared round feed](../src/market/btc15mWatchlistFeed.ts) |
+| BTC 15m Cheapest Pair | `btc-15m-cheapest-pair` | [Market selection and pair calculation](../src/market/btc15mMarkets.ts) |
+| BTC 15m Up vs Down | `btc-15m-up-down` | [Bars from watchlist readings](../src/Btc15mUpDownPanel.tsx) |
+| BTC 15m Orderbook | `btc-15m-orderbook` | [Book per market](../src/market/btc15mOrderbookFeed.ts) and [size estimate](../src/market/orderbook.ts) |
+| 15min Countdown | `countdown-15m` | [Clock and display](../src/CountdownPosterPanel.tsx) |
+| 15min Binary Wide | `binary-wide-15m` | [Round feed per exchange](../src/market/binaryRoundFeed.ts) |
+| 15min Binary Zoom | `binary-zoom-15m` | [Fixed-window variant of Wide](../src/BinaryWidePanel.tsx) |
+| Widget Button | `widget-button` | [Bare control that opens the gallery](../src/WidgetButtonPanel.tsx) |
 
-Perp Chart tools (when `headerSettings.tools` is true): Fixed Range Volume Profile, Rectangle / Box, Line, Anchored VWAP — instances persist per `panelId` (`0xdeck-widget-fixed-range-vp-instances`, `0xdeck-widget-rectangle-instances`, `0xdeck-widget-line-instances`, `0xdeck-widget-anchored-vwap-instances`). Rolling VWAP overlay instances (settings embedded per instance) persist under `0xdeck-widget-rolling-vwap-instances`; `0xdeck-widget-rolling-vwap-settings` is legacy migration input only. See [README Perp Chart](../README.md#perp-chart-widget).
+## Troubleshooting
 
-## Semantic colors
+| Symptom | First place to look |
+| --- | --- |
+| The entry is missing | Check the running checkout, named import and registry entry. The hosted site has its own build. |
+| The wrong body opens | Compare template IDs with the [instance resolver](../src/widgets/registry/index.ts). |
+| The panel opens too small | Compare `openSize` with `grid.minW` and `grid.minH`. |
+| The picker is missing | Check the [header conditions](WIDGET-STANDARD.md#header-settings) and the mounted registration or portal. |
+| The second panel changes the first | Check for a shared settings key without `panelId`. Check workspace scope for deliberately shared content. |
+| A live panel looks local in the registry | Trace its hook. Round-specific feeds can have [no static channel declaration](WIDGET-STANDARD.md#data-modes). |
 
-| Token / class | Meaning |
-|---------------|---------|
-| `text-foreground` | Primary data |
-| `text-muted-foreground` | Labels, secondary text |
-| `text-bid` / `text-ask` | Buy / sell side |
-| `text-up` / `text-down` | Positive / negative change |
-| `text-long` / `text-short` | Position side |
-
-Typography: Inter (theme default), `text-xs`, `tabular-nums` for numbers.
-
----
-
-## Checklist
-
-- [ ] Entry in `WIDGET_REGISTRY` with `grid.minW` / `grid.minH` and `headerSettings`
-- [ ] Panel component accepts `WidgetInstanceProps`
-- [ ] shadcn components; no hardcoded colors
-- [ ] Per-widget state keyed by `panelId` (instance id) when `stateScope: 'instance'`
-- [ ] No widget-specific shell chrome in `App.tsx`
+Standalone file import and the MCP creation flow are [future goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget). A developer and a coding agent use the same source path today.
