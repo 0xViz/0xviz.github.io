@@ -1,0 +1,46 @@
+# Temporary: independent Tester run for PR #321 at a fixed SHA.
+# Lives only on branch tester/e2e-pr321-2e8c322, which is never merged to main.
+name: Tester e2e PR 321 (temporary)
+
+on:
+  push:
+    branches: ['tester/e2e-pr321-2e8c322']
+
+permissions:
+  contents: read
+
+env:
+  TEST_SHA: 2e8c322c12e78d464b172901db72ab4e050a9e06
+
+jobs:
+  e2e:
+    name: Full Playwright suite in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout the tested SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+      - name: Confirm the checked-out SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $(git rev-parse HEAD)"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Versions
+        run: |
+          node --version
+          npx playwright --version
+          node -e "require('@playwright/test').chromium.launch().then(async b => { console.log('Chromium ' + b.version()); await b.close() })"
+          lsb_release -ds || true
+      - name: Run
+        run: npx playwright test
