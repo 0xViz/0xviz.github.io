@@ -51,6 +51,18 @@ One goal is a standalone widget file you can write by hand or describe to an age
 
 For local development, follow [setup and verification](CONTRIBUTING.md#set-up). The frontend uses Node.js 24 and runs on port `57341`. The optional [FastAPI service](backend/README.md) runs on `57342` for API and relay work. Live data requires network access.
 
+## Supported browsers and devices
+
+The supported and tested matrix currently covers the Chromium engine on desktop, including current
+Google Chrome and Microsoft Edge releases. The automated browser suite uses Playwright's Desktop
+Chrome profile at a 1440 × 900 viewport, with additional responsive checks at narrow desktop and
+mobile-sized viewports. A keyboard and mouse are assumed for the desktop matrix.
+
+Firefox and WebKit/Safari are outside the current support matrix. The existing calibration run had
+unresolved failures in those engines, so they remain documented exclusions until the owner chooses
+the next browser matrix. This does not claim that 0xViz cannot render there. It explains which
+browser/device combinations the project currently tests and supports.
+
 The frontend uses React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui and react-grid-layout v2. The optional backend uses FastAPI and DuckDB.
 
 ## Contributing
