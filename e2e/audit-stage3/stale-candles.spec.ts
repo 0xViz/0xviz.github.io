@@ -1,5 +1,6 @@
 import { expect, test, type WebSocketRoute } from '@playwright/test'
 import { mockApi } from '../../perf/workload.mjs'
+import { capturePaneCanvasText } from '../paneCanvasText'
 
 // Audit A06-001/binance and /hyperliquid (temporary branch, never merged).
 // After one live candle the stream goes quiet. Record what tells the user that the
@@ -7,9 +8,9 @@ import { mockApi } from '../../perf/workload.mjs'
 const PANEL = 'btc-perpetual-chart-stale'
 const EDGE = 1_700_000_000
 
-function candle(index: number) {
+function candle(index: number, symbol = 'BTCUSDT') {
   const close = 30_000 + Math.sin(index / 17) * 400
-  return { symbol: 'BTCUSDT', interval: '1m', time: EDGE + index * 60, open: close - 12, high: close + 34, low: close - 34, close, volume: 10, closed: true }
+  return { symbol, interval: '1m', time: EDGE + index * 60, open: close - 12, high: close + 34, low: close - 34, close, volume: 10, closed: true }
 }
 
 for (const exchange of ['binance', 'hyperliquid']) {
@@ -24,12 +25,14 @@ for (const exchange of ['binance', 'hyperliquid']) {
       localStorage.setItem('0xdeck-widget-market-indicators', JSON.stringify({ [panel]: [] }))
       sessionStorage.setItem('seeded', '1')
     }, { panel: PANEL, ex: exchange })
+    const canvas = await capturePaneCanvasText(page)
     await mockApi(page, new Map())
+    const symbol = exchange === 'hyperliquid' ? 'BTC' : 'BTCUSDT'
     const sockets: WebSocketRoute[] = []
     await page.routeWebSocket(/\/api\/ws\//, (socket) => { sockets.push(socket) })
     await page.route((url) => url.pathname.includes('/klines/'), (route) => {
-      const candles = Array.from({ length: 750 }, (_, i) => candle(i - 750))
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ exchange, symbol: 'BTCUSDT', interval: '1m', candles, available_from: EDGE - 21_000 * 60 }) })
+      const candles = Array.from({ length: 750 }, (_, i) => candle(i - 750, symbol))
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ exchange, symbol, interval: '1m', candles, available_from: EDGE - 21_000 * 60 }) })
     })
     await page.goto('/')
     const chart = page.getByTestId('btc-perp-chart')
@@ -45,16 +48,16 @@ for (const exchange of ['binance', 'hyperliquid']) {
       return { status, flags }
     })
     if (kline) {
-      kline.send(JSON.stringify({ type: 'event', channel: decodeURIComponent(kline.url().split('/api/ws/')[1]), timestamp: new Date().toISOString(), payload: { ...candle(-1), close: 30_123, closed: false } }))
+      kline.send(JSON.stringify({ type: 'event', channel: decodeURIComponent(kline.url().split('/api/ws/')[1]), timestamp: new Date().toISOString(), payload: { ...candle(-1, symbol), close: 30_123, closed: false } }))
     }
-    await page.waitForTimeout(2_000)
-    const fresh = await read()
+    await page.waitForTimeout(4_000)
+    const fresh = { ...(await read()), canvas: (await canvas.texts()).filter((t) => /LIVE|STALE|ago|cross|rgba/.test(t)) }
     await panel.screenshot({ path: test.info().outputPath('fresh.png') }).catch(() => undefined)
     await page.waitForTimeout(75_000)
-    const quiet = await read()
+    const quiet = { ...(await read()), canvas: (await canvas.texts()).filter((t) => /LIVE|STALE|ago|cross|rgba/.test(t)) }
     await panel.screenshot({ path: test.info().outputPath('quiet.png') }).catch(() => undefined)
     console.log(`OBS A06-001 ${exchange}: fresh ${JSON.stringify(fresh)}`)
     console.log(`OBS A06-001 ${exchange}: after 77 s quiet ${JSON.stringify(quiet)}`)
-    console.log(`OBS A06-001 ${exchange}: distinguishable=${JSON.stringify(fresh) !== JSON.stringify(quiet)}`)
+    console.log(`OBS A06-001 ${exchange}: text or canvas changed after quiet=${JSON.stringify(fresh) !== JSON.stringify(quiet)}`)
   })
 }
