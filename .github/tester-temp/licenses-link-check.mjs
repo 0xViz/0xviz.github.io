@@ -17,10 +17,17 @@ const r = await context.request.get(url)
 console.log('Opened URL path:', new URL(url).pathname, 'status:', r.status(), 'content-type:', r.headers()['content-type'])
 const text = (await popup.locator('body').innerText())
 console.log('Characters shown in the opened tab:', text.length)
+const raw = await r.text()
+const line = text.split('\n').find(l => l.includes('2025 TradingView')) ?? '(no line with "2025 TradingView")'
+console.log('Line shown in the tab:', JSON.stringify(line))
+const rawLine = raw.split('\n').find(l => l.includes('2025 TradingView')) ?? '(none)'
+console.log('Same line in the served bytes (UTF-8):', JSON.stringify(rawLine))
+console.log('Document characterSet in the tab:', await popup.evaluate(() => document.characterSet))
 let missing = 0
 for (const m of markers) {
   const i = text.indexOf(m)
-  console.log((i >= 0 ? 'FOUND   ' : 'MISSING ') + JSON.stringify(m))
+  const j = raw.indexOf(m)
+  console.log((i >= 0 ? 'FOUND   ' : 'MISSING ') + JSON.stringify(m) + (j >= 0 ? '  (present in served bytes)' : '  (absent in served bytes)'))
   if (i < 0) missing++
 }
 await browser.close()
