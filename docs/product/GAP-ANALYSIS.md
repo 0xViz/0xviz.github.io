@@ -4,13 +4,13 @@
 
 > Which goals are met, what needs to change, and what supports that judgment?
 
-**Status: comparison complete for this pass, interim until the launch audit reports · revision 2.** Revision 2 (2027-01-01 02:50 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
+**Status: comparison complete for this pass, interim until the launch audit reports · revision 2.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:50 UTC · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
+| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
 | Ideal state | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) v1.0 at `7ec3886` · approved priorities, decisions and principles |
 | Current state | [CS-20270101-01](CURRENT-STATE.md) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` |
 | Conditions | Source, local build and unit tests; published site in one cloud browser with unknown region; no Playwright; no relay |
@@ -503,11 +503,11 @@ No cycles found. The smallest independent foundation items are the permission de
 - [x] Launch issues, future ideas and open decisions are separate.
 - [x] Shared record sanitized; sensitive items referred to the private audit record.
 
-**Handoff** — Comparison complete for this pass · revision 2, 2027-01-01 02:50 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
+**Handoff** — Comparison complete for this pass · revision 2, 2027-01-01 02:49 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
 
 ## Revision history
 
 | Revision | UTC | Change |
 |---|---|---|
 | 1 | 2027-01-01 02:31–02:34 | First record, committed 02:34:25 |
-| 2 | 2027-01-01 02:46–02:50 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |
+| 2 | 2027-01-01 02:46–02:49 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |

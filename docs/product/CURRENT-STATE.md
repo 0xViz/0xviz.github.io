@@ -4,13 +4,13 @@
 
 > What does this version do, how does it work and what evidence supports each claim?
 
-**Status: interim, scope of this pass complete · revision 2.** Revision 2 (2027-01-01 02:50 UTC) corrects timestamps, evidence states, M10 and the Playwright viewport description after an independent review; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
+**Status: interim, scope of this pass complete · revision 2.** Revision 2 (2027-01-01 02:49 UTC) corrects timestamps, evidence states, M10 and the Playwright viewport description after an independent review; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:50 UTC · prepared by an AI agent for the project owner |
+| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · prepared by an AI agent for the project owner |
 | Authority | Owner instruction of 2027-01-01: document the current state and gap analysis for candidate `7ec3886`. Install, build, tests, Playwright and local preview allowed in an isolated environment. Live site observation only. No application changes. Public documents only on GitHub; sensitive findings stay in the private audit record. |
 | Source | [0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` · `main` (merge of PR #312, 2027-01-01T02:06:26Z) · no local changes |
 | Vision | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) at the same revision · all sections |
@@ -30,7 +30,7 @@
 
 | Evidence | Claim | Target, conditions and UTC | Source or reproduction | Observed result and limit |
 |---|---|---|---|---|
-| E-001 | Source structure and documented behavior | `7ec3886`, 02:20–02:34, rechecked 02:46–02:50 | Files linked in each section | Establishes structure and intent, not runtime behavior. |
+| E-001 | Source structure and documented behavior | `7ec3886`, 02:20–02:34, rechecked 02:46–02:49 | Files linked in each section | Establishes structure and intent, not runtime behavior. |
 | E-002 | CI passed on the candidate | PR checks, push of `7ec3886`, 02:06 | [Actions history](https://github.com/0xViz/0xviz.github.io/actions/workflows/pr-checks.yml) | Success. The workflow runs build, lint, unit, deploy-script and backend tests. It runs no Playwright. |
 | E-003 | The candidate is published | Pages run 53073512100, 02:07:22 | [Run](https://github.com/0xViz/0xviz.github.io/actions/runs/53073512100) | "Live production deployment verified … 2 generated asset(s) match this build." Valid at that time. |
 | E-004 | Clean install, build and lint | Local, Node 22.24.0, 02:21:10–02:22:14; repeated on Node 24.24.0 in a clean worktree, 02:46:08–02:46:31 | `npm ci`, `npm run build`, `npm run lint` | All exit 0 on both versions, with identical `dist/index.html` (SHA-256 `780e8e09…`). `npm ci` reports 0 vulnerabilities. Build warns that one JavaScript chunk is 1.55 MB (468 kB gzip). |
@@ -299,7 +299,7 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 
 | Field | Record |
 |---|---|
-| Status and version | Interim, scope complete · CS-20270101-01 revision 2 · 2027-01-01 02:50 UTC · `7ec3886` |
+| Status and version | Interim, scope complete · CS-20270101-01 revision 2 · 2027-01-01 02:49 UTC · `7ec3886` |
 | References | Vision at `7ec3886`, sections 03–11, evidence E-001 to E-018 |
 | Comparable targets | Source and unit results for all CAPs; live results for CAP-001/002/003/011/016 under one network |
 | Open items | Browser-level behavior (needs a machine with Playwright browsers or a manual preview); provider reachability from other regions; liquidation host coverage; A14-008 rehearsal |
@@ -310,4 +310,4 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 | Revision | UTC | Change |
 |---|---|---|
 | 1 | 2027-01-01 02:20–02:34 | First record, committed 02:34:25 |
-| 2 | 2027-01-01 02:46–02:50 | After an independent review: (1) evidence and record times corrected to the observed times; the earlier 02:45 and 03:00 end times were later than the commit. (2) CAP-002 lowered to source-verified because the cloud browser's earlier storage was not ruled out; E-013 reworded to what was compared; CAP-023 renamed to the PR-check commands and re-run on Node 24 and Python 3.12. (3) M10 corrected from "Missing" to "partly possible": widgets extend through the registry without core changes, other extensions need chart or market code, all need a rebuild. (4) Playwright viewport description corrected. E-016 and E-018 re-run with timestamps. |
+| 2 | 2027-01-01 02:46–02:49 | After an independent review: (1) evidence and record times corrected to the observed times; the earlier 02:45 and 03:00 end times were later than the commit. (2) CAP-002 lowered to source-verified because the cloud browser's earlier storage was not ruled out; E-013 reworded to what was compared; CAP-023 renamed to the PR-check commands and re-run on Node 24 and Python 3.12. (3) M10 corrected from "Missing" to "partly possible": widgets extend through the registry without core changes, other extensions need chart or market code, all need a rebuild. (4) Playwright viewport description corrected. E-016 and E-018 re-run with timestamps. |
