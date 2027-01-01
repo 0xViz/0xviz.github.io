@@ -1256,8 +1256,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   /**
    * Manual price range restored from a viewport that followed the latest candle.
    * The first fresh stream price decides it: outside the range switches the candle
-   * scale to autoscale, inside keeps it. Cleared by that decision, by a new load
-   * and by any chart interaction before it.
+   * scale to autoscale, inside keeps it. "First fresh price" means the first stream
+   * candle handled after history is ready; candles buffered while history loads are
+   * merged without this check, so the decision waits for the next stream message.
+   * Cleared by that decision, by a new load and by any chart interaction before it.
    */
   const returnPriceRangeCheckRef = useRef<{ from: number; to: number } | null>(null)
   const viewportPersistTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)

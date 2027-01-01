@@ -823,7 +823,7 @@ every event is independent, and two events in one candle produce two marks.
   a store-snapshot proxy, not a browser run: no `min_notional`-enforcing backend is deployed for this
   PR, so the server-side win stays unobservable until #312 ships.
   **Architecture, not cost.** A margin would still not remove the gap: one older candle page is
-  `HISTORY_BATCH_BARS` = **500 bars** (exactly one screen), so it buys one candle page of lead and a
+  `HISTORY_BATCH_BARS` = **500 bars** (one screen when this was measured; the first-open view now shows 120 bars, so one page is about four screens), so it buys one candle page of lead and a
   drag that crosses a second boundary outruns it again. The gap is closed instead by the uncapped
   cursor walk above — one page per newly crossed boundary, 250 ms apart within one walk — with no
   misleading state shown while a multi-page extension is still arriving.
