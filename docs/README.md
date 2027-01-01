@@ -53,7 +53,7 @@ When an approved item is ready for implementation and issue creation is authoriz
 
 ## Product planning
 
-The [product vision](product/PRODUCT-VISION.md) describes where 0xViz is headed. The [active roadmap](NEXT-STEPS.md) is the single place for work order and progress. For example, developers can follow the [source-based widget path](WIDGET-GUIDE.md) today. Importing a standalone widget file and asking an agent to create one through MCP are [design goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
+The [product vision](product/PRODUCT-VISION.md) describes where 0xViz is headed. The [active roadmap](NEXT-STEPS.md) is the single place for work order, dependencies and decisions. Each task's linked issue holds its live status. For example, developers can follow the [source-based widget path](WIDGET-GUIDE.md) today. Importing a standalone widget file and asking an agent to create one through MCP are [design goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
 
 The three documents below are **methods and blank templates**. They explain how to produce and update records. An empty form provides no evidence about a release or its priorities.
 
