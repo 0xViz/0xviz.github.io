@@ -65,7 +65,7 @@ Only a public address is needed. The app reads trades without signing orders. Ke
 
 Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter is available for wallet markers and **Stat Card** prices. **Stat Card** also supports Binance and Hyperliquid and shows the 24-hour change and a one-hour trend.
 
-**Aggregated Liquidations** uses Binance data on either candle exchange. Historical liquidations depend on a separate recording service. Check coverage notices before interpreting a gap. See [chart sources and limits](../README.md#perp-chart-widget).
+**Aggregated Liquidations** uses Binance data on either candle exchange. New liquidations come straight from Binance. Binance publishes no liquidation history, so older ones come from a recording service run for this project. It records Binance's public liquidation stream and offers read-only history to every visitor. It is not a Binance service. When the service is unavailable, the pane still shows new liquidations. Check the status dot and coverage notices before interpreting a gap. See [chart sources and limits](../README.md#perp-chart-widget).
 
 ## Follow a 15-minute round
 
