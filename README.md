@@ -162,6 +162,7 @@ docs/                      Guides (see docs/README.md)
 
 | Project | Role | License |
 |---------|------|---------|
+| [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) by [TradingView](https://www.tradingview.com/) | Perp Chart candles; its attribution notice is in the app under **About → Credits** | [Apache 2.0](https://github.com/tradingview/lightweight-charts/blob/v5.2.0/LICENSE) |
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable widget grid | MIT |
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
 | [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |

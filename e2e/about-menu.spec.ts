@@ -40,3 +40,17 @@ test('the About menu lists the shortcuts', async ({ page }) => {
   await page.getByRole('button', { name: 'About' }).click()
   await expect(page.getByRole('menuitem', { name: 'GitHub' })).toBeVisible()
 })
+
+test('the About menu credits TradingView with its notice and a link', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'About' }).click()
+  await page.getByRole('menuitem', { name: 'Credits' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Credits' })
+  await expect(dialog.getByText('TradingView Lightweight Charts™', { exact: false })).toBeVisible()
+  await expect(dialog.getByText('2025 TradingView, Inc.', { exact: false })).toBeVisible()
+  const link = dialog.getByRole('link', { name: 'TradingView', exact: true })
+  await expect(link).toHaveAttribute('href', 'https://www.tradingview.com/')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
