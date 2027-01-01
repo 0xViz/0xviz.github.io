@@ -4,13 +4,13 @@
 
 > Which goals are met, what needs to change, and what supports that judgment?
 
-**Status: comparison complete for this pass, interim until the launch audit reports · revision 3.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
+**Status: comparison complete for this pass, interim until the launch audit reports · revision 4.** Revision 2 (2027-01-01 02:49 UTC) completes every gap card, adds acceptance criteria where missing (including GAP-016), corrects timestamps and the M10 assessment after an independent review; see [Revision history](#revision-history). This record compares [CS-20270101-01](CURRENT-STATE.md) with the [product vision](PRODUCT-VISION.md). It keeps approved decisions, proposals and open questions apart. It sets no implementation order, assigns no work and makes no launch decision. Questions that need sensitive detail were referred to the private audit record and appear here only as referrals.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
+| Analysis | GA-20270101-01 · revision 1 written 2027-01-01 02:31–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:15 UTC (review follow-up) · prepared by an AI agent for the project owner under the same authority as CS-20270101-01 |
 | Ideal state | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) v1.0 at `7ec3886` · approved priorities, decisions and principles |
 | Current state | [CS-20270101-01](CURRENT-STATE.md) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` |
 | Conditions | Source, local build and unit tests; published site in one cloud browser with unknown region; no Playwright; no relay |
@@ -82,7 +82,7 @@
 | Field | GAP-001 · Evolution roadmap is not yet on GitHub |
 |---|---|
 | Ideal State Reference | V-002 · approved priority 2 |
-| Current State Reference | CS section 13, 14 · [NEXT-STEPS](../NEXT-STEPS.md) at `7ec3886` |
+| Current State Reference | CS section 13, 14 · [NEXT-STEPS at `7ec3886`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/NEXT-STEPS.md) |
 | Gap Description | The single active roadmap names `efedbdb` as baseline, says the live revision is unverified and marks no task `Ready`. No prioritized gaps, dependencies or task cards exist. |
 | Root Cause | Planning records were deliberately paused until current-state evidence existed (NEXT-STEPS "What is needed first?"). |
 | User Impact | Contributors and agents cannot pick up work; announcement readers cannot see direction with priorities. |
@@ -496,6 +496,8 @@ No cycles found. The smallest independent foundation items are the permission de
 | GAP-006, GAP-009, GAP-014, GAP-007 | Foundation | Format, runtime and permission decisions | Decision records first |
 | GAP-005, GAP-008, GAP-010, GAP-011, GAP-012, GAP-015, GAP-016 | Evolution | Foundation items | Plan after launch |
 
+**Timing changed by the roadmap (revision 4 note).** The owner set modularity and extensibility as the first post-launch priority. The roadmap therefore moves GAP-016 (chart extensions, TASK-016 to TASK-018) and the first GAP-008 step (minimal MCP server and the first end-to-end MCP trial, TASK-029 and TASK-028) into PH-02 Foundations. The row above keeps this pass's original timing; [docs/NEXT-STEPS.md](../NEXT-STEPS.md) is the current plan.
+
 - [x] Every approved goal has a state tied to release evidence.
 - [x] Partial, Missing and Misaligned rows have deduplicated cards.
 - [x] M01–M10 and the six handoff principles are covered or explicitly pending.
@@ -503,7 +505,7 @@ No cycles found. The smallest independent foundation items are the permission de
 - [x] Launch issues, future ideas and open decisions are separate.
 - [x] Shared record sanitized; sensitive items referred to the private audit record.
 
-**Handoff** — Comparison complete for this pass · revision 2, 2027-01-01 02:49 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
+**Handoff** — Comparison complete for this pass · revision 4, 2027-01-01 08:15 UTC · next: audit scope and checklist (stage 1–2), then roadmap. This record sets no implementation order, assignment, publication or launch decision.
 
 ## Revision history
 
@@ -512,3 +514,4 @@ No cycles found. The smallest independent foundation items are the permission de
 | 1 | 2027-01-01 02:31–02:34 | First record, committed 02:34:25 |
 | 2 | 2027-01-01 02:46–02:49 | After an independent review: record times corrected; every gap card now has all template fields, with acceptance criteria added where they were missing (GAP-016 in particular); M10 assessed as partly possible instead of ending at the registry; Playwright scope described accurately in GAP-003. Gap states and counts are unchanged. |
 | 3 | 2027-01-01 03:04–03:06 | After a second review, states now follow the Current State evidence: V-008/a, V-008/b and V-009 moved from Implemented to Unverified (only one network and no browser check of labels), V-008/c from Partial to Missing (no verification path found), V-012 and V-024 cite a recorded search. Summary and counts updated: Implemented 2, Partial 8, Missing 9, Misaligned 1, Unverified 7. Gap cards unchanged. |
+| 4 | 2027-01-01 08:10–08:15 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the NEXT-STEPS link points to its `7ec3886` revision; a note records that the roadmap moved GAP-016 and the first GAP-008 step into PH-02 Foundations. States and counts are unchanged. |

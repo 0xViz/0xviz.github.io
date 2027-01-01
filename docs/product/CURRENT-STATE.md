@@ -4,13 +4,13 @@
 
 > What does this version do, how does it work and what evidence supports each claim?
 
-**Status: interim, scope of this pass complete · revision 3.** Revisions 2 and 3 (2027-01-01) correct timestamps, evidence states, M10, the Playwright viewport description and the remaining verification claims after two independent reviews; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
+**Status: interim, scope of this pass complete · revision 4.** Revisions 2 to 4 (2027-01-01) correct timestamps, evidence states, M10, the Playwright viewport description and the remaining verification claims after two independent reviews; see [Revision history](#revision-history). This record describes the source, local build and published site at one revision. It sets no priority, grants no authority for further work and makes no launch decision. Only the [launch audit](../audit/README.md) determines readiness. Browser-level behavior that this pass could not exercise is marked `UNVERIFIED` with the next step.
 
 ## 01 Assessment Scope
 
 | Field | Record |
 |---|---|
-| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · prepared by an AI agent for the project owner |
+| Assessment | CS-20270101-01 · revision 1 written 2027-01-01 02:20–02:34 UTC (committed 02:34:25 UTC) · revision 2 on 2027-01-01 02:46–02:49 UTC · revision 3 on 03:04–03:06 UTC (committed 03:05:44) · revision 4 on 08:10–08:15 UTC (review follow-up) · prepared by an AI agent for the project owner |
 | Authority | Owner instruction of 2027-01-01: document the current state and gap analysis for candidate `7ec3886`. Install, build, tests, Playwright and local preview allowed in an isolated environment. Live site observation only. No application changes. Public documents only on GitHub; sensitive findings stay in the private audit record. |
 | Source | [0xViz/0xviz.github.io](https://github.com/0xViz/0xviz.github.io) · `7ec38867e17da381c7ab9537912b4ba7e3280a99` · `main` (merge of PR #312, 2027-01-01T02:06:26Z) · no local changes |
 | Vision | [PRODUCT-VISION.md](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/product/PRODUCT-VISION.md) at the same revision · all sections |
@@ -96,7 +96,7 @@ Verification states follow the [method](templates/02-CURRENT-STATE.md#evidence).
 | Vision reference and behavior | Decision type | Related CAPs | Evidence or question |
 |---|---|---|---|
 | Approved priorities · launch readiness | approved | CAP-023, CAP-024 | This record is its first input. |
-| Approved priorities · roadmap on GitHub before announcement | approved | — | [NEXT-STEPS](../NEXT-STEPS.md) still names `efedbdb` as baseline and lists no `Ready` task. |
+| Approved priorities · roadmap on GitHub before announcement | approved | — | [NEXT-STEPS at `7ec3886`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/NEXT-STEPS.md) still names `efedbdb` as baseline and lists no `Ready` task. |
 | Agent-First Repository · six principles | approved | CAP-025 | Rehearsal pending (A14-008). |
 | First visit · empty canvas with three paths | approved | CAP-002, CAP-003 | Current default is a populated workspace with one path (built-in widgets). E-010, E-011 |
 | Build with AI · MCP connection and import | approved | none | Search record E-018: no match |
@@ -241,7 +241,7 @@ The backup file contains every `0xdeck-*` key, including notes and addresses. A 
 | [README](../../README.md) | Visitor: what is it, how to try | Matches widget count and controls | Lists current features and labels future goals. Detail sections are long. |
 | [USAGE](../USAGE.md) | User: workspace, chart, backup | Matches the Add widget menu and the Perp Chart header controls observed (E-010, E-011); other menus not observed | No supported browser and device statement. |
 | [PRODUCT-POSITIONING](../PRODUCT-POSITIONING.md) | Describing the product | Matches | The GitHub description and topics emphasise "live BTC charts" and "trading" (E-017). |
-| [NEXT-STEPS](../NEXT-STEPS.md) | What comes next | Baseline `efedbdb`, live revision "yet to verify" | Stale baseline; no prioritized roadmap yet. |
+| [NEXT-STEPS at `7ec3886`](https://github.com/0xViz/0xviz.github.io/blob/7ec38867e17da381c7ab9537912b4ba7e3280a99/docs/NEXT-STEPS.md) | What comes next | Baseline `efedbdb`, live revision "yet to verify" | Stale baseline; no prioritized roadmap yet. |
 | [AGENTS.md](../../AGENTS.md), [CONTRIBUTING](../../CONTRIBUTING.md) | Contributor and agent rules | Match workflows observed | Very detailed; agent handoff not yet rehearsed. |
 | [DEPLOY](../DEPLOY.md) | Publishing | Matches Pages run E-003 | — |
 | [SECURITY](../../SECURITY.md) | Private reports | Private reporting is enabled (E-017) | — |
@@ -262,7 +262,7 @@ The independent rehearsal with only the repository URL and "Pick up the next roa
 | Lightweight Charts 5.2, React 19, Vite 8 | Rendering and build | One 1.55 MB JavaScript chunk | Longer first load on slow networks (not measured) | E-004 |
 | Browser storage | All persistence | Quota and private modes not tested | Save warning shown on failure (source) | E-001 |
 
-Supported browsers and devices are not documented. The Playwright configuration has one project, desktop Chromium, with a default viewport of 1440 × 900. 24 of the 64 spec files set other sizes, from 375 × 700 up to 1800 × 700, including 375, 600 and 900 px widths for the header and narrow layouts, and one spec uses a device scale factor of 2. No Firefox, WebKit, touch or mobile-device emulation is configured. This assessment used one cloud browser, no local interactive preview and no Playwright.
+Supported browsers and devices are not documented. The Playwright configuration has one project, desktop Chromium, with a default viewport of 1440 × 900. 24 of the 64 spec files set other sizes, from 375 × 700 up to 1800 × 700, including 375, 600 and 900 px widths for the header and narrow layouts, and three specs use a device scale factor of 2 (`liquidation-levels-primitive-dpr2`, and DPR 2 runs in `box-unloaded-start-visibility` and `frvp-profile-bar-settings`). No Firefox, WebKit, touch or mobile-device emulation is configured. This assessment used one cloud browser, no local interactive preview and no Playwright.
 
 ## 16 Current State Summary
 
@@ -299,7 +299,7 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 
 | Field | Record |
 |---|---|
-| Status and version | Interim, scope complete · CS-20270101-01 revision 2 · 2027-01-01 02:49 UTC · `7ec3886` |
+| Status and version | Interim, scope complete · CS-20270101-01 revision 4 · 2027-01-01 08:15 UTC · `7ec3886` |
 | References | Vision at `7ec3886`, sections 03–11, evidence E-001 to E-018 |
 | Comparable targets | Source and unit results for all CAPs; live observations for CAP-001, CAP-002, CAP-003, CAP-011 and CAP-016 under one network, with the limits stated in each row |
 | Open items | Browser-level behavior (needs a machine with Playwright browsers or a manual preview); provider reachability from other regions; liquidation host coverage; A14-008 rehearsal |
@@ -312,3 +312,4 @@ Counts: 26 capability IDs, 27 rows including CAP-011/a and CAP-011/b.
 | 1 | 2027-01-01 02:20–02:34 | First record, committed 02:34:25 |
 | 2 | 2027-01-01 02:46–02:49 | After an independent review: (1) evidence and record times corrected to the observed times; the earlier 02:45 and 03:00 end times were later than the commit. (2) CAP-002 lowered to source-verified because the cloud browser's earlier storage was not ruled out; E-013 reworded to what was compared; CAP-023 renamed to the PR-check commands and re-run on Node 24 and Python 3.12. (3) M10 corrected from "Missing" to "partly possible": widgets extend through the registry without core changes, other extensions need chart or market code, all need a rebuild. (4) Playwright viewport description corrected. E-016 and E-018 re-run with timestamps. |
 | 3 | 2027-01-01 03:04–03:06 | After a second review: CAP-011/b and CAP-003 lowered to partly verified and limited to what E-010 to E-012 show; CAP-016 wording limited to rows being filled; CAP-017 and CAP-019 state which parts have unit tests (Market Times and the gallery have none); the 14 unit-only rows no longer say "Unit VERIFIED"; product overview, summary, counts and the Hyperliquid dependency row match the evidence. Every remaining `VERIFIED` was re-read against its evidence. |
+| 4 | 2027-01-01 08:10–08:15 | After a third review (non-blocking findings): scope, status and handoff rows name revisions 3 and 4; the DPR 2 count corrected to three specs; links to the stale NEXT-STEPS now point to its `7ec3886` revision. States and counts are unchanged. |
