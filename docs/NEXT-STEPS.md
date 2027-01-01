@@ -10,14 +10,14 @@ This file is the **single active roadmap**. The [planning template](product/temp
 
 | Question | Current answer |
 | --- | --- |
-| Revision | 2027-01-01 · first roadmap built from the verified gap analysis, status updated at [`d1342b9`](https://github.com/0xViz/0xviz.github.io/commit/d1342b96ddb10681336e2a72d6252fe136992d67) |
-| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Merged since then: [#313](https://github.com/0xViz/0xviz.github.io/pull/313), [#318](https://github.com/0xViz/0xviz.github.io/pull/318)–[#321](https://github.com/0xViz/0xviz.github.io/pull/321), [#352](https://github.com/0xViz/0xviz.github.io/pull/352) and [#355](https://github.com/0xViz/0xviz.github.io/pull/355)–[#358](https://github.com/0xViz/0xviz.github.io/pull/358). Still open from the launch review: [#314](https://github.com/0xViz/0xviz.github.io/pull/314)–[#317](https://github.com/0xViz/0xviz.github.io/pull/317). Open proposals from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353) and [#354](https://github.com/0xViz/0xviz.github.io/pull/354). |
+| Revision | 2027-01-01 · first roadmap built from the verified gap analysis. This page holds the order, dependencies and decisions. The linked issue holds the live status of a task: where the two differ, the issue is right. |
+| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). What has been merged since then and what is still open from the launch review is listed in [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322). Open proposals from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353) and [#354](https://github.com/0xViz/0xviz.github.io/pull/354). |
 | Goal | Let people build a market research workspace from reusable widgets, with clear data sources and control over their work ([approved priorities](product/PRODUCT-VISION.md#approved-priorities)). |
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
 | Next `Ready` tasks | In this order: [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324), [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) is in progress and [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's merges. [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) is `Ready` for the owner only. |
 | Launch review | In progress since 2027-01-01. Detailed records stay private; the public summary comes with [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332). |
-| Blockers | DEC-003 (supported browsers) blocks [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325); DEC-004 (data-source wording) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). Both are owner decisions. The owner's review of #314–#317 holds up TASK-001 and therefore TASK-010. |
+| Blockers | DEC-003 (supported browsers) blocks [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325); DEC-004 (data-source wording) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). Both are owner decisions. The owner's review of the pull requests still open in TASK-001 holds up TASK-010. |
 | Inputs | [Vision](product/PRODUCT-VISION.md); [current state](product/CURRENT-STATE.md) and [gap analysis](product/GAP-ANALYSIS.md) at `7ec3886`, which also explain the GAP IDs; launch review control IDs from [`docs/audit`](audit/README.md). |
 
 ## Priorities
@@ -59,7 +59,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 | [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) | Protect main with a ruleset | Pre-Launch | Ready | Owner only: repository settings |
 | [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | In Review | Owner decision on [#353](https://github.com/0xViz/0xviz.github.io/pull/353) |
 | [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | Done | Published with [#352](https://github.com/0xViz/0xviz.github.io/pull/352) |
-| [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | In Progress | First run done on 2027-01-01. Repeat once [#359](https://github.com/0xViz/0xviz.github.io/pull/359) is merged and the task cards #324 and #331 are updated |
+| [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | In Progress | The latest run and what is missing are in the issue |
 | [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | Backlog | TASK-001, TASK-009 |
 
 ## PH-02 Foundations for modularity and extensibility (after the announcement)
