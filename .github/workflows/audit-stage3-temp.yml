@@ -25,15 +25,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Tested commit (app code equals main 4f86361)
+      - name: Tested commit (app code equals main a06cbf5)
         run: |
           git rev-parse HEAD
-          git diff --stat 4f86361e3b727c793db865e2eda4acbf51f5f538 HEAD -- src package.json package-lock.json vite.config.ts | tail -1 || true
+          git diff --stat a06cbf5 HEAD -- src package.json package-lock.json vite.config.ts | tail -1 || true
       - name: Stale recheck, relay mode
-        if: false
+        if: always()
         shell: bash
         run: |
-          npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error'
+          npx playwright test e2e/audit-stage3/stale-candles-v2.spec.ts --project=chromium --reporter=list --workers=1 2>&1 | grep -vE '^\s*at ' | grep -E 'OBS|IMG|✓|✘|passed|failed|Error' || true
       - name: Stale recheck, direct mode (published site setting)
         if: always()
         shell: bash
