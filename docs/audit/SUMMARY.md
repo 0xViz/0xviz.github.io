@@ -2,7 +2,7 @@
 
 **Interim summary, 2027-01-02.** The review is not finished. This page applies only to the version, conditions and period stated here.
 
-**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The documents were read at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301), which contains the same application files.
+**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The published documents were checked at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301), which contains the same application files.
 
 **Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:23 UTC. Second revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
 
@@ -10,13 +10,13 @@
 
 ## Result
 
-| Checks | Passed | Partly met | Pending | Not met | Not assessed | Total |
+| Checks | Passed | Partly met | Pending | Not met | Not assessed or not verified | Total |
 |---|---|---|---|---|---|---|
 | Required | 97 | 0 | 0 | 2 | 0 | 99 |
 | Taken out of the required checks | 0 | 0 | 0 | 0 | 1 | 1 |
 | Advisory | 11 | 0 | 0 | 2 | 22 | 35 |
 
-**Scope change on 2027-01-02.** The project owner decided that A10-005, the terms of the data providers, is not a condition for the first announcement. Its result stays **not verified** and is not counted as passed. This departs from the [method](foundation/EVALUATION.md), which does not take out a check because its proof is missing. Before the change there were 100 required checks: 97 passed, 2 not met, 1 not verified.
+**Scope change on 2027-01-02.** The project owner decided that A10-005, the terms of the data providers, is not a condition for the first announcement. Its result stays **not verified** and is not counted as passed. This departs from the [method](foundation/EVALUATION.md), which does not allow a required check to be taken out because its proof is missing. The decision was made after the result was known. Before the change there were 100 required checks: 97 passed, 2 not met, 1 not verified.
 
 Some controls are split into several rows, so the totals are higher than the number of controls in the checklists.
 
