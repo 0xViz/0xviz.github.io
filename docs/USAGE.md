@@ -83,6 +83,8 @@ Only a public address is needed. The app reads trades without signing orders. Ke
 
 Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter is available for wallet markers and **Stat Card** prices. **Stat Card** also supports Binance and Hyperliquid and shows the 24-hour change and a one-hour trend.
 
+The **icon in the browser tab** is a line of the last 24 hours of Binance BTCUSDT perpetual: 24 one-hour closes, the last one live. It is always Binance, whatever your charts show, and needs no open widget. Its height follows the highest and lowest price of these 24 hours, so a steep line does not have to be a large move. A fixed wave means that there is no current data.
+
 **Aggregated Liquidations** uses Binance data on either candle exchange. Binance offers no past liquidations, so they start when the page connects, and a reload starts again. The chart says from when on they are shown and when none were received because the connection was down. No bars before that time does not mean there were no liquidations. See [chart sources and limits](../README.md#perp-chart-widget).
 
 ### How indicators are calculated
