@@ -46,7 +46,7 @@ import {
 import type { MarketCandle } from './types.ts'
 
 describe('createDefaultRollingVwapSettings', () => {
-  it('matches Pine Rolling VWAP input defaults', () => {
+  it('has the documented defaults', () => {
     const settings = createDefaultRollingVwapSettings()
     assert.deepEqual(settings.fixedTimePeriod, DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD)
     assert.equal(settings.minBars, DEFAULT_ROLLING_VWAP_MIN_BARS)

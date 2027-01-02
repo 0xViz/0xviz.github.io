@@ -1,29 +1,23 @@
-/**
- * Rolling VWAP calculation core (TradingView Rolling VWAP / PineCoders ConditionalAverages).
- *
- * Time-window rolling sums mirror `totalForTimeWhen()` with `minBars` floor semantics.
- * Chart, UI, and indicator registry integration are out of scope for this module.
- */
-
 import type { CandleInterval, MarketCandle } from './types.ts'
 
-export const MS_IN_MIN = 60_000
-export const MS_IN_HOUR = 60 * MS_IN_MIN
-export const MS_IN_DAY = 24 * MS_IN_HOUR
+export const MINUTE_MS = 60_000
+export const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
 
-export const SEC_IN_MIN = 60
-export const SEC_IN_HOUR = 60 * SEC_IN_MIN
-export const SEC_IN_DAY = 24 * SEC_IN_HOUR
+const WEEK_MS = 7 * DAY_MS
+const AVERAGE_MONTH_MS = (365.25 * DAY_MS) / 12
 
-/** Pine default minimum bars in the rolling window. */
-export const DEFAULT_ROLLING_VWAP_MIN_BARS = 10
-
-/** Pine default stdev band multipliers (bands hidden in chart when 0). */
-export const DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS = {
-  multiplier1: 0,
-  multiplier2: 0,
-  multiplier3: 0,
-} as const
+const AUTO_WINDOW_MS: Record<CandleInterval, number> = {
+  '1m': HOUR_MS,
+  '5m': 4 * HOUR_MS,
+  '15m': DAY_MS,
+  '30m': DAY_MS,
+  '1h': DAY_MS,
+  '2h': 3 * DAY_MS,
+  '4h': 3 * DAY_MS,
+  '1d': AVERAGE_MONTH_MS,
+  '1w': 90 * DAY_MS,
+}
 
 export type RollingVwapStdevMultipliers = {
   multiplier1: number
@@ -31,20 +25,7 @@ export type RollingVwapStdevMultipliers = {
   multiplier3: number
 }
 
-/**
- * Band-offset definition of one Rolling VWAP instance.
- *
- * `stdev` keeps the Pine standard-deviation multipliers; `percentage` uses a
- * distance as a percentage of the instance's own VWAP (`upper = VWAP * (1 + p /
- * 100)`), never a percentage of candle price and unrelated to the chart's
- * Percentage / IndexedTo100 price-scale mode.
- */
 export type RollingVwapBandType = 'stdev' | 'percentage'
-
-export const ROLLING_VWAP_BAND_TYPES = ['stdev', 'percentage'] as const
-
-/** Existing persisted instances have no band type and stay standard deviation. */
-export const DEFAULT_ROLLING_VWAP_BAND_TYPE: RollingVwapBandType = 'stdev'
 
 export type RollingVwapBandPercentages = {
   band1: number
@@ -52,24 +33,6 @@ export type RollingVwapBandPercentages = {
   band3: number
 }
 
-/**
- * Percentage mode starts hidden: every distance is 0 so selecting Percentage
- * never enables bands on an instance that had none.
- */
-export const DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES = {
-  band1: 0,
-  band2: 0,
-  band3: 0,
-} as const
-
-/**
- * Largest accepted percentage distance. `100` is the whole VWAP distance, so
- * the lower outline stays at or above zero; anything beyond it would describe a
- * negative price.
- */
-export const MAX_ROLLING_VWAP_BAND_PERCENTAGE = 100
-
-/** Pine "Time period" inputs (UI not wired in Stage 1). */
 export type RollingVwapFixedTimePeriod = {
   useFixedTimePeriod: boolean
   days: number
@@ -77,13 +40,7 @@ export type RollingVwapFixedTimePeriod = {
   minutes: number
 }
 
-export const DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD: RollingVwapFixedTimePeriod = {
-  useFixedTimePeriod: false,
-  days: 1,
-  hours: 0,
-  minutes: 0,
-}
-
+/** Every value is `null` while the window has no usable average. */
 export type RollingVwapPoint = {
   time: number
   vwap: number | null
@@ -99,146 +56,158 @@ export type RollingVwapPoint = {
 export type RollingVwapComputeOptions = {
   minBars?: number
   multipliers?: RollingVwapStdevMultipliers
-  /** Band offset definition; missing/invalid resolves to `stdev`. */
   bandType?: RollingVwapBandType
-  /** Percentage-mode distances; ignored in `stdev` mode. */
   percentages?: RollingVwapBandPercentages
 }
 
+export const DEFAULT_ROLLING_VWAP_MIN_BARS = 10
+
+export const DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS: RollingVwapStdevMultipliers = {
+  multiplier1: 0,
+  multiplier2: 0,
+  multiplier3: 0,
+}
+
+export const ROLLING_VWAP_BAND_TYPES: readonly RollingVwapBandType[] = ['stdev', 'percentage']
+export const DEFAULT_ROLLING_VWAP_BAND_TYPE: RollingVwapBandType = 'stdev'
+
+export const DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES: RollingVwapBandPercentages = {
+  band1: 0,
+  band2: 0,
+  band3: 0,
+}
+
+/** A larger percentage would put the lower band below zero. */
+export const MAX_ROLLING_VWAP_BAND_PERCENTAGE = 100
+
+export const DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD: RollingVwapFixedTimePeriod = {
+  useFixedTimePeriod: false,
+  days: 1,
+  hours: 0,
+  minutes: 0,
+}
+
 export class RollingVwapConfigError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'RollingVwapConfigError'
-  }
+  override name = 'RollingVwapConfigError'
 }
 
-function hlc3(candle: MarketCandle): number {
-  return (candle.high + candle.low + candle.close) / 3
+function isWholeNumber(value: unknown, min: number, max = Infinity): value is number {
+  return Number.isInteger(value) && isFiniteNumber(value, min, max)
 }
 
-/**
- * Pine `timeStep()` for supported chart intervals (milliseconds).
- */
-export function rollingVwapAutoWindowMs(interval: CandleInterval): number {
-  const tfInMs = intervalToMs(interval)
-  let step: number
-  if (tfInMs <= MS_IN_MIN) {
-    step = MS_IN_HOUR
-  } else if (tfInMs <= MS_IN_MIN * 5) {
-    step = MS_IN_HOUR * 4
-  } else if (tfInMs <= MS_IN_HOUR) {
-    step = MS_IN_DAY
-  } else if (tfInMs <= MS_IN_HOUR * 4) {
-    step = MS_IN_DAY * 3
-  } else if (tfInMs <= MS_IN_HOUR * 12) {
-    step = MS_IN_DAY * 7
-  } else if (tfInMs <= MS_IN_DAY) {
-    step = MS_IN_DAY * 30.4375
-  } else if (tfInMs <= MS_IN_DAY * 7) {
-    step = MS_IN_DAY * 90
-  } else {
-    step = MS_IN_DAY * 365
-  }
-  return Math.trunc(step)
+function isFiniteNumber(value: unknown, min: number, max = Infinity): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
-function intervalToMs(interval: CandleInterval): number {
-  switch (interval) {
-    case '1m':
-      return MS_IN_MIN
-    case '5m':
-      return MS_IN_MIN * 5
-    case '15m':
-      return MS_IN_MIN * 15
-    case '30m':
-      return MS_IN_MIN * 30
-    case '1h':
-      return MS_IN_HOUR
-    case '2h':
-      return MS_IN_HOUR * 2
-    case '4h':
-      return MS_IN_HOUR * 4
-    case '1d':
-      return MS_IN_DAY
-    case '1w':
-      return MS_IN_DAY * 7
-    default: {
-      const _exhaustive: never = interval
-      return _exhaustive
-    }
-  }
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean'
 }
 
 export function isRollingVwapDays(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+  return isWholeNumber(value, 0)
 }
 
 export function isRollingVwapHours(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 23
+  return isWholeNumber(value, 0, 23)
 }
 
 export function isRollingVwapMinutes(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 59
+  return isWholeNumber(value, 0, 59)
 }
 
 export function isRollingVwapMinBars(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1
+  return isWholeNumber(value, 1)
 }
 
 export function isRollingVwapStdevMultiplier(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+  return isFiniteNumber(value, 0)
+}
+
+export function isRollingVwapBandPercentage(value: unknown): value is number {
+  return isFiniteNumber(value, 0, MAX_ROLLING_VWAP_BAND_PERCENTAGE)
 }
 
 export function isRollingVwapBandType(value: unknown): value is RollingVwapBandType {
   return value === 'stdev' || value === 'percentage'
 }
 
-/**
- * Fractional percentages are supported; `0` hides that band pair. Non-numbers
- * (including numeric strings), NaN/Infinity, negatives and values above
- * `MAX_ROLLING_VWAP_BAND_PERCENTAGE` are invalid.
- */
-export function isRollingVwapBandPercentage(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    value <= MAX_ROLLING_VWAP_BAND_PERCENTAGE
-  )
+/** A field without a `rule` is only checked when a stored record is read. */
+type Field<Value> = { isValid: (value: unknown) => value is Value; rule?: string }
+type Fields<Settings> = { [Name in keyof Settings]: Field<Settings[Name]> }
+
+const multiplierField: Field<number> = {
+  isValid: isRollingVwapStdevMultiplier,
+  rule: 'must be a finite number >= 0',
+}
+
+const percentageField: Field<number> = {
+  isValid: isRollingVwapBandPercentage,
+  rule: `must be a finite number from 0 to ${MAX_ROLLING_VWAP_BAND_PERCENTAGE}`,
+}
+
+const PERIOD_FIELDS: Fields<RollingVwapFixedTimePeriod> = {
+  useFixedTimePeriod: { isValid: isBoolean },
+  days: { isValid: isRollingVwapDays, rule: 'must be an integer >= 0' },
+  hours: { isValid: isRollingVwapHours, rule: 'must be an integer from 0 to 23' },
+  minutes: { isValid: isRollingVwapMinutes, rule: 'must be an integer from 0 to 59' },
+}
+
+const MULTIPLIER_FIELDS: Fields<RollingVwapStdevMultipliers> = {
+  multiplier1: multiplierField,
+  multiplier2: multiplierField,
+  multiplier3: multiplierField,
+}
+
+const PERCENTAGE_FIELDS: Fields<RollingVwapBandPercentages> = {
+  band1: percentageField,
+  band2: percentageField,
+  band3: percentageField,
+}
+
+function readFields<Settings>(
+  stored: unknown,
+  defaults: Settings,
+  fields: Fields<Settings>,
+): Settings {
+  const record = (stored ?? {}) as { [Name in keyof Settings]?: unknown }
+  const settings = {} as Settings
+  for (const name in fields) {
+    const value = record[name]
+    settings[name] = fields[name].isValid(value) ? value : defaults[name]
+  }
+  return settings
+}
+
+function requireValidFields<Settings>(settings: Settings, fields: Fields<Settings>): void {
+  for (const name in fields) {
+    const { isValid, rule } = fields[name]
+    if (rule !== undefined) requireConfig(isValid(settings[name]), `${name} ${rule}`)
+  }
+}
+
+function requireConfig(isValid: boolean, message: string): void {
+  if (!isValid) throw new RollingVwapConfigError(message)
 }
 
 export function sanitizeRollingVwapFixedTimePeriod(
   value: unknown,
   defaults: RollingVwapFixedTimePeriod = DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD,
 ): RollingVwapFixedTimePeriod {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return {
-    useFixedTimePeriod:
-      typeof record.useFixedTimePeriod === 'boolean'
-        ? record.useFixedTimePeriod
-        : defaults.useFixedTimePeriod,
-    days: isRollingVwapDays(record.days) ? record.days : defaults.days,
-    hours: isRollingVwapHours(record.hours) ? record.hours : defaults.hours,
-    minutes: isRollingVwapMinutes(record.minutes) ? record.minutes : defaults.minutes,
-  }
+  return readFields(value, defaults, PERIOD_FIELDS)
 }
 
 export function sanitizeRollingVwapStdevMultipliers(
   value: unknown,
-  defaults: RollingVwapStdevMultipliers = { ...DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS },
+  defaults: RollingVwapStdevMultipliers = DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS,
 ): RollingVwapStdevMultipliers {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return {
-    multiplier1: isRollingVwapStdevMultiplier(record.multiplier1)
-      ? record.multiplier1
-      : defaults.multiplier1,
-    multiplier2: isRollingVwapStdevMultiplier(record.multiplier2)
-      ? record.multiplier2
-      : defaults.multiplier2,
-    multiplier3: isRollingVwapStdevMultiplier(record.multiplier3)
-      ? record.multiplier3
-      : defaults.multiplier3,
-  }
+  return readFields(value, defaults, MULTIPLIER_FIELDS)
+}
+
+export function sanitizeRollingVwapBandPercentages(
+  value: unknown,
+  defaults: RollingVwapBandPercentages = DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES,
+): RollingVwapBandPercentages {
+  return readFields(value, defaults, PERCENTAGE_FIELDS)
 }
 
 export function sanitizeRollingVwapBandType(
@@ -248,53 +217,26 @@ export function sanitizeRollingVwapBandType(
   return isRollingVwapBandType(value) ? value : defaults
 }
 
-export function sanitizeRollingVwapBandPercentages(
-  value: unknown,
-  defaults: RollingVwapBandPercentages = { ...DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES },
-): RollingVwapBandPercentages {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return {
-    band1: isRollingVwapBandPercentage(record.band1) ? record.band1 : defaults.band1,
-    band2: isRollingVwapBandPercentage(record.band2) ? record.band2 : defaults.band2,
-    band3: isRollingVwapBandPercentage(record.band3) ? record.band3 : defaults.band3,
-  }
-}
-
 export function validateRollingVwapFixedTimePeriod(period: RollingVwapFixedTimePeriod): void {
-  if (!isRollingVwapDays(period.days)) {
-    throw new RollingVwapConfigError('days must be an integer >= 0')
-  }
-  if (!isRollingVwapHours(period.hours)) {
-    throw new RollingVwapConfigError('hours must be an integer from 0 to 23')
-  }
-  if (!isRollingVwapMinutes(period.minutes)) {
-    throw new RollingVwapConfigError('minutes must be an integer from 0 to 59')
-  }
+  requireValidFields(period, PERIOD_FIELDS)
 }
 
-export function validateRollingVwapStdevMultipliers(multipliers: RollingVwapStdevMultipliers): void {
-  const keys: (keyof RollingVwapStdevMultipliers)[] = ['multiplier1', 'multiplier2', 'multiplier3']
-  for (const key of keys) {
-    if (!isRollingVwapStdevMultiplier(multipliers[key])) {
-      throw new RollingVwapConfigError(`${key} must be a finite number >= 0`)
-    }
-  }
+export function validateRollingVwapStdevMultipliers(
+  multipliers: RollingVwapStdevMultipliers,
+): void {
+  requireValidFields(multipliers, MULTIPLIER_FIELDS)
 }
 
 export function validateRollingVwapBandPercentages(percentages: RollingVwapBandPercentages): void {
-  const keys: (keyof RollingVwapBandPercentages)[] = ['band1', 'band2', 'band3']
-  for (const key of keys) {
-    if (!isRollingVwapBandPercentage(percentages[key])) {
-      throw new RollingVwapConfigError(
-        `${key} must be a finite number from 0 to ${MAX_ROLLING_VWAP_BAND_PERCENTAGE}`,
-      )
-    }
-  }
+  requireValidFields(percentages, PERCENTAGE_FIELDS)
 }
 
-/** Total fixed window length in milliseconds (Pine: days + hours + minutes inputs). */
+export function rollingVwapAutoWindowMs(interval: CandleInterval): number {
+  return AUTO_WINDOW_MS[interval]
+}
+
 export function fixedTimePeriodWindowMs(period: RollingVwapFixedTimePeriod): number {
-  return period.days * MS_IN_DAY + period.hours * MS_IN_HOUR + period.minutes * MS_IN_MIN
+  return period.days * DAY_MS + period.hours * HOUR_MS + period.minutes * MINUTE_MS
 }
 
 export function resolveRollingVwapWindowMs(
@@ -302,132 +244,49 @@ export function resolveRollingVwapWindowMs(
   period: RollingVwapFixedTimePeriod,
 ): number {
   validateRollingVwapFixedTimePeriod(period)
-  if (period.useFixedTimePeriod) {
-    return fixedTimePeriodWindowMs(period)
-  }
-  return rollingVwapAutoWindowMs(interval)
+  return period.useFixedTimePeriod
+    ? fixedTimePeriodWindowMs(period)
+    : rollingVwapAutoWindowMs(interval)
 }
 
-/**
- * Pine `tfString()` label for the Rolling VWAP window (instance period label).
- */
 export function formatRollingVwapTimePeriodLabel(timeInMs: number): string {
-  const s = Math.trunc(timeInMs / 1000)
-  const m = Math.trunc(s / 60)
-  const h = Math.trunc(m / 60)
-  const tm = Math.floor(m % 60)
-  const th = Math.floor(h % 24)
-  const d = Math.floor(h / 24)
+  const wholeMinutesMs = Math.floor(timeInMs / MINUTE_MS) * MINUTE_MS
+  if (wholeMinutesMs === AVERAGE_MONTH_MS) return '1M'
+  if (wholeMinutesMs === WEEK_MS) return '1W'
 
-  if (d === 30 && th === 10 && tm === 30) {
-    return '1M'
-  }
-  if (d === 7 && th === 0 && tm === 0) {
-    return '1W'
-  }
-
-  const dStr = d > 0 ? `${d}D` : ''
-  const hStr = th > 0 ? `${th}H` : ''
-  const mStr = tm > 0 ? `${tm}m` : ''
-  const hasHours = hStr !== ''
-  const hasMins = mStr !== ''
-  const gapAfterDays = hasHours || hasMins ? ' ' : ''
-  const gapAfterHours = hasMins ? ' ' : ''
-  return dStr + gapAfterDays + hStr + gapAfterHours + mStr
+  const days = Math.floor(wholeMinutesMs / DAY_MS)
+  const hours = Math.floor((wholeMinutesMs % DAY_MS) / HOUR_MS)
+  const minutes = (wholeMinutesMs % HOUR_MS) / MINUTE_MS
+  // Missing hours leave their place empty, hence the two spaces in "1D  30m".
+  return [days && `${days}D`, hours && `${hours}H`, minutes && `${minutes}m`]
+    .map((part) => part || '')
+    .join(' ')
+    .trim()
 }
 
-/**
- * Sort ascending by time; duplicate timestamps keep the last candle.
- * Does not mutate the input array.
- */
 export function normalizeRollingVwapCandles(candles: readonly MarketCandle[]): MarketCandle[] {
-  const byTime = new Map<number, MarketCandle>()
-  for (const candle of candles) {
-    byTime.set(candle.time, candle)
-  }
-  return [...byTime.entries()]
-    .sort(([timeA], [timeB]) => timeA - timeB)
-    .map(([, candle]) => candle)
+  // Loaded history is normally in order already; then neither the map nor the sort is needed.
+  const isAscending = candles.every(
+    (candle, index) => index === 0 || candles[index - 1]!.time < candle.time,
+  )
+  if (isAscending) return [...candles]
+
+  const lastByTime = new Map<number, MarketCandle>()
+  for (const candle of candles) lastByTime.set(candle.time, candle)
+  return [...lastByTime.values()].sort((a, b) => a.time - b.time)
 }
 
-type RollingTotals = {
-  sumSrcVol: number
-  sumVol: number
-  sumSrcSrcVol: number
+function typicalPrice(candle: MarketCandle): number {
+  return (candle.high + candle.low + candle.close) / 3
 }
 
-function emptyTotals(): RollingTotals {
-  return { sumSrcVol: 0, sumVol: 0, sumSrcSrcVol: 0 }
+/** The upper edge of a band; a negative `size` gives the lower one. */
+function bandEdge(vwap: number, stdev: number, size: number, isPercentage: boolean): number {
+  return isPercentage ? vwap * (1 + size / 100) : vwap + size * stdev
 }
 
-function addCandleToTotals(totals: RollingTotals, candle: MarketCandle): void {
-  const src = hlc3(candle)
-  const vol = candle.volume
-  totals.sumSrcVol += src * vol
-  totals.sumVol += vol
-  totals.sumSrcSrcVol += vol * src * src
-}
-
-function removeCandleFromTotals(totals: RollingTotals, candle: MarketCandle): void {
-  const src = hlc3(candle)
-  const vol = candle.volume
-  totals.sumSrcVol -= src * vol
-  totals.sumVol -= vol
-  totals.sumSrcSrcVol -= vol * src * src
-}
-
-type RollingVwapPointEmitter = (
-  time: number,
-  vwap: number,
-  stdev: number,
-) => RollingVwapPoint
-
-/**
- * Selects the band projection once per `computeRollingVwap` call, not per
- * candle. Each projection returns the complete point in one object literal:
- * there is no per-point band-type branch, no intermediate band object and no
- * property spread on the hot loop.
- */
-function createRollingVwapPointEmitter(
-  bandType: RollingVwapBandType,
-  multipliers: RollingVwapStdevMultipliers,
-  percentages: RollingVwapBandPercentages,
-): RollingVwapPointEmitter {
-  if (bandType === 'percentage') {
-    const { band1, band2, band3 } = percentages
-    return (time, vwap, stdev) => ({
-      time,
-      vwap,
-      stdev,
-      upper1: vwap * (1 + band1 / 100),
-      lower1: vwap * (1 - band1 / 100),
-      upper2: vwap * (1 + band2 / 100),
-      lower2: vwap * (1 - band2 / 100),
-      upper3: vwap * (1 + band3 / 100),
-      lower3: vwap * (1 - band3 / 100),
-    })
-  }
-
-  const { multiplier1, multiplier2, multiplier3 } = multipliers
-  return (time, vwap, stdev) => ({
-    time,
-    vwap,
-    stdev,
-    upper1: vwap + stdev * multiplier1,
-    lower1: vwap - stdev * multiplier1,
-    upper2: vwap + stdev * multiplier2,
-    lower2: vwap - stdev * multiplier2,
-    upper3: vwap + stdev * multiplier3,
-    lower3: vwap - stdev * multiplier3,
-  })
-}
-
-function pointFromTotals(
-  time: number,
-  totals: RollingTotals,
-  emitPoint: RollingVwapPointEmitter,
-): RollingVwapPoint {
-  const nullPoint: RollingVwapPoint = {
+function emptyPoint(time: number): RollingVwapPoint {
+  return {
     time,
     vwap: null,
     stdev: null,
@@ -438,85 +297,76 @@ function pointFromTotals(
     upper3: null,
     lower3: null,
   }
-
-  const { sumSrcVol, sumVol, sumSrcSrcVol } = totals
-  if (sumVol <= 0 || !Number.isFinite(sumVol) || !Number.isFinite(sumSrcVol) || !Number.isFinite(sumSrcSrcVol)) {
-    return nullPoint
-  }
-
-  const vwap = sumSrcVol / sumVol
-  if (!Number.isFinite(vwap)) {
-    return nullPoint
-  }
-
-  let variance = sumSrcSrcVol / sumVol - vwap * vwap
-  variance = Math.max(variance, 0)
-  const stdev = Math.sqrt(variance)
-  if (!Number.isFinite(stdev)) {
-    return nullPoint
-  }
-
-  return emitPoint(time, vwap, stdev)
 }
 
-/**
- * Rolling VWAP series for a resolved millisecond window (Pine `totalForTimeWhen` semantics).
- */
 export function computeRollingVwap(
   candles: readonly MarketCandle[],
   windowMs: number,
   options: RollingVwapComputeOptions = {},
 ): RollingVwapPoint[] {
-  if (!Number.isFinite(windowMs) || windowMs < 0) {
-    throw new RollingVwapConfigError('windowMs must be a non-negative finite number')
-  }
-
-  const minBars = options.minBars ?? DEFAULT_ROLLING_VWAP_MIN_BARS
-  if (!Number.isInteger(minBars) || minBars < 1) {
-    throw new RollingVwapConfigError('minBars must be a positive integer')
-  }
-
-  const multipliers = options.multipliers ?? DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS
+  const {
+    minBars = DEFAULT_ROLLING_VWAP_MIN_BARS,
+    multipliers = DEFAULT_ROLLING_VWAP_STDEV_MULTIPLIERS,
+    bandType = DEFAULT_ROLLING_VWAP_BAND_TYPE,
+    percentages = DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES,
+  } = options
+  requireConfig(isFiniteNumber(windowMs, 0), 'windowMs must be a non-negative finite number')
+  requireConfig(isRollingVwapMinBars(minBars), 'minBars must be a positive integer')
   validateRollingVwapStdevMultipliers(multipliers)
-  const bandType = options.bandType ?? DEFAULT_ROLLING_VWAP_BAND_TYPE
-  if (!isRollingVwapBandType(bandType)) {
-    throw new RollingVwapConfigError('bandType must be "stdev" or "percentage"')
-  }
-  const percentages = options.percentages ?? DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES
+  requireConfig(isRollingVwapBandType(bandType), 'bandType must be "stdev" or "percentage"')
   validateRollingVwapBandPercentages(percentages)
-  const emitPoint = createRollingVwapPointEmitter(bandType, multipliers, percentages)
-  const normalized = normalizeRollingVwapCandles(candles)
-  if (normalized.length === 0) {
-    return []
-  }
 
-  const windowSec = windowMs / 1000
-  const points: RollingVwapPoint[] = []
-  let head = 0
-  let timeStart = 0
-  const totals = emptyTotals()
+  const isPercentage = bandType === 'percentage'
+  const size1 = isPercentage ? percentages.band1 : multipliers.multiplier1
+  const size2 = isPercentage ? percentages.band2 : multipliers.multiplier2
+  const size3 = isPercentage ? percentages.band3 : multipliers.multiplier3
 
-  for (let i = 0; i < normalized.length; i++) {
-    const candle = normalized[i]
-    const oldestTime = candle.time - windowSec
+  const sorted = normalizeRollingVwapCandles(candles)
+  let oldest = 0
+  let volumeSum = 0
+  let priceVolumeSum = 0
+  let squaredPriceVolumeSum = 0
 
-    while (timeStart < i && normalized[timeStart].time < oldestTime) {
-      timeStart++
+  // The recorded results depend on this order in the last bit: subtract what leaves, then add.
+  return sorted.map((candle, index) => {
+    const { time, volume } = candle
+    const windowStartMs = time * 1000 - windowMs
+    while (oldest <= index - minBars && sorted[oldest]!.time * 1000 < windowStartMs) {
+      const leaving = sorted[oldest]!
+      const leavingPrice = typicalPrice(leaving)
+      volumeSum -= leaving.volume
+      priceVolumeSum -= leavingPrice * leaving.volume
+      squaredPriceVolumeSum -= leaving.volume * leavingPrice * leavingPrice
+      oldest += 1
     }
+    const price = typicalPrice(candle)
+    volumeSum += volume
+    priceVolumeSum += price * volume
+    squaredPriceVolumeSum += volume * price * price
 
-    const minStart = Math.max(0, i - minBars + 1)
-    const start = Math.min(timeStart, minStart)
+    const vwap = priceVolumeSum / volumeSum
+    const stdev = Math.sqrt(Math.max(0, squaredPriceVolumeSum / volumeSum - vwap * vwap))
+    const isUsable =
+      volumeSum > 0 &&
+      Number.isFinite(volumeSum) &&
+      Number.isFinite(priceVolumeSum) &&
+      Number.isFinite(squaredPriceVolumeSum) &&
+      Number.isFinite(vwap) &&
+      Number.isFinite(stdev)
+    if (!isUsable) return emptyPoint(time)
 
-    while (head < start) {
-      removeCandleFromTotals(totals, normalized[head])
-      head++
+    return {
+      time,
+      vwap,
+      stdev,
+      upper1: bandEdge(vwap, stdev, size1, isPercentage),
+      lower1: bandEdge(vwap, stdev, -size1, isPercentage),
+      upper2: bandEdge(vwap, stdev, size2, isPercentage),
+      lower2: bandEdge(vwap, stdev, -size2, isPercentage),
+      upper3: bandEdge(vwap, stdev, size3, isPercentage),
+      lower3: bandEdge(vwap, stdev, -size3, isPercentage),
     }
-
-    addCandleToTotals(totals, candle)
-    points.push(pointFromTotals(candle.time, totals, emitPoint))
-  }
-
-  return points
+  })
 }
 
 export function computeRollingVwapForInterval(
@@ -525,6 +375,5 @@ export function computeRollingVwapForInterval(
   period: RollingVwapFixedTimePeriod = DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD,
   options: RollingVwapComputeOptions = {},
 ): RollingVwapPoint[] {
-  const windowMs = resolveRollingVwapWindowMs(interval, period)
-  return computeRollingVwap(candles, windowMs, options)
+  return computeRollingVwap(candles, resolveRollingVwapWindowMs(interval, period), options)
 }

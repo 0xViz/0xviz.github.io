@@ -4,9 +4,9 @@ import { computeEmaLine, EMA_200_PERIOD, EMA_100_PERIOD, EMA_PERIODS } from './e
 import {
   computeRollingVwap,
   formatRollingVwapTimePeriodLabel,
-  MS_IN_DAY,
-  MS_IN_HOUR,
-  MS_IN_MIN,
+  DAY_MS,
+  HOUR_MS,
+  MINUTE_MS,
   rollingVwapAutoWindowMs,
 } from './rollingVwap.ts'
 import type { MarketCandle } from './types.ts'
@@ -52,19 +52,19 @@ describe('indicator math stability', () => {
   })
 
   it('keeps Rolling VWAP window mapping and HLC3 volume weighting unchanged', () => {
-    assert.equal(rollingVwapAutoWindowMs('1m'), MS_IN_HOUR)
-    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(MS_IN_DAY * 30.4375))
+    assert.equal(rollingVwapAutoWindowMs('1m'), HOUR_MS)
+    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(DAY_MS * 30.4375))
     assert.equal(formatRollingVwapTimePeriodLabel(rollingVwapAutoWindowMs('1d')), '1M')
 
     const candles = [
       candle({ time: 1000, high: 10, low: 10, close: 10, volume: 1 }),
       candle({ time: 1060, high: 20, low: 20, close: 20, volume: 3 }),
     ]
-    const points = computeRollingVwap(candles, MS_IN_DAY, { minBars: 1 })
+    const points = computeRollingVwap(candles, DAY_MS, { minBars: 1 })
     assert.equal(points.length, 2)
     assert.equal(points[0].vwap, 10)
     assert.equal(points[1].vwap, 17.5)
     assert.ok(Math.abs((points[1].stdev ?? 0) - Math.sqrt(18.75)) < 1e-12)
-    assert.equal(MS_IN_MIN, 60_000)
+    assert.equal(MINUTE_MS, 60_000)
   })
 })

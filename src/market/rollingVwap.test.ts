@@ -4,9 +4,9 @@ import {
   DEFAULT_ROLLING_VWAP_BAND_PERCENTAGES,
   DEFAULT_ROLLING_VWAP_BAND_TYPE,
   MAX_ROLLING_VWAP_BAND_PERCENTAGE,
-  MS_IN_DAY,
-  MS_IN_HOUR,
-  MS_IN_MIN,
+  DAY_MS,
+  HOUR_MS,
+  MINUTE_MS,
   RollingVwapConfigError,
   computeRollingVwap,
   computeRollingVwapForInterval,
@@ -46,16 +46,16 @@ function assertClose(actual: number | null, expected: number, tolerance = 1e-9) 
 }
 
 describe('rollingVwapAutoWindowMs', () => {
-  it('maps each supported interval to Pine timeStep windows', () => {
-    assert.equal(rollingVwapAutoWindowMs('1m'), MS_IN_HOUR)
-    assert.equal(rollingVwapAutoWindowMs('5m'), MS_IN_HOUR * 4)
-    assert.equal(rollingVwapAutoWindowMs('15m'), MS_IN_DAY)
-    assert.equal(rollingVwapAutoWindowMs('30m'), MS_IN_DAY)
-    assert.equal(rollingVwapAutoWindowMs('1h'), MS_IN_DAY)
-    assert.equal(rollingVwapAutoWindowMs('2h'), MS_IN_DAY * 3)
-    assert.equal(rollingVwapAutoWindowMs('4h'), MS_IN_DAY * 3)
-    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(MS_IN_DAY * 30.4375))
-    assert.equal(rollingVwapAutoWindowMs('1w'), MS_IN_DAY * 90)
+  it('gives every interval its Auto window', () => {
+    assert.equal(rollingVwapAutoWindowMs('1m'), HOUR_MS)
+    assert.equal(rollingVwapAutoWindowMs('5m'), HOUR_MS * 4)
+    assert.equal(rollingVwapAutoWindowMs('15m'), DAY_MS)
+    assert.equal(rollingVwapAutoWindowMs('30m'), DAY_MS)
+    assert.equal(rollingVwapAutoWindowMs('1h'), DAY_MS)
+    assert.equal(rollingVwapAutoWindowMs('2h'), DAY_MS * 3)
+    assert.equal(rollingVwapAutoWindowMs('4h'), DAY_MS * 3)
+    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(DAY_MS * 30.4375))
+    assert.equal(rollingVwapAutoWindowMs('1w'), DAY_MS * 90)
   })
 })
 
@@ -67,12 +67,12 @@ describe('fixed time period window', () => {
       hours: 2,
       minutes: 30,
     })
-    assert.equal(ms, MS_IN_DAY + 2 * MS_IN_HOUR + 30 * MS_IN_MIN)
+    assert.equal(ms, DAY_MS + 2 * HOUR_MS + 30 * MINUTE_MS)
   })
 
   it('uses fixed window when useFixedTimePeriod is true', () => {
     const period = { useFixedTimePeriod: true, days: 0, hours: 4, minutes: 0 }
-    assert.equal(resolveRollingVwapWindowMs('1m', period), 4 * MS_IN_HOUR)
+    assert.equal(resolveRollingVwapWindowMs('1m', period), 4 * HOUR_MS)
   })
 })
 
@@ -83,17 +83,17 @@ describe('formatRollingVwapTimePeriodLabel', () => {
   })
 
   it('formats 7 days as 1W', () => {
-    assert.equal(formatRollingVwapTimePeriodLabel(MS_IN_DAY * 7), '1W')
+    assert.equal(formatRollingVwapTimePeriodLabel(DAY_MS * 7), '1W')
   })
 
   it('formats mixed day hour minute spans', () => {
-    const ms = MS_IN_DAY + 2 * MS_IN_HOUR + 30 * MS_IN_MIN
+    const ms = DAY_MS + 2 * HOUR_MS + 30 * MINUTE_MS
     assert.equal(formatRollingVwapTimePeriodLabel(ms), '1D 2H 30m')
   })
 })
 
 describe('computeRollingVwap', () => {
-  const largeWindow = MS_IN_DAY
+  const largeWindow = DAY_MS
 
   it('uses hlc3 as the source price', () => {
     const c = candle({ high: 10, low: 4, close: 7, volume: 2 })
@@ -111,7 +111,7 @@ describe('computeRollingVwap', () => {
     assertClose(second.vwap, 17.5)
   })
 
-  it('matches Pine variance and three band pairs', () => {
+  it('follows the variance formula with three band pairs', () => {
     const base = 1_700_000_000
     const candles = [
       candle({ time: base, high: 10, low: 10, close: 10, volume: 2 }),
@@ -136,7 +136,7 @@ describe('computeRollingVwap', () => {
 
   it('drops candles outside the rolling time window', () => {
     const t0 = 2_000_000
-    const windowMs = MS_IN_HOUR
+    const windowMs = HOUR_MS
     const candles = [
       candle({ time: t0, high: 100, low: 100, close: 100, volume: 1 }),
       candle({ time: t0 + 1800, high: 10, low: 10, close: 10, volume: 1 }),
@@ -250,7 +250,7 @@ describe('computeRollingVwap', () => {
   })
 
   it('includes the bar exactly at currentTime minus window', () => {
-    const windowMs = MS_IN_HOUR
+    const windowMs = HOUR_MS
     const boundary = 1_000_000
     const current = boundary + windowMs / 1000
     const candles = [
@@ -323,7 +323,7 @@ describe('validateRollingVwapStdevMultipliers', () => {
       candle({ time: t0, high: 8, low: 8, close: 8, volume: 2 }),
       candle({ time: t0 + 60, high: 12, low: 12, close: 12, volume: 2 }),
     ]
-    const [, second] = computeRollingVwap(candles, MS_IN_DAY, {
+    const [, second] = computeRollingVwap(candles, DAY_MS, {
       minBars: 1,
       multipliers: { multiplier1: 1.5, multiplier2: 0, multiplier3: 0 },
     })
@@ -428,7 +428,7 @@ describe('rolling VWAP percentage bands', () => {
 
   it('places all three pairs at VWAP * (1 +/- p/100), not at stdev or candle price', () => {
     const vwap = 76 / 6
-    const [, point] = computeRollingVwap(knownVwapCandles(), MS_IN_DAY, {
+    const [, point] = computeRollingVwap(knownVwapCandles(), DAY_MS, {
       minBars: 1,
       bandType: 'percentage',
       percentages: { band1: 2.5, band2: 5, band3: 10 },
@@ -447,7 +447,7 @@ describe('rolling VWAP percentage bands', () => {
     // Not a percentage of the candle price (the last high is 14) ...
     assert.notEqual(point.upper3, 14 * (1 + 10 / 100))
     // ... and not the standard-deviation offsets either.
-    const [, stdevPoint] = computeRollingVwap(knownVwapCandles(), MS_IN_DAY, {
+    const [, stdevPoint] = computeRollingVwap(knownVwapCandles(), DAY_MS, {
       minBars: 1,
       multipliers: { multiplier1: 2.5, multiplier2: 5, multiplier3: 10 },
     })
@@ -459,7 +459,7 @@ describe('rolling VWAP percentage bands', () => {
 
   it('handles zero, fractional and maximum distances, ordering the pairs', () => {
     const vwap = 76 / 6
-    const [, point] = computeRollingVwap(knownVwapCandles(), MS_IN_DAY, {
+    const [, point] = computeRollingVwap(knownVwapCandles(), DAY_MS, {
       minBars: 1,
       bandType: 'percentage',
       percentages: { band1: 0, band2: 0.125, band3: MAX_ROLLING_VWAP_BAND_PERCENTAGE },
@@ -487,8 +487,8 @@ describe('rolling VWAP percentage bands', () => {
       candle({ time: start + 3_600_060, high: 30, low: 30, close: 30, volume: 0 }),
       candle({ time: start + 3_600_120, high: 50, low: 50, close: 50, volume: 3 }),
     ]
-    const stdev = computeRollingVwap(candles, MS_IN_DAY, { minBars: 2 })
-    const percentage = computeRollingVwap(candles, MS_IN_DAY, {
+    const stdev = computeRollingVwap(candles, DAY_MS, { minBars: 2 })
+    const percentage = computeRollingVwap(candles, DAY_MS, {
       minBars: 2,
       bandType: 'percentage',
       percentages: { band1: 1, band2: 2, band3: 3 },
@@ -520,7 +520,7 @@ describe('rolling VWAP percentage bands', () => {
     assertClose(last.upper1, last.vwap! * (1 + 2 / 100))
     assertClose(last.upper2, last.vwap!)
     assertClose(last.lower3, last.vwap! * (1 - 5 / 100))
-    assert.equal(last.stdev, computeRollingVwap(parityCandles(), MS_IN_DAY, { minBars: 3 }).at(-1)!.stdev)
+    assert.equal(last.stdev, computeRollingVwap(parityCandles(), DAY_MS, { minBars: 3 }).at(-1)!.stdev)
   })
 })
 
@@ -557,7 +557,7 @@ describe('rolling VWAP band projection selection', () => {
         volume: 1,
       }),
     )
-    computeRollingVwap(candles, MS_IN_DAY, {
+    computeRollingVwap(candles, DAY_MS, {
       minBars: 1,
       bandType: mode,
       multipliers,
@@ -589,7 +589,7 @@ describe('rolling VWAP band projection selection', () => {
         volume: 1,
       }),
     )
-    for (const point of computeRollingVwap(candles, MS_IN_DAY, {
+    for (const point of computeRollingVwap(candles, DAY_MS, {
       minBars: 1,
       bandType: 'stdev',
       multipliers: { multiplier1: 1, multiplier2: 2, multiplier3: 3 },
@@ -599,7 +599,7 @@ describe('rolling VWAP band projection selection', () => {
       assert.equal(point.lower2, point.vwap - point.stdev * 2)
       assert.equal(point.upper3, point.vwap + point.stdev * 3)
     }
-    for (const point of computeRollingVwap(candles, MS_IN_DAY, {
+    for (const point of computeRollingVwap(candles, DAY_MS, {
       minBars: 1,
       bandType: 'percentage',
       percentages: { band1: 2, band2: 4, band3: 6 },
@@ -668,7 +668,7 @@ describe('rolling VWAP band type guards', () => {
       assert.throws(() => validateRollingVwapBandPercentages(bad), RollingVwapConfigError)
       assert.throws(
         () =>
-          computeRollingVwap(parityCandles(), MS_IN_DAY, {
+          computeRollingVwap(parityCandles(), DAY_MS, {
             bandType: 'percentage',
             percentages: bad,
           }),
@@ -680,7 +680,7 @@ describe('rolling VWAP band type guards', () => {
   it('rejects an unsupported runtime band type', () => {
     assert.throws(
       () =>
-        computeRollingVwap(parityCandles(), MS_IN_DAY, {
+        computeRollingVwap(parityCandles(), DAY_MS, {
           // Deliberately outside the union: storage sanitization is the only
           // trusted producer, compute still fails closed on a bad value.
           bandType: 'percent' as unknown as 'percentage',

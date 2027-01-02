@@ -344,7 +344,7 @@ pipeline and every interaction stay exactly as they are.
   standard-deviation bands and gains no visible percentage bands. Loading is a
   read only: the legacy record is not rewritten until the user adds an instance
   or saves settings, and the legacy read-only keys stay untouched.
-- **Both parameter sets are kept.** `multipliers` (Pine σ multiples) and
+- **Both parameter sets are kept.** `multipliers` (multiples of σ) and
   `bandPercentages` are stored separately; the dialog's `Band type` switch and a
   later Save keep the inactive mode's values, so switching back restores them.
   Only the selected mode positions the bands: a `0` distance hides that pair
@@ -469,7 +469,7 @@ selection** of any kind.
 - **Window badge (informational, MUST stay presentation-only).** The distance
   line's series `title` is the pane's own resolved window, derived from the
   persisted Time period through `rollingVwapDistanceWindowLabel`: `15m`, `30m`,
-  `1H`, `4H`, `1D`, `1W`, the Pine month marker `1M`, and one stable
+  `1H`, `4H`, `1D`, `1W`, the average month `1M`, and one stable
   space-separated form for a non-round value (`1D 2H 30m`). An automatic window
   resolves against the active chart interval (`1H` on `1m`, `4H` on `5m`, …) and
   reads `Auto` only until the first interval is known. Lightweight Charts paints
