@@ -99,7 +99,7 @@ Use a separate row for each independently observable condition. Confirm applicab
 
 | Scenario | Acceptance |
 |---|---|
-| Entry and exit | From a known initial position classify opening, increase, partial and full close with correct direction and separate Entry and Close markers. |
+| Direction | From a known initial position test opening, increase, partial close, full close and a change from long to short, for long and short positions. Every buy gets an upward arrow below its candle and every sell a downward arrow above it. Nothing in the app or its documentation says that an arrow shows an entry or a close. |
 | Time, price and amount | Independent calculations using provider units and precision match marker and candle, including boundary trades. |
 | Grouping and duplicates | Distinguish two group members, one replay and one adjacent trade. Verify count, total amount and displayed price against the rule. |
 | Account and market filters | Exclude other markets and accounts. Distinguish unavailable periods from periods without trades. |
