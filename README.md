@@ -35,6 +35,12 @@ Live widgets depend on external providers. The browser reads most feeds directly
 
 Other browsers and phones are not supported yet. The app may open there, but parts of it may not work, and we do not test them regularly.
 
+## Data sources
+
+Market data comes from Binance, Hyperliquid, Lighter, Polymarket and MarketLens. Outfox and Outcome markets are read through Hyperliquid.
+
+0xViz is an independent project and is not affiliated with or endorsed by any of them. Data can be late, incomplete or wrong. Nothing here is financial advice.
+
 ## Create your own widget
 
 A **widget definition** connects a panel body to the workspace. Each time you add it, the workspace creates an **instance** with a separate ID. The shell handles the grid and standard panel controls. The widget owns its content and declares which state it shares. For example, Notes panels in one workspace share files.
