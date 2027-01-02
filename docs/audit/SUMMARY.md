@@ -22,9 +22,11 @@ Some controls are split into several rows, so the totals are higher than the num
 
 Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. A02-006 rests on a decision of the project owner.
 
-The six A14-008 checks passed together in one clean [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332) at `dc6dc2d`. It was the seventh run. The run before it met four of six, after which the [agent guide](https://github.com/0xViz/0xviz.github.io/pull/377) was corrected. The criteria did not change. The agent could read the public notes about the earlier runs.
+The six A14-008 checks passed together in one clean [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332) at `dc6dc2d`. It was the seventh run. The first four did not meet all six, the fifth did, and the sixth met four. After that the [agent guide](https://github.com/0xViz/0xviz.github.io/pull/377) was corrected. The criteria did not change. The agent could read public notes about the earlier runs, including what the sixth had missed. After the run, only this summary, the lines that point to it and the roadmap status of this review changed.
 
-**Recommendation at this cutoff: ready, with notes.** All checks that are still required passed. The notes are the unverified provider terms (A10-005), the [known limitations](#known-limitations) and what was [not tested](#unverified-or-pending). This recommendation applies only with the scope change above. Without it, the method would give "incomplete". The project owner decides.
+A14-007/audit was checked on the previous revision of this page. It is repeated once this revision is published.
+
+**Recommendation at this cutoff: ready, with notes.** All checks that are still required passed. The notes are the unverified provider terms (A10-005), the [known limitations](#known-limitations) and what was [not tested](#unverified-or-pending). This recommendation applies only with the scope change above. Without it, the method would give "incomplete". One launch task is still open: the owner's decision on [#314](https://github.com/0xViz/0xviz.github.io/pull/314). The project owner decides on the announcement.
 
 ## Scope and method
 
