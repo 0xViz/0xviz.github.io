@@ -42,7 +42,7 @@ describe('computeDailyVwap', () => {
     assertClose(second.vwap, 17.5)
   })
 
-  it('matches Pine variance and band formulas', () => {
+  it('follows the variance and band formulas', () => {
     const candles = [
       candle({ time: 1_704_067_200, high: 10, low: 10, close: 10, volume: 2 }),
       candle({ time: 1_704_067_260, high: 14, low: 14, close: 14, volume: 4 }),

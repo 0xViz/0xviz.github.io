@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import {
-  ANCHORED_VWAP_BAND_1_MULT,
-  ANCHORED_VWAP_BAND_2_MULT,
-  computeAnchoredVwap,
-} from './anchoredVwap.ts'
+import { computeAnchoredVwap } from './anchoredVwap.ts'
 import type { MarketCandle } from './types.ts'
 
 function candle(overrides: Partial<MarketCandle> = {}): MarketCandle {
@@ -36,7 +32,7 @@ describe('computeAnchoredVwap', () => {
     assertClose(point.vwap, 7)
   })
 
-  it('matches Pine variance and band formulas', () => {
+  it('follows the variance and band formulas', () => {
     const candles = [
       candle({ time: 1_704_067_200, high: 10, low: 10, close: 10, volume: 2 }),
       candle({ time: 1_704_067_260, high: 14, low: 14, close: 14, volume: 4 }),
@@ -46,10 +42,10 @@ describe('computeAnchoredVwap', () => {
     const variance = 984 / 6 - vwap * vwap
     const stdev = Math.sqrt(variance)
     assertClose(second.vwap, vwap)
-    assertClose(second.upper1, vwap + ANCHORED_VWAP_BAND_1_MULT * stdev)
-    assertClose(second.lower1, vwap - ANCHORED_VWAP_BAND_1_MULT * stdev)
-    assertClose(second.upper2, vwap + ANCHORED_VWAP_BAND_2_MULT * stdev)
-    assertClose(second.lower2, vwap - ANCHORED_VWAP_BAND_2_MULT * stdev)
+    assertClose(second.upper1, vwap + stdev)
+    assertClose(second.lower1, vwap - stdev)
+    assertClose(second.upper2, vwap + 2 * stdev)
+    assertClose(second.lower2, vwap - 2 * stdev)
   })
 
   it('replaces duplicate timestamps with the last candle', () => {

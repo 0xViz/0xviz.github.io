@@ -259,7 +259,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Koalafied VWAP D/W/M/Q/Y (MPL-2.0)
-
-The session VWAP calculation (src/market/dailyVwap.ts and src/market/weeklyVwap.ts) is ported from Koalafied VWAP D/W/M/Q/Y by TJ_667 (https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/), licensed under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/). The source code of those files is available at https://github.com/0xViz/0xviz.github.io.
