@@ -30,6 +30,9 @@ The [roadmap](docs/NEXT-STEPS.md) owns priority and dependencies. Once an issue 
 
 **Write the handoff first.** For a roadmap task, give the user a written handoff before you create a branch, install anything or edit a file. Name the `main` commit and the time you read the records, and link the record behind each point. For a named task, skip the comparison with other tasks. For a resumed task, report only what changed since the last handoff.
 
+- **Open the README first.** Read the [README](README.md), the [documentation index](docs/README.md) and the [contribution guide](CONTRIBUTING.md) themselves before you choose a task, also if you started from the issue list or this guide.
+- **Resolve conflicts.** If two records seem to disagree, for example a task marked Done whose issue is open, open both and say which one is right and why. If a record cannot be opened, try again on its own. If that fails too, name it as unread.
+
 1. **Status** — the roadmap's order, the task's live status in its issue and the open decisions.
 2. **Path** — the records you followed from the [README](README.md) through the [documentation index](docs/README.md): present behavior, goal and the files concerned. Add the architectural rationale, meaning why the affected part is built the way it is, from [Architecture](#architecture-read-this-first), the applicable standard or the source. If no record gives the reason, say so instead of guessing. Trace the linked gap to its evidence and the relevant vision section.
 3. **Rules** — the standard, the checks ([contribution guide](CONTRIBUTING.md#verification)) and the limits that apply to this task.
