@@ -48,7 +48,7 @@ First establish the affected release and the last verified candidate. Record bot
 
 0xDeck has its own deployment and production services. You do not need access to that infrastructure to build or contribute to 0xViz. Keep the following boundaries intact.
 
-- The historical liquidation data path can depend on a separate service. Its availability says nothing about which 0xViz frontend revision is live. See [the source selection module](../src/market/liquidationsSource.ts).
+- The published app reads no stored liquidations and depends on no server of this project. See [how liquidations are kept](../src/market/liveLiquidations.ts).
 - The [legacy deployment scripts](../scripts/deploy/) and [route helper](../scripts/preview-route.mjs) concern the original 0xDeck environment. Keep its artifact publishing, host management, backend restarts and rollback procedures separate from Pages. The retained [0xDeck service definition](../scripts/deploy/0xdeck-publish.service) identifies the original project’s operational runbook for its maintainers.
 - The [deploy script fixture](../scripts/deploy/fetch-and-publish.test.sh) runs in PR checks. It verifies script behavior without deploying 0xViz. The separate local route fixture requires Caddy. Neither helper is a step in a Pages deployment.
 - Production hosts are reserved for production. Never run installs, builds, tests, development servers or Playwright on them. Do not restore per-PR backends, remote worktrees or retired preview routes.

@@ -14,6 +14,7 @@ import { BinaryEndCountdown, BinaryRoundBand, BinaryRoundCountdown } from '@/Bin
 import { binaryWideSettingsStore } from '@/binaryWidgetSettings'
 import { useBinaryChartColors, type BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
+import { useLiquidationCoverage } from '@/hooks/useLiquidationCoverage'
 import { useBinaryRound } from '@/hooks/useBinaryRound'
 import { useBinaryWideIndicators, type BinaryWideIndicators } from '@/hooks/useBinaryWideIndicators'
 import { usePanelSetting } from '@/hooks/usePanelSetting'
@@ -40,6 +41,7 @@ import { chartPaneHeightsStore, type ChartPaneHeights } from '@/market/chartPane
 import { formatLiquidationEventMarkNotional } from '@/market/liquidationEventMarks'
 import { liquidationEventMarkSideVisible } from '@/market/liquidationEventMarksSettings'
 import { liquidationLevelsMaxBarWidthPx } from '@/market/liquidationLevelsProfileGeometry'
+import { describeLiquidationCoverage } from '@/market/liveLiquidations'
 import { tickerExchangeName } from '@/market/perpTicker'
 import type { WidgetInstanceProps } from '@/widgets/registry/types'
 
@@ -276,6 +278,12 @@ function BinaryChart({
   const liquidations = useMemo(
     () => (marks ? recent.filter(({ side }) => liquidationEventMarkSideVisible(side, marks)) : []),
     [recent, marks],
+  )
+  const coverage = useLiquidationCoverage(marks !== null || bars !== null)
+  const coverageNote = describeLiquidationCoverage(
+    coverage,
+    (ms) => secondFormat.format(ms),
+    (start - WIDE_PAST_SECONDS) * 1000,
   )
   const [hoveredMark, setHoveredMark] = useState<HoveredMark | null>(null)
   const savedHeights = usePanelSetting(chartPaneHeightsStore, panelId)
@@ -585,6 +593,16 @@ function BinaryChart({
           <span />
           <span className="text-muted-foreground" />
         </div>
+        {/* Above the line of the liquidation levels, which says that they are connecting. */}
+        {coverageNote && (
+          <span
+            role="status"
+            data-testid="liquidation-coverage"
+            className="pointer-events-none absolute bottom-10 left-1 z-10 max-w-1/2 text-[10px]/3 font-medium text-muted-foreground tabular-nums"
+          >
+            {coverageNote}
+          </span>
+        )}
         {hoveredMark && <MarkReadout mark={hoveredMark} />}
         <BinaryEndCountdown ref={endBadge} start={start} />
         {referencePrice !== undefined && (

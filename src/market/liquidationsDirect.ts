@@ -12,7 +12,7 @@ const SIDE_BY_ORDER_SIDE: Record<string, 'long' | 'short'> = { SELL: 'long', BUY
 /**
  * Mirrors `normalize_force_order_event` in
  * `backend/app/market/binance_usdm_liquidations.py`. The id is built from the
- * same raw fields, so an event that is also in the stored history counts once.
+ * same raw fields, so the same event has one id on both paths.
  */
 export function parseBinanceForceOrder(data: unknown): AggregatedLiquidationEvent | null {
   let event: { e?: unknown; E?: unknown; o?: Record<string, unknown> } | null
@@ -44,7 +44,14 @@ export function parseBinanceForceOrder(data: unknown): AggregatedLiquidationEven
   })
 }
 
-/** Subscribers fill a disconnect themselves from the stored history on `open`. */
+let lastMessageMs = 0
+
+/** When Binance last sent anything here, a liquidation or the reply to a heartbeat. */
+export function lastLiquidationMessageMs(): number {
+  return lastMessageMs
+}
+
+/** What happens during a disconnect is lost: Binance offers no past liquidations. */
 export function createDirectLiquidationsStream({
   channel,
   createSocket,
@@ -61,7 +68,10 @@ export function createDirectLiquidationsStream({
       url: `wss://fstream.binance.com/market/ws/${AGGREGATED_LIQUIDATIONS_SYMBOL.toLowerCase()}@forceOrder`,
       // Minutes can pass without a liquidation; the reply proves the link is alive.
       heartbeatMessage: JSON.stringify({ method: 'LIST_SUBSCRIPTIONS', id: 1 }),
-      parse: parseBinanceForceOrder,
+      parse: (data) => {
+        lastMessageMs = Date.now()
+        return parseBinanceForceOrder(data)
+      },
     },
   })
 }

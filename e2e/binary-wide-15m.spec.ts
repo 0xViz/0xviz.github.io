@@ -466,6 +466,42 @@ test('the first trade of a new round becomes the reference', async ({ page }) =>
   await expect(panel).toContainText('+$5.0')
 })
 
+for (const id of [WIDE, ZOOM]) {
+  test(`${id.slice(0, 11)} without a backend shows liquidations from the connection on and says so`, async ({ page }) => {
+    const asked: string[] = []
+    page.on('request', (request) => asked.push(request.url()))
+    await page.route('**/src/api/marketDataSource.ts*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: "export const MARKET_DATA_SOURCE = 'direct'",
+      }),
+    )
+    await mockBinance(page)
+    await mockPolymarket(page)
+    const sockets: WebSocketRoute[] = []
+    await page.routeWebSocket(/fstream\.binance\.com\/.*forceOrder/, (socket) => {
+      sockets.push(socket)
+    })
+    await open(page, [id])
+    const panel = page.locator(`[data-grid-panel="${id}"]`)
+    await expect(panel.getByTestId('liquidation-coverage')).toHaveText(
+      /^Binance liquidations shown from \d\d:\d\d:\d\d$/,
+    )
+    const time = Date.now()
+    sockets[0].send(
+      JSON.stringify({
+        e: 'forceOrder', E: time, o: { s: 'BTCUSDT', S: 'SELL', ap: '50000', z: '4', T: time },
+      }),
+    )
+    await expect(panel.locator('[data-pane="aggregated-liquidations"]')).toContainText('Long $200')
+    if (process.env.OXDECK_E2E_SCREENSHOT_DIR) {
+      await panel.screenshot({ path: `${process.env.OXDECK_E2E_SCREENSHOT_DIR}/${id}.png` })
+    }
+    expect(sockets).toHaveLength(1)
+    expect(asked.filter((url) => /liquidations\/(history|buckets)|sslip/.test(url))).toEqual([])
+  })
+}
+
 const trade = (p: string, T = Date.now()) => JSON.stringify({ e: 'aggTrade', s: 'BTCUSDT', p, T })
 
 /** One long liquidation of $50K, a minute ago. */

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ChartTextSummary } from '@/ChartTextSummary'
 import { LiveCandleDelayNotice } from '@/LiveCandleDelayNotice'
 import { useDeletedDrawings } from '@/hooks/useDeletedDrawings'
+import { useLiquidationCoverage } from '@/hooks/useLiquidationCoverage'
 import { useMarketWidgetSettings } from '@/hooks/useMarketWidgetSettings'
 import { nextLiveRefreshDelayMs } from '@/lib/liveRefresh'
 import { cn } from '@/lib/utils'
@@ -394,7 +395,15 @@ import {
   type AggregatedLiquidationsBucketsState,
 } from '@/market/aggregatedLiquidationsBuckets'
 import { LivePriceLabelPrimitive } from '@/market/livePriceLabelSeriesPrimitive'
-import { readLiquidationBuckets, retainLiquidationBuckets } from '@/market/liquidationBuckets'
+import {
+  liveLiquidations,
+  readLiquidationBuckets,
+  retainLiquidationBuckets,
+} from '@/market/liquidationBuckets'
+import {
+  describeLiquidationCoverage,
+  formatLiquidationCoverageTime,
+} from '@/market/liveLiquidations'
 import {
   createAggregatedLiquidationsChartOverlay,
   type AggregatedLiquidationsChartOverlay,
@@ -1113,6 +1122,9 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     isIndicatorSupportedOnExchange('liquidation-event-marks', exchange) &&
     isIndicatorSupportedOnInterval('liquidation-event-marks', interval)
   const liquidationEventMarksSupportedRef = useRef(liquidationEventMarksSupported)
+  const liquidationCoverage = useLiquidationCoverage(
+    liquidationsEnabled || liquidationEventMarksSupported,
+  )
 
   /**
    * Live price-level profiles (Liquidation / Stop Loss / Take Profit): three
@@ -3934,6 +3946,14 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   useEffect(() => {
     if (!liquidationEventMarksSupported) return
 
+    if (liveLiquidations) {
+      const unsubscribe = liveLiquidations.subscribe((added) =>
+        mergeLiquidationEventMarkEventsIntoBuffer([...added]),
+      )
+      mergeLiquidationEventMarkEventsIntoBuffer([...liveLiquidations.events()])
+      return unsubscribe
+    }
+
     // Same shared `liquidations` socket as the pane: the relay client keeps one
     // connection per channel for the whole page, so enabling both indicators
     // never dials twice.
@@ -3955,6 +3975,8 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
   }, [liquidationEventMarksSupported, mergeLiquidationEventMarkEventsIntoBuffer])
 
   useEffect(() => {
+    // Only the backend has stored liquidations.
+    if (liveLiquidations) return
     if (!liquidationEventMarksSupported || !chartReady || !historyReadyRef.current) return
     const candleTimes = candlesRef.current.map((candle) => candle.time)
     if (candleTimes.length === 0) return
@@ -4137,21 +4159,18 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
         )
         if (controller.signal.aborted) return
         if (generation !== loadGenerationRef.current) return
-        setLiquidationBuckets({
+        setLiquidationBuckets((current) => ({
           exchange,
           interval,
           from: request.from,
           to: request.to,
           buckets: response.buckets,
           // Presentation only: it feeds the pane label's `LIVE`/`STALE` age.
-          loadedAt: Date.now(),
-        })
+          loadedAt: response.isCurrent ? Date.now() : (current?.loadedAt ?? null),
+        }))
         setLiquidationCoverageNotice({
           interval,
-          message:
-            response.historyError === undefined
-              ? describeAggregatedLiquidationsBucketNotice(request, response)
-              : describeAggregatedLiquidationsBucketError(response.historyError),
+          message: describeAggregatedLiquidationsBucketNotice(request, response),
         })
       } catch (error) {
         if (controller.signal.aborted) return
@@ -5690,6 +5709,10 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     fixedRangeVolumeProfileRuntimeById,
     exchange,
   )
+  const liveLiquidationsNotice = describeLiquidationCoverage(
+    liquidationCoverage,
+    formatLiquidationCoverageTime,
+  )
   const activeLiquidationCoverageNotice =
     liquidationsEnabled &&
     liquidationCoverageNotice !== null &&
@@ -5734,6 +5757,7 @@ export function BtcPerpetualChartPanel({ panelId, headerSettings }: WidgetInstan
     ...(liquidationLevelsNotice === null ? [] : [liquidationLevelsNotice]),
     ...tpslNotices,
     ...(accountFillsNotice === null ? [] : [accountFillsNotice]),
+    ...(liveLiquidationsNotice === null ? [] : [liveLiquidationsNotice]),
     ...(activeLiquidationCoverageNotice === null
       ? []
       : [activeLiquidationCoverageNotice]),

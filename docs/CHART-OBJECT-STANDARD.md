@@ -713,7 +713,7 @@ every event is independent, and two events in one candle produce two marks.
   range is not drawn.
 - **No exchange-specific settings or fetches.** The persisted record
   (`minNotionalUsd`, `showLong`, `showShort`, `labelThresholdUsd`) is identical on both exchanges and
-  contains no exchange field. The walk reads only `/liquidations/history` (Binance USD-M) and the
+  contains no exchange field. In `direct` mode there is no walk: the marks start when the page connects, and the chart names that time. In `relay` mode the walk reads only `/liquidations/history` (Binance USD-M) and the
   relay only `binance.usdm.btcusdt.liquidations`, so enabling the overlay on a Hyperliquid chart
   adds **no** Hyperliquid kline, context or liquidation request and never a second history fetch.
 - **Three data channels, one fixed log scale.** Length, thickness and opacity encode the event's USD
