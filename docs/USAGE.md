@@ -19,6 +19,10 @@ A first visit opens an empty **Workspace 1**. Next to it, at the top left, are t
 
 They are ordinary workspaces: change them, or right-click the icon to delete one. Anyone who used 0xViz before they were added keeps their own workspaces and does not get them.
 
+### Take the tour
+
+On a first visit, a small card offers a tour: add a widget, move a panel, set up a chart and open another workspace. Each step ends when you do it, or choose **Skip step**. What you add or change stays. The card never blocks the rest of the page, and **×** closes it for good. To start it again, choose **About → Take the tour** at the bottom right.
+
 ### Try a chart and a countdown
 
 1. In the empty **Workspace 1**, or in a new one from **+** at the top left, choose **Add widget → Perp Chart**.
@@ -156,4 +160,4 @@ Start with **BTC 15m Watchlist**, **BTC 15m Odds** and **15min Countdown**. Choo
 
 ## All shortcuts
 
-Open **About → Shortcuts** at the bottom right. **About → Data sources** names the providers of the market data. **About → Credits** lists third-party notices, and **About → Licenses** opens the third-party licenses of the published site. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).
+Open **About → Shortcuts** at the bottom right. **About → Take the tour** starts the [tour](#take-the-tour). **About → Data sources** names the providers of the market data. **About → Credits** lists third-party notices, and **About → Licenses** opens the third-party licenses of the published site. For a new panel type, see [how to build a widget in a source checkout](WIDGET-GUIDE.md#add-a-new-widget). Standalone widget import and MCP-assisted file creation are [product goals](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget).

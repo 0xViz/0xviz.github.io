@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { sanitizeRollingVwapInstances } from '../market/rollingVwapInstances.ts'
 import { firstVisitData, prepareFirstVisit } from './firstVisit.ts'
+import { shouldOfferTour } from './tour.ts'
 import { WORKSPACE_STORAGE_KEY, parseWorkspaceCollection } from './workspaceModel.ts'
 
 function fakeStorage(initial: Record<string, string> = {}, failAt?: string) {
@@ -26,6 +27,7 @@ describe('prepareFirstVisit', () => {
     prepareFirstVisit(storage)
     const parsed = parseWorkspaceCollection(storage.data.get(WORKSPACE_STORAGE_KEY)!)!
     assert.equal(parsed.migrated, false)
+    assert.equal(shouldOfferTour({ getItem: (key) => storage.data.get(key) ?? null }), true)
     assert.equal(parsed.collection.activeWorkspaceId, 'ws-1')
     assert.deepEqual(
       parsed.collection.workspaces.map(({ name, activePanels }) => [name, activePanels.length]),
@@ -47,7 +49,10 @@ describe('prepareFirstVisit', () => {
 })
 
 describe('the examples', () => {
-  const data = Object.fromEntries(firstVisitData().map(([key, value]) => [key, JSON.parse(value)]))
+  const data = Object.fromEntries(firstVisitData()
+      .filter(([key]) => key !== '0xdeck-tour')
+      .map(([key, value]) => [key, JSON.parse(value)]),
+  )
   const workspaces = data[WORKSPACE_STORAGE_KEY].workspaces as {
     id: string
     layout: { i: string; x: number; y: number; w: number; h: number }[]

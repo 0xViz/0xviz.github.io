@@ -1,4 +1,5 @@
 import { WORKSPACE_STORAGE_KEY, WORKSPACE_STORAGE_VERSION } from './workspaceModel.ts'
+import { TOUR_STORAGE_KEY } from './tour.ts'
 import { CURRENT_GRID_VERSION } from './workspaceStorage.ts'
 
 /**
@@ -122,7 +123,11 @@ export function firstVisitData(): [key: string, value: string][] {
       },
     ],
   ]
-  return data.map(([key, value]) => [key, JSON.stringify(value)])
+  return [
+    // The tour cannot tell a first visit by missing data any more.
+    [TOUR_STORAGE_KEY, 'open'],
+    ...data.map(([key, value]): [string, string] => [key, JSON.stringify(value)]),
+  ]
 }
 
 type FirstVisitStorage = Pick<Storage, 'length' | 'key' | 'setItem' | 'removeItem'>

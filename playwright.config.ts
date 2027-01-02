@@ -34,12 +34,12 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 1440, height: 900 },
-    // Any stored key makes a returning visitor; no spec sets this one only if it is missing. They open
-    // with Perp Chart and Notes; `e2e/first-visit.spec.ts` starts as a new visitor.
+    // A returning visitor: Perp Chart and Notes are open and the tour covers nothing.
+    // `e2e/first-visit.spec.ts` and `e2e/tour.spec.ts` start as a new one.
     storageState: {
       cookies: [],
       origins: [
-        { origin: BASE_URL, localStorage: [{ name: '0xdeck-panel-stack', value: '{}' }] },
+        { origin: BASE_URL, localStorage: [{ name: '0xdeck-tour', value: 'closed' }] },
       ],
     },
     trace: 'off',
