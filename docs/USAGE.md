@@ -30,6 +30,21 @@ Add **Market Times** to track exchange sessions and see the countdown to each op
 | Recover a closed panel | After using **×**, choose **Add widget → Reopen closed …** in that workspace. The menu shows up to five recent closures. Reopening recovers that panel’s settings and drawings. Choosing its regular name creates a new panel. |
 | Change colors | Open **Choose theme**. **New theme** starts from the current theme. |
 
+### Write notes
+
+Write notes in Markdown. The eye icon in the panel header shows the preview.
+
+| In the preview | Result |
+| --- | --- |
+| Headings, bold, italic, lists, quotes, code and separators | Shown formatted |
+| Web and email links | Work. Web links open in the same tab. |
+| Images with a web address | Loaded from that address |
+| HTML and scripts | Shown as plain text, never run |
+| Links and images with other addresses, such as `javascript:` or `data:` | The address is removed |
+| Tables, checkboxes and strikethrough | Shown as plain text |
+
+**An image is loaded by your browser directly from the site that hosts it.** That site can see your IP address and that the request came from 0xViz. This happens when you open the preview, also for a note from a restored backup. Without the preview nothing is loaded. Add images only from sites you trust.
+
 ### Workspaces and screens
 
 - Double-click a workspace icon to name it. Right-click to delete a workspace or restore a deleted one. Keep at least one workspace.
