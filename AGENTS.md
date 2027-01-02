@@ -93,6 +93,8 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, the panel 
 
 **Workspaces:** several independent workspaces share the app shell, one rendered at a time and switched with the icon buttons in the header (`WorkspaceSwitcher.tsx`, at the left edge of the header; `+` appends and activates an empty one; the icon strip scrolls horizontally once the header runs out of room). The active workspace is **per tab**: two tabs can render different workspaces at the same time, so a switch in one tab never switches the other. Each workspace owns its panel instances, layout, chart configuration/indicators/drawing tools, widget settings and Notes content; stacking order is per workspace. There is no workspace limit. The existing single-workspace payload migrates to **Workspace 1** on first load. Widget state is workspace-private because every `0xdeck-widget-*` key is keyed by the unique panel instance id; the former singleton `0xdeck-notes` is stored per workspace under `<key>:<workspaceId>`.
 
+**First visit:** `lib/firstVisit.ts` runs in `main.tsx` before anything is stored. If no `0xdeck-` key exists, it writes an empty Workspace 1 and two example workspaces (**BTC Perp VWAP**, **BTC 15m Binary**) with their settings and a guide note each, as ordinary stored data. Every earlier visit left at least `0xdeck-theme`, so nobody who was here before gets them. After changing a widget they use, check the examples and their notes. `playwright.config.ts` starts all other specs as a returning visitor.
+
 **Scoped-key call convention (required):** a mounted widget gets its workspace id from `useWorkspaceScope()` (`context/workspaceScopeContextValue.ts`, provider `WorkspaceScopeProvider` mounted in `App.tsx` from `workspaces.activeWorkspaceId`) and passes it **explicitly** to `loadNotesWorkspace(workspaceId)` / `saveNotesWorkspace(workspace, workspaceId)` / `workspaceScopedKey(baseKey, workspaceId)`. Never resolve the write target by re-reading `0xdeck-workspace` at save time: another tab can activate a different workspace at any moment, and a tab that still renders Workspace 1 must keep writing Workspace 1. The optional `workspaceId = resolveActiveWorkspaceId()` parameter on the storage APIs exists only for backwards compatibility and pure unit tests; `lib/workspaceScope.ts` is not a mount-time source of truth for widgets.
 
 **Multi-tab conflict policy (local only, no server, no locks):** every tab writes the whole `0xdeck-workspace` envelope, so both sides are merged instead of blindly overwritten.
@@ -118,7 +120,7 @@ Grid: 36/24/12 columns (lg/md/sm), `rowHeight` 11px, overlap allowed, the panel 
 | Wire API data | `api/client.ts`, hooks, panel components | [docs/WIDGET-GUIDE.md](docs/WIDGET-GUIDE.md) |
 | Add a color theme | `index.css`, `themeStorage.ts` | [docs/THEME-GUIDE.md](docs/THEME-GUIDE.md) |
 | Add shadcn component | `npx shadcn@latest add <component>` | [shadcn docs](https://ui.shadcn.com) |
-| Change default layout | `DEFAULT_ACTIVE_PANELS` in `panels.ts` | — |
+| Change what a first visitor sees | `lib/firstVisit.ts` (`DEFAULT_ACTIVE_PANELS` in `panels.ts` is only for earlier visitors without a saved workspace) | — |
 | Perp Chart / market chart | `BtcPerpetualChartPanel.tsx`, `src/market/`, `backend/app/market/` | [README.md](README.md) (Perp Chart), [backend/README.md](backend/README.md) |
 
 ## Agent conventions

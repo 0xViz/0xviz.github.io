@@ -3,10 +3,12 @@ import './index.css'
 import App from './App.tsx'
 import { loadTheme, applyTheme } from './themeStorage'
 import { keepDamagedData, reloadAfterRestoreElsewhere } from './lib/appBackup'
+import { prepareFirstVisit } from './lib/firstVisit'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 reloadAfterRestoreElsewhere()
 const damagedAtStart = keepDamagedData(localStorage)
+prepareFirstVisit(localStorage)
 applyTheme(loadTheme())
 
 createRoot(document.getElementById('root')!).render(

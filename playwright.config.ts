@@ -34,6 +34,13 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 1440, height: 900 },
+    // A returning visitor, who opens with Perp Chart and Notes; `e2e/first-visit.spec.ts` is a new one.
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: BASE_URL, localStorage: [{ name: '0xdeck-theme', value: 'neutral' }] },
+      ],
+    },
     trace: 'off',
     video: 'off',
     screenshot: 'off',
