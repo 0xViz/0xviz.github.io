@@ -203,7 +203,7 @@ function withApiRoute(content, pr) {
     '\t\t\t\turi /auth',
     '\t\t\t}',
     `\t\t\turi strip_prefix /previews/pr-${pr}`,
-    '\t\t\treverse_proxy 127.0.0.1:57347',
+    '\t\t\treverse_proxy 127.0.0.1:9002',
     '\t\t}',
     '\t}',
     '',
@@ -883,7 +883,7 @@ test('remove --remove-backend-route retires the @pr<N>_api route with the static
   assert.doesNotMatch(after, new RegExp(`@pr${API_PR}_api`))
   assert.doesNotMatch(after, new RegExp(`handle @pr${API_PR}_api`))
   assert.doesNotMatch(after, new RegExp(`PR #${API_PR}\\b`))
-  assert.doesNotMatch(after, /127\.0\.0\.1:57347/, 'the preview-backend proxy must go with its route')
+  assert.doesNotMatch(after, /127\.0\.0\.1:9002/, 'the preview-backend proxy must go with its route')
 
   // One contiguous deletion: everything else is byte-identical to the reviewed file.
   const deletion = pureInsertion(after, FIXTURE)
