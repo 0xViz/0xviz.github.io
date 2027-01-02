@@ -24,9 +24,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { loadDeletedWorkspaces } from '@/lib/deletedWorkspaces'
+import { EXAMPLE_WORKSPACES } from '@/lib/firstVisit'
 import { cn } from '@/lib/utils'
 import { NameInput } from './NameInput'
 import { shellButtonClass } from './shellButtonClass'
@@ -51,13 +60,14 @@ type WorkspaceSwitcherProps = {
   onSelect: (workspaceId: string) => void
   onRename: (workspaceId: string, name: string) => void
   onCreate: () => void
+  onAddExample: (exampleId: string) => void
   onDelete: (workspaceId: string) => void
   onRestore: (workspaceId: string) => void
 }
 
 /**
  * Minimal header workspace switcher: icon-only buttons (the name is in the tooltip, a double click edits it, a right click deletes or restores) plus a `+`
- * button that creates and activates a new empty workspace. Sizing matches the other header
+ * button whose menu opens a new empty workspace or a copy of an example. Sizing matches the other header
  * controls (`Button size="sm"`).
  *
  * The icon strip is the only shrinkable part of the header left block: with many workspaces it
@@ -70,6 +80,7 @@ export function WorkspaceSwitcher({
   onSelect,
   onRename,
   onCreate,
+  onAddExample,
   onDelete,
   onRestore,
 }: WorkspaceSwitcherProps) {
@@ -161,21 +172,37 @@ export function WorkspaceSwitcher({
           )
         })}
       </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className={cn('shrink-0 px-1.75', shellButtonClass())}
-            aria-label="Add workspace"
-            onClick={onCreate}
-          >
+      <DropdownMenu>
+        <HeaderIconTooltip label="Add workspace">
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className={cn('shrink-0 px-1.75', shellButtonClass())}
+              aria-label="Add workspace"
+            >
+              <PlusIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </HeaderIconTooltip>
+        <DropdownMenuContent align="start" className="w-auto min-w-0">
+          <DropdownMenuItem onSelect={onCreate}>
             <PlusIcon />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent collisionPadding={16}>Add workspace</TooltipContent>
-      </Tooltip>
+            Empty workspace
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Examples</DropdownMenuLabel>
+            {EXAMPLE_WORKSPACES.map(({ id, name }) => (
+              <DropdownMenuItem key={id} onSelect={() => onAddExample(id)}>
+                <PlusIcon />
+                {name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Dialog open={deleting !== null} onOpenChange={() => setDeleting(null)}>
         <DialogContent>
           <DialogHeader>

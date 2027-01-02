@@ -45,3 +45,31 @@ test('somebody who was here before keeps the default panels', async ({ page }) =
   await expect(panels(page)).toHaveCount(2)
   await expect(workspace(page, 'BTC Perp VWAP')).toHaveCount(0)
 })
+
+test('somebody who was here before can add an example, also twice', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('0xdeck-theme', 'neutral'))
+  await page.goto('/')
+  await expect(panels(page)).toHaveCount(2)
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'Add workspace' }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+
+  await add('BTC Time Based VWAPs')
+  await expect(workspace(page, 'BTC Time Based VWAPs')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panels(page)).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Interval' })).toHaveText([/30m/, /1D/, /4H/, /1D/, /1W/])
+
+  await add('BTC Perp VWAP')
+  await expect(panels(page)).toHaveCount(3)
+  await expect(page.locator('textarea')).toHaveValue(/Rolling VWAP/)
+  await page.reload()
+  await expect(panels(page)).toHaveCount(3)
+  await expect(page.locator('textarea')).toHaveValue(/Rolling VWAP/)
+
+  await add('BTC Time Based VWAPs')
+  await expect(workspace(page, 'BTC Time Based VWAPs')).toHaveCount(2)
+  await workspace(page, 'Workspace 1').click()
+  await expect(panels(page)).toHaveCount(2)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

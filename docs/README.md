@@ -25,7 +25,7 @@
 ### Build a workspace
 
 1. Open [0xViz](https://0xviz.github.io/). Your first workspace includes **Perp Chart** and **Notes**. Choose an exchange and candle interval on the chart.
-2. Move and resize the panels to suit your screen. To start from scratch, select **+** and use **Add widget** to populate the empty workspace.
+2. Move and resize the panels to suit your screen. To start from scratch, select **+ → Empty workspace** and use **Add widget** to populate the empty workspace.
 3. Use the [workspace navigation controls](../README.md#workspace-navigation) to jump between screens or lock a screen. Layouts are stored in the browser.
 4. Follow the [backup instructions](USAGE.md#keep-your-work-safe) before moving to another browser or clearing site data. Treat backups as private files.
 

@@ -16,7 +16,7 @@ The canvas is the starting point. **BTC is the focus of the current market widge
 2. On the first chart, select Binance and `15m`. Use **Add widget** to add a second **Perp Chart**. Select the same exchange and `1H` on the second chart.
 3. Place the two charts side by side and write down what you see in **Notes**. Change the interval of one chart while keeping the other as a reference.
 
-Use **+** to start another workspace with an empty canvas. See [workspace controls](USAGE.md#build-your-workspace) and [chart settings](USAGE.md#use-the-chart) for the full interaction.
+Use **+ → Empty workspace** to start another workspace with an empty canvas. See [workspace controls](USAGE.md#build-your-workspace) and [chart settings](USAGE.md#use-the-chart) for the full interaction.
 
 ## Who can do what today?
 

@@ -103,6 +103,11 @@ function addWorkspaceButton(page: Page) {
   return page.getByRole('button', { name: 'Add workspace' })
 }
 
+async function addEmptyWorkspace(page: Page) {
+  await addWorkspaceButton(page).click()
+  await page.getByRole('menuitem', { name: 'Empty workspace' }).click()
+}
+
 function notesTextarea(page: Page) {
   return page.locator('.panel-body textarea')
 }
@@ -166,7 +171,7 @@ test('a workspace created in another tab survives a layout save in this tab', as
   const tabB = await context.newPage()
   await seedLocalStorage(tabB, { [WORKSPACE_STORAGE_KEY]: singleWorkspacePayload('ws-1') })
   await tabB.goto('/')
-  await addWorkspaceButton(tabB).click()
+  await addEmptyWorkspace(tabB)
   await expect.poll(async () => (await readWorkspacePayload(tabB)).workspaces?.length).toBe(2)
 
   const createdByTabB = (await readWorkspacePayload(tabB)).workspaces?.[1]
