@@ -24,7 +24,7 @@ export const LIGHTER_TRADES_PAGE_LIMIT = 100
 /** Observed public per-account trade history cap before the cursor runs out. */
 export const LIGHTER_TRADE_HISTORY_CAP = 3000
 
-export const LIGHTER_HISTORY_LIMIT_NOTICE = `Lighter publishes only the ${LIGHTER_TRADE_HISTORY_CAP} most recent trades per account; older Entry/Close history is unavailable`
+export const LIGHTER_HISTORY_LIMIT_NOTICE = `Lighter publishes only the ${LIGHTER_TRADE_HISTORY_CAP} most recent trades per account; older trades are unavailable`
 
 export const LIGHTER_ACCOUNT_TYPE_MASTER = 0
 
