@@ -6,7 +6,7 @@ test.use({ storageState: { cookies: [], origins: [] } })
 const workspace = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panels = (page: Page) => page.locator('[data-grid-panel]')
 
-test('a first visitor gets an empty workspace and two examples', async ({ page }) => {
+test('a first visitor gets an empty workspace and three examples', async ({ page }) => {
   await page.goto('/')
   await expect(workspace(page, 'Workspace 1')).toHaveAttribute('aria-pressed', 'true')
   await expect(panels(page)).toHaveCount(0)
@@ -19,6 +19,11 @@ test('a first visitor gets an empty workspace and two examples', async ({ page }
   await workspace(page, 'BTC 15m Binary').click()
   await expect(panels(page)).toHaveCount(5)
   await expect(page.locator('textarea')).toHaveValue(/Watchlist/)
+  for (const panel of await panels(page).all()) await expect(panel).toBeInViewport({ ratio: 1 })
+
+  await workspace(page, 'BTC Time Based VWAPs').click()
+  await expect(panels(page)).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Interval' })).toHaveText([/30m/, /1D/, /4H/, /1D/, /1W/])
   for (const panel of await panels(page).all()) await expect(panel).toBeInViewport({ ratio: 1 })
 })
 

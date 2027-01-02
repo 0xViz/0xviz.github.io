@@ -12,7 +12,7 @@ No installation, account or wallet connection is needed to start. Your workspace
 
 ## Try it in the browser
 
-1. [Open the app](https://0xviz.github.io/). On your first visit, **Workspace 1** is empty. The icons next to it open two [ready examples](docs/USAGE.md#start-from-an-example), **BTC Perp VWAP** and **BTC 15m Binary**. To build your own, use **Add widget** in Workspace 1 to add **Perp Chart** and **Notes**.
+1. [Open the app](https://0xviz.github.io/). On your first visit, **Workspace 1** is empty. The icons next to it open three [ready examples](docs/USAGE.md#start-from-an-example), **BTC Perp VWAP**, **BTC 15m Binary** and **BTC Time Based VWAPs**. To build your own, use **Add widget** in Workspace 1 to add **Perp Chart** and **Notes**.
 2. Choose **Add widget → Stat Card** three times. Set one card to **BN** (Binance), one to **HL** (Hyperliquid) and one to **LT** (Lighter).
 3. Put the cards beside the chart. Change one card’s exchange and watch the other two keep their selections. Add a note about what you see.
 

@@ -10,12 +10,13 @@ A **workspace** is a canvas. A **widget** is a tool you can add to it more than 
 
 ### Start from an example
 
-A first visit opens an empty **Workspace 1**. Next to it, at the top left, are two ready workspaces. Each has a note that explains how to read it.
+A first visit opens an empty **Workspace 1**. Next to it, at the top left, are three ready workspaces. The first two have a note that explains how to read them.
 
 | Workspace | What it shows |
 | --- | --- |
 | **BTC Perp VWAP** | How far BTC is from its average price: a 15m chart with Rolling VWAP and Rolling VWAP Distance, and the live price |
 | **BTC 15m Binary** | The current 15-minute round: 15min Binary Zoom, the watchlist, an order book and a countdown |
+| **BTC Time Based VWAPs** | BTC against its average price of the day, week, month, quarter and year: five charts from 30m to 1W, each with the VWAP of one period |
 
 They are ordinary workspaces: change them, or right-click the icon to delete one. Anyone who used 0xViz before they were added keeps their own workspaces and does not get them.
 

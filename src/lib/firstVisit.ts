@@ -3,15 +3,26 @@ import { TOUR_STORAGE_KEY, TOUR_WORKSPACE_ID } from './tour.ts'
 import { CURRENT_GRID_VERSION } from './workspaceStorage.ts'
 
 /**
- * What a first visitor finds: an empty Workspace 1, and two example workspaces next to it that show
- * what the widgets are for, each with a note that explains how to read it. They are written once,
+ * What a first visitor finds: an empty Workspace 1, and three example workspaces next to it that show
+ * what the widgets are for, two of them with a note that explains how to read it. They are written once,
  * as ordinary stored data, so they can be changed and deleted like everything the user makes.
  */
 const PREFIX = '0xdeck-'
 
 const VWAP_WORKSPACE = TOUR_WORKSPACE_ID
 const BINARY_WORKSPACE = 'ws-example-binary'
+const PERIODS_WORKSPACE = 'ws-example-time-vwaps'
 const VWAP_CHART = 'btc-perpetual-chart-example'
+
+/** One chart per VWAP period, each on an interval that shows several of its periods. */
+const PERIOD_CHARTS = [
+  { id: 'btc-perpetual-chart-example-daily', interval: '30m', indicator: 'daily-vwap' },
+  { id: 'btc-perpetual-chart-example-weekly', interval: '4h', indicator: 'weekly-vwap' },
+  { id: 'btc-perpetual-chart-example-monthly', interval: '1d', indicator: 'monthly-vwap' },
+  { id: 'btc-perpetual-chart-example-quarterly', interval: '1d', indicator: 'quarterly-vwap' },
+  { id: 'btc-perpetual-chart-example-yearly', interval: '1w', indicator: 'yearly-vwap' },
+]
+const [DAILY, WEEKLY, MONTHLY, QUARTERLY, YEARLY] = PERIOD_CHARTS.map(({ id }) => id)
 
 // The Notes panel opens in the editor, so these read well without the preview.
 const VWAP_NOTE = `# How to read this screen
@@ -77,6 +88,17 @@ const EXAMPLE_WORKSPACES = [
       place('notes-example-binary', 28, 19, 8, 19),
     ],
   },
+  {
+    id: PERIODS_WORKSPACE,
+    name: 'BTC Time Based VWAPs',
+    layout: [
+      place(DAILY, 0, 0, 18, 19),
+      place(MONTHLY, 18, 0, 18, 19),
+      place(WEEKLY, 0, 19, 18, 19),
+      place(QUARTERLY, 18, 19, 9, 19),
+      place(YEARLY, 27, 19, 9, 19),
+    ],
+  },
 ]
 
 function guideNote(content: string) {
@@ -92,8 +114,20 @@ function guideNote(content: string) {
 /** Every key with its value. The workspaces come last: without them nothing refers to the others. */
 export function firstVisitData(): [key: string, value: string][] {
   const data: [string, unknown][] = [
-    ['0xdeck-widget-market-intervals', { [VWAP_CHART]: '15m' }],
-    ['0xdeck-widget-market-indicators', { [VWAP_CHART]: ['rolling-vwap-distance'] }],
+    [
+      '0xdeck-widget-market-intervals',
+      {
+        [VWAP_CHART]: '15m',
+        ...Object.fromEntries(PERIOD_CHARTS.map(({ id, interval }) => [id, interval])),
+      },
+    ],
+    [
+      '0xdeck-widget-market-indicators',
+      {
+        [VWAP_CHART]: ['rolling-vwap-distance'],
+        ...Object.fromEntries(PERIOD_CHARTS.map(({ id, indicator }) => [id, [indicator]])),
+      },
+    ],
     [
       '0xdeck-widget-rolling-vwap-instances',
       // Everything left out gets its default, colors those of the active theme.
