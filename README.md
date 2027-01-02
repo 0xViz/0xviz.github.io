@@ -105,7 +105,7 @@ Live **BTC perpetual** chart (TradingView Lightweight Charts) with a header **Ex
 
 Klines, VWAP context and live candles of both exchanges are fetched directly (`src/market/binanceKlinesDirect.ts`, `src/market/hyperliquidKlinesDirect.ts`, `src/market/directKlineStream.ts`). The fixed-range volume profile (`src/market/volumeProfileKlinesDirect.ts`) and Hyperliquid account fills (`src/market/hyperliquidFillsDirect.ts`) are read directly too. New Binance liquidations come straight from Binance's `forceOrder` stream (`src/market/liquidationsDirect.ts`). Binance has no public liquidation history and the app reads none from another server, so liquidations start when the page connects, and the chart says from when on they are shown and when none were received (`src/market/liveLiquidations.ts`). A reload starts again. `VITE_MARKET_DATA_SOURCE=relay` routes all of these reads through the backend again; the Playwright and perf suites use it because they mock `/api` (see [backend/README.md](backend/README.md)). Exchange selection is per widget instance and persisted under `0xdeck-widget-market-exchanges` (default `binance` when unset/invalid).
 
-![A Perp Chart on 1H with a Rolling VWAP, Liquidation Levels, RSI and Aggregated Liquidations](docs/0xviz-perp-chart-preview.png)
+![A Perp Chart on 1H with a Rolling VWAP, Liquidation Levels, RSI and Rolling VWAP Distance](docs/0xviz-perp-chart-preview.png)
 
 | Topic | Behavior |
 |-------|----------|
