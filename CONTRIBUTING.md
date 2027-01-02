@@ -10,6 +10,8 @@ Start with the smallest change that solves the problem. You can contribute a cle
 | Continue with an agent | [Agent entry point](AGENTS.md) and [task handoff](#working-with-an-agent) |
 | Submit a change | [Verification](#verification) and [pull request instructions](#open-a-pull-request) |
 
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
+
 ## Report a bug or suggest an idea
 
 - **Security concerns** belong in the [private reporting channel](SECURITY.md). Keep sensitive details out of public issues and pull requests.
