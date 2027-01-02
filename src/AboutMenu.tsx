@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CodeXmlIcon, InfoIcon, KeyboardIcon, ScaleIcon } from 'lucide-react'
+import { CodeXmlIcon, InfoIcon, KeyboardIcon, RadioTowerIcon, ScaleIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { CreditsDialog } from './CreditsDialog'
+import { DataSourcesDialog } from './DataSourcesDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { shellButtonClass } from './shellButtonClass'
 import { HeaderIconTooltip } from './widgetSettings/HeaderIconTooltip'
@@ -43,9 +44,10 @@ const LINKS: ReadonlyArray<{ label: string; href: string; icon: ReactNode }> = [
   },
 ]
 
-/** Shortcuts, credits and links of the project, at the bottom of the right-side bar. */
+/** Shortcuts, data sources, credits and links of the project, at the bottom of the right-side bar. */
 export function AboutMenu() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [dataSourcesOpen, setDataSourcesOpen] = useState(false)
   const [creditsOpen, setCreditsOpen] = useState(false)
 
   return (
@@ -69,6 +71,10 @@ export function AboutMenu() {
             <KeyboardIcon />
             Shortcuts
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDataSourcesOpen(true)}>
+            <RadioTowerIcon />
+            Data sources
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setCreditsOpen(true)}>
             <InfoIcon />
             Credits
@@ -84,6 +90,7 @@ export function AboutMenu() {
         </DropdownMenuContent>
       </DropdownMenu>
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <DataSourcesDialog open={dataSourcesOpen} onOpenChange={setDataSourcesOpen} />
       <CreditsDialog open={creditsOpen} onOpenChange={setCreditsOpen} />
     </>
   )
