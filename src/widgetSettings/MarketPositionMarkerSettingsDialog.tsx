@@ -128,7 +128,7 @@ export function MarketPositionMarkerSettingsDialog({
         <DialogHeader className="shrink-0">
           <DialogTitle>Position Markers settings</DialogTitle>
           <DialogDescription>
-            Hyperliquid or Lighter entry/close arrow size on the candle series.
+            Hyperliquid or Lighter buy and sell arrow size on the candle series.
             The wallet is chosen in this chart&apos;s settings menu.
           </DialogDescription>
         </DialogHeader>
