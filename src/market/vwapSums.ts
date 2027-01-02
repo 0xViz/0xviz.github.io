@@ -1,7 +1,7 @@
 import type { MarketCandle } from './types.ts'
 
 /** A volume-weighted average price and the standard deviation around it. */
-export type VwapSpread = { average: number; deviation: number }
+type VwapSpread = { average: number; deviation: number }
 
 export type PeriodVwapPoint = {
   time: number
@@ -35,7 +35,7 @@ export function createVwapSums(): (candle: MarketCandle) => VwapSpread | null {
     priceSum += price * volume
     // The order of these factors decides the last bit of the result.
     squareSum += volume * price * price
-    if (volumeSum === 0 || !Number.isFinite(volumeSum)) return null
+    if (volumeSum <= 0 || !Number.isFinite(volumeSum)) return null
 
     const average = priceSum / volumeSum
     const variance = squareSum / volumeSum - average * average
