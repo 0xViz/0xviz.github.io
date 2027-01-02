@@ -32,6 +32,7 @@ import {
 } from './marketStylePalette.ts'
 import {
   fixedTimePeriodWindowMs,
+  formatRollingVwapTimePeriodLabel,
   rollingVwapAutoWindowMs,
 } from './rollingVwap.ts'
 import {
@@ -307,33 +308,9 @@ export function rollingVwapDistanceWindowCompatibility(
   )
 }
 
-/**
- * Compact label for a window length: `15m`, `30m`, `1H`, `4H`, `1D`, `1W`,
- * the Pine month marker `1M`, and one stable space-separated form for a value
- * that is not a round period (`1D 2H 30m`), as on the overlay instance's badge.
- */
+/** The shared text of a window, `0m` for an empty one. */
 function formatRollingVwapDistanceWindowLabel(timeInMs: number): string {
-  const s = Math.trunc(timeInMs / 1000)
-  const m = Math.trunc(s / 60)
-  const h = Math.trunc(m / 60)
-  const tm = Math.floor(m % 60)
-  const th = Math.floor(h % 24)
-  const d = Math.floor(h / 24)
-
-  // The same round-window markers the shared Rolling VWAP labeler uses.
-  if (d === 30 && th === 10 && tm === 30) return '1M'
-  if (d === 7 && th === 0 && tm === 0) return '1W'
-
-  const dStr = d > 0 ? `${d}D` : ''
-  const hStr = th > 0 ? `${th}H` : ''
-  const mStr = tm > 0 ? `${tm}m` : ''
-  const hasHours = hStr !== ''
-  const hasMins = mStr !== ''
-  const gapAfterDays = hasHours || hasMins ? ' ' : ''
-  const gapAfterHours = hasMins ? ' ' : ''
-  // Trim the placeholder gaps of leading empty units (`15m`, not `  15m`).
-  const label = (dStr + gapAfterDays + hStr + gapAfterHours + mStr).trim()
-  return label.length > 0 ? label : '0m'
+  return formatRollingVwapTimePeriodLabel(timeInMs) || '0m'
 }
 
 /**

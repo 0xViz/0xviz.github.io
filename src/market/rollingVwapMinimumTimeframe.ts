@@ -7,29 +7,29 @@
  *
  * Pick the smallest table period whose duration is `>=` the effective window.
  * One documented duration set is used for every bucket; `1M` (and its multiples)
- * use the existing Pine/Auto value `MS_IN_DAY * 30.4375`, so Auto on `1d`
+ * use the average month of the Auto window, `DAY_MS * 30.4375`, so Auto on `1d`
  * resolves to `1M` (30m chart minimum) instead of drifting into `3M`.
  */
 
 import { isIndicatorSupportedOnInterval } from './indicators.ts'
 import {
-  MS_IN_DAY,
+  DAY_MS,
   resolveRollingVwapWindowMs,
   type RollingVwapFixedTimePeriod,
 } from './rollingVwap.ts'
 import { candleIntervalLabel, type CandleInterval } from './types.ts'
 import { CANDLE_INTERVALS } from './types.ts'
 
-export const ROLLING_VWAP_MONTH_MS = MS_IN_DAY * 30.4375
+export const ROLLING_VWAP_MONTH_MS = DAY_MS * 30.4375
 
 export const ROLLING_VWAP_PERIOD_BUCKETS = [
-  { period: '1D', durationMs: MS_IN_DAY, minimumInterval: '1m' },
-  { period: '1W', durationMs: MS_IN_DAY * 7, minimumInterval: '5m' },
-  { period: '2W', durationMs: MS_IN_DAY * 14, minimumInterval: '15m' },
+  { period: '1D', durationMs: DAY_MS, minimumInterval: '1m' },
+  { period: '1W', durationMs: DAY_MS * 7, minimumInterval: '5m' },
+  { period: '2W', durationMs: DAY_MS * 14, minimumInterval: '15m' },
   { period: '1M', durationMs: ROLLING_VWAP_MONTH_MS, minimumInterval: '30m' },
   { period: '3M', durationMs: ROLLING_VWAP_MONTH_MS * 3, minimumInterval: '1h' },
   { period: '6M', durationMs: ROLLING_VWAP_MONTH_MS * 6, minimumInterval: '2h' },
-  { period: '1Y', durationMs: MS_IN_DAY * 365, minimumInterval: '4h' },
+  { period: '1Y', durationMs: DAY_MS * 365, minimumInterval: '4h' },
 ] as const
 
 export type RollingVwapPeriodLabel = (typeof ROLLING_VWAP_PERIOD_BUCKETS)[number]['period']

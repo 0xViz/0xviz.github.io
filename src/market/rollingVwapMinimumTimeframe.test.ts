@@ -7,7 +7,7 @@ import {
   rollingVwapSettingsTimeframeCompatibility,
   rollingVwapTimeframeCompatibilityReason,
 } from './rollingVwapMinimumTimeframe.ts'
-import { MS_IN_DAY, rollingVwapAutoWindowMs } from './rollingVwap.ts'
+import { DAY_MS, rollingVwapAutoWindowMs } from './rollingVwap.ts'
 import { createDefaultRollingVwapSettings } from './rollingVwapSettings.ts'
 import {
   setRollingVwapInstanceSeriesVisibility,
@@ -51,8 +51,8 @@ describe('Rolling VWAP minimum timeframe table', () => {
 
   it('keeps the existing 30.4375-day month constant', () => {
     const month = ROLLING_VWAP_PERIOD_BUCKETS.find((bucket) => bucket.period === '1M')
-    assert.equal(month?.durationMs, MS_IN_DAY * 30.4375)
-    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(MS_IN_DAY * 30.4375))
+    assert.equal(month?.durationMs, DAY_MS * 30.4375)
+    assert.equal(rollingVwapAutoWindowMs('1d'), Math.trunc(DAY_MS * 30.4375))
   })
 
   it('maps every exact period duration to its own bucket and checks both boundaries', () => {

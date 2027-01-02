@@ -274,7 +274,7 @@ function sanitizeBandLineWidths(
   }
 }
 
-/** Fresh defaults (Pine Rolling VWAP inputs). Not a shared mutable singleton. */
+/** Fresh defaults. Not a shared mutable singleton. */
 export function createDefaultRollingVwapSettings(): RollingVwapSettings {
   return withThemeDefaults({
     fixedTimePeriod: { ...DEFAULT_ROLLING_VWAP_FIXED_TIME_PERIOD },
