@@ -35,11 +35,11 @@ const TEXTS: Record<TourStep, { title: string; text: string; missing?: string }>
   chart: {
     title: 'Set up a chart',
     text: 'Choose another exchange or interval here. Your other panels stay as they are.',
-    missing: 'No Perp Chart is in view. Add one or scroll to it first.',
+    missing: 'No Perp Chart is in view. Add one, or open BTC Perp VWAP at the top left.',
   },
   workspace: {
-    title: 'Open a second workspace',
-    text: 'Click + for an empty one. The first stays as you left it.',
+    title: 'Open another workspace',
+    text: 'Click + for an empty one. The others stay as you left them.',
   },
   done: {
     title: 'That was the tour',

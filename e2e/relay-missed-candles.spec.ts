@@ -129,6 +129,13 @@ for (const exchange of ['binance', 'hyperliquid'] as const) {
 }
 
 test('direct mode fills the same hole from the exchange and never asks the backend', async ({ page }) => {
+  // The tab icon has its own 1h feed, which would count as one of the chart's.
+  await page.route('**/src/liveFavicon.ts*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: 'export const startLiveFavicon = () => {}',
+    }),
+  )
   await page.route('**/src/api/marketDataSource.ts*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',

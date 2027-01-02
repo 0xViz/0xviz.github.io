@@ -13,7 +13,7 @@ test('a first visitor does the four steps and the tour follows', async ({ page }
   await tour(page).getByRole('button', { name: 'Start' }).click()
 
   await expect(tour(page)).toContainText('1 of 4')
-  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).click()
   await page.getByRole('menuitem', { name: '15min Countdown' }).click()
 
   await expect(tour(page)).toContainText('2 of 4')
@@ -27,8 +27,11 @@ test('a first visitor does the four steps and the tour follows', async ({ page }
   await page.mouse.up()
 
   await expect(tour(page)).toContainText('3 of 4')
+  await expect(tour(page)).toContainText('No Perp Chart is in view')
+  await page.getByRole('button', { name: 'BTC Perp VWAP' }).click()
+  await expect(tour(page)).toContainText('Choose another exchange or interval')
   await page.getByRole('button', { name: 'Interval' }).click()
-  await page.getByRole('menuitemradio', { name: '15m', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: '1H', exact: true }).click()
 
   await expect(tour(page)).toContainText('4 of 4')
   await page.getByRole('button', { name: 'Add workspace' }).click()
@@ -38,7 +41,7 @@ test('a first visitor does the four steps and the tour follows', async ({ page }
   await tour(page).getByRole('button', { name: 'Done' }).click()
   await expect(tour(page)).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Workspace 2' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Workspace 4' })).toBeVisible()
   await expect(tour(page)).toHaveCount(0)
 })
 
@@ -59,7 +62,7 @@ test('a declined tour stays closed and can be started from the About menu', asyn
 test('the card stands next to its target and says when there is none', async ({ page }) => {
   await page.goto('/')
   await tour(page).getByRole('button', { name: 'Start' }).click()
-  const button = (await page.getByRole('button', { name: 'Add widget' }).boundingBox())!
+  const button = (await page.getByRole('banner').getByRole('button', { name: 'Add widget' }).boundingBox())!
   await expect
     .poll(async () => (await tour(page).boundingBox())!.y)
     .toBeCloseTo(button.y + button.height + 12, 0)
@@ -68,6 +71,7 @@ test('the card stands next to its target and says when there is none', async ({ 
   const skip = tour(page).getByRole('button', { name: 'Skip step' })
   await skip.click()
   await skip.click()
+  await page.getByRole('button', { name: 'BTC Perp VWAP' }).click()
   await expect(tour(page)).toContainText('Choose another exchange or interval')
   await page.getByRole('button', { name: 'Go to Screen 3' }).click()
   await expect(tour(page)).toContainText('No Perp Chart is in view')

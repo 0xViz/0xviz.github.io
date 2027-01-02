@@ -70,6 +70,13 @@ async function mockFeed(page: Page, exchange: Exchange, mode: Mode) {
       if (decodeURIComponent(socket.url()).includes('kline')) sockets.push(socket)
     })
   } else {
+    // The tab icon has its own 1h feed, which would count as one of the chart's.
+    await page.route('**/src/liveFavicon.ts*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: 'export const startLiveFavicon = () => {}',
+      }),
+    )
     await page.route('**/src/api/marketDataSource.ts*', (route) =>
       route.fulfill({
         contentType: 'text/javascript',

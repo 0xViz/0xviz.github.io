@@ -34,7 +34,8 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 1440, height: 900 },
-    // A returning visitor, so the tour covers nothing; `e2e/tour.spec.ts` starts as a new one.
+    // A returning visitor: Perp Chart and Notes are open and the tour covers nothing.
+    // `e2e/first-visit.spec.ts` and `e2e/tour.spec.ts` start as a new one.
     storageState: {
       cookies: [],
       origins: [

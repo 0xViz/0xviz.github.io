@@ -8,13 +8,24 @@
 
 A **workspace** is a canvas. A **widget** is a tool you can add to it more than once. Each copy is a **panel** you can move independently.
 
+### Start from an example
+
+A first visit opens an empty **Workspace 1**. Next to it, at the top left, are two ready workspaces. Each has a note that explains how to read it.
+
+| Workspace | What it shows |
+| --- | --- |
+| **BTC Perp VWAP** | How far BTC is from its average price: a 15m chart with Rolling VWAP and Rolling VWAP Distance, and the live price |
+| **BTC 15m Binary** | The current 15-minute round: 15min Binary Zoom, the watchlist, an order book and a countdown |
+
+They are ordinary workspaces: change them, or right-click the icon to delete one. Anyone who used 0xViz before they were added keeps their own workspaces and does not get them.
+
 ### Take the tour
 
-On a first visit, a small card offers a tour: add a widget, move a panel, set up a chart and open a second workspace. Each step ends when you do it, or choose **Skip step**. What you add or change stays. The card never blocks the rest of the page, and **×** closes it for good. To start it again, choose **About → Take the tour** at the bottom right.
+On a first visit, a small card offers a tour: add a widget, move a panel, set up a chart and open another workspace. Each step ends when you do it, or choose **Skip step**. What you add or change stays. The card never blocks the rest of the page, and **×** closes it for good. To start it again, choose **About → Take the tour** at the bottom right.
 
 ### Try a chart and a countdown
 
-1. On a first visit, look for **Perp Chart** and **Notes**. To start fresh without disturbing an existing layout, select **+** at the top left. In the empty workspace, choose **Add widget → Perp Chart**.
+1. In the empty **Workspace 1**, or in a new one from **+** at the top left, choose **Add widget → Perp Chart**.
 2. Choose **BN** for Binance or **HL** for Hyperliquid and set the chart to **15m**.
 3. Choose **Add widget → 15min Countdown** at the top right. Move the timer next to the chart. It counts down to the next quarter hour using your device clock.
 4. Add **Notes** if needed. Write down the exchange, interval and what you see. Reload in the same browser to find your arrangement again. If a save warning appears, resolve it before reloading.

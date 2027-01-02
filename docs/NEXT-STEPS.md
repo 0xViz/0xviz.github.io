@@ -87,7 +87,7 @@ Milestones: **MS-04** a widget file runs without a rebuild, then the first agent
 | Task | Outcome | Gap | Requires |
 | --- | --- | --- | --- |
 | [TASK-022](https://github.com/0xViz/0xviz.github.io/issues/346) | Export one workspace without personal data | GAP-015 | — |
-| [TASK-023](https://github.com/0xViz/0xviz.github.io/issues/347) | First visit: empty canvas, Widgets, Workspaces and Build with AI, presets | GAP-005 | TASK-022, TASK-014 |
+| [TASK-023](https://github.com/0xViz/0xviz.github.io/issues/347) | First visit: empty canvas, Widgets, Workspaces and Build with AI, presets. Already there: an empty Workspace 1 with two example workspaces next to it ([guide](USAGE.md#start-from-an-example)) | GAP-005 | TASK-022, TASK-014 |
 | [TASK-024](https://github.com/0xViz/0xviz.github.io/issues/348) | Link widget instances | GAP-010 | TASK-013 |
 | [TASK-025](https://github.com/0xViz/0xviz.github.io/issues/349) | Build with AI for workspaces and linked widgets | GAP-008 | TASK-028, TASK-022, TASK-024 |
 | [TASK-026](https://github.com/0xViz/0xviz.github.io/issues/350) | Show source records behind a value | GAP-011 | TASK-020 |
