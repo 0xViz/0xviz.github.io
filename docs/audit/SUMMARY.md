@@ -4,7 +4,7 @@
 
 **Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The published documents were checked at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301) and the handoff rehearsal at [`dc6dc2d`](https://github.com/0xViz/0xviz.github.io/commit/dc6dc2d24f8c2fa8929bd979443be8f70af54dda). Both contain the same application files.
 
-**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:46 UTC. Third revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
+**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:59 UTC. Fourth revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
 
 **Who did it** — The project owner, with AI agents that ran the checks. This is a self-review with the public [method and checklists](README.md). It is not an independent security audit or legal advice.
 
@@ -22,11 +22,11 @@ Some controls are split into several rows, so the totals are higher than the num
 
 Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. A02-006 rests on a decision of the project owner.
 
-The six A14-008 checks passed together in one clean [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332) at `dc6dc2d`. It was the seventh run. The first four did not meet all six, the fifth did, and the sixth met four. After that the [agent guide](https://github.com/0xViz/0xviz.github.io/pull/377) was corrected. The criteria did not change. The agent could read public notes about the earlier runs, including what the sixth had missed. After the run, only this summary, the lines that point to it and the roadmap status of this review changed.
+The six A14-008 checks passed together in one clean [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332) at `dc6dc2d`. It was the seventh run. The first four did not meet all six, the fifth did, and the sixth met four. After that the [agent guide](https://github.com/0xViz/0xviz.github.io/pull/377) was corrected. The criteria did not change. The agent could read public notes about the earlier runs, including what the sixth had missed. After the run, only this summary, the lines that point to it and the roadmap status of the launch tasks changed.
 
-A14-007/audit was checked on the previous revision of this page. It is repeated once this revision is published.
+A14-007/audit passed on the third revision of this page, published with [#378](https://github.com/0xViz/0xviz.github.io/pull/378). This revision changes no result.
 
-**Recommendation at this cutoff: ready, with notes.** All checks that are still required passed. The notes are the unverified provider terms (A10-005), the [known limitations](#known-limitations) and what was [not tested](#unverified-or-pending). This recommendation applies only with the scope change above. Without it, the method would give "incomplete". One launch task is still open: the owner's decision on [#314](https://github.com/0xViz/0xviz.github.io/pull/314). The project owner decides on the announcement.
+**Recommendation at this cutoff: ready, with notes.** All checks that are still required passed. The notes are the unverified provider terms (A10-005), the [known limitations](#known-limitations) and what was [not tested](#unverified-or-pending). This recommendation applies only with the scope change above. Without it, the method would give "incomplete". The project owner decides on the announcement.
 
 ## Scope and method
 
