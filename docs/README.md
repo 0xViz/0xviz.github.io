@@ -69,7 +69,7 @@ For a planning assignment, begin with the relevant method. If current-state evid
 
 [How the launch audit works](audit/README.md) covers the existing release and the public claims proposed for it. The [five stages and blank templates](audit/README.md#five-stages-and-blank-templates), [16 review areas](audit/README.md#area-index) and [evaluation rules](audit/foundation/EVALUATION.md) describe how to assess readiness. They contain no release verdict. The [chart performance audit](CHART-PERFORMANCE-AUDIT.md) has a narrower scope and records costs for individual chart objects.
 
-Follow the [assignment boundaries](audit/foundation/AGENT-RULES.md). A documentation task ends with its assigned text and consistency checks. Completed audit records and evidence stay private. The results for the first announcement are in the [audit summary](audit/SUMMARY.md). Only an approved, sanitized summary may be shared as a release result.
+Follow the [assignment boundaries](audit/foundation/AGENT-RULES.md). A documentation task ends with its assigned text and consistency checks. Completed audit records and evidence stay private. The interim results of the review before the first announcement are in the [audit summary](audit/SUMMARY.md). Only an approved, sanitized summary may be shared as a release result.
 
 ## Keep records current
 

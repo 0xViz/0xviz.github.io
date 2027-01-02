@@ -17,11 +17,13 @@
 
 Some controls are split into several rows, so the totals are higher than the number of controls in the checklists.
 
+Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. The six A14-008 checks ran on an earlier version. A02-006 rests on a decision of the project owner.
+
 **Recommendation at this cutoff: hold the announcement** until the open required checks below are closed. The project owner decides.
 
 ## Scope and method
 
-- **Browser** — Desktop Chrome is the [supported browser](../../README.md#supported-browser). The full suite ran in Chromium on macOS. An earlier version also ran in Chrome for Testing 156. Narrow screens were only simulated on a computer.
+- **Browser** — Desktop Chrome is the [supported browser](../../README.md#supported-browser). The full suite ran in Chromium on macOS. An earlier version also ran in Chrome for Testing 156; two image comparisons failed there because of tiny rendering differences. Narrow screens were only simulated on a computer.
 - **Local checks with made-up data** — Saving, backups, two tabs, lost connections, rejected storage, wallet markers and long pauses, with simulated exchange answers.
 - **Live checks** — The published site with real data from Binance and Hyperliquid, in a fresh browser profile, without signing in anywhere.
 - **Reading** — Source, guides, licenses, Git history, GitHub settings and build logs.
@@ -37,7 +39,7 @@ Some controls are split into several rows, so the totals are higher than the num
 | In the live check, the text of a note was not sent to any server, and a wallet address was not sent while markers were off | Requests recorded on the live site |
 | Notes and layout are still there after a reload. A backup restores them | Live check and local tests |
 | A chart without new data warns after about 45 seconds and recovers when data returns | Live check with a connection cut on purpose, Binance and Hyperliquid |
-| Candles and indicators match independent calculations in the tested cases | Local tests. Live candles were compared with both exchanges on an earlier version |
+| Candles and indicators match independent calculations in the tested cases | Local tests. Live candles were compared with both exchanges on an earlier version. One closing price differed once by 0.10 USD from Binance; this did not recur and the cause is unknown |
 | No known vulnerability in the installed packages on 2027-01-02 | npm audit and a lookup of the backend packages in OSV |
 | No key or token found in the source, the build, the Git history or the readable build logs | Pattern search. Such a search cannot prove that none exists |
 | Third-party licenses are [published with the site](https://0xviz.github.io/third-party-licenses.txt) | Live file compared with the tested build |
@@ -48,6 +50,7 @@ Some controls are split into several rows, so the totals are higher than the num
 - **Data depends on outside providers.** It can be late, incomplete or wrong. Access can be limited or blocked in some regions.
 - **Everything is stored in your browser.** Clearing its data removes your work. [Download a backup](../USAGE.md#keep-your-work-safe) first.
 - **Images in notes load from their own site**, which can then see your IP address. See [how notes work](../USAGE.md#write-notes).
+- **Wallet markers show buys and sells**, not entries and exits. The criterion of A07-010 was [changed during the review](https://github.com/0xViz/0xviz.github.io/pull/369) to say this. The earlier wording was not met.
 - **Other browsers and phones are not supported yet.**
 - **Keyboard focus** does not return to the About button after one of its dialogs closes.
 - **Link previews** show no picture or description of the site yet (A16-003).
@@ -65,7 +68,7 @@ Some controls are split into several rows, so the totals are higher than the num
 
 The [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/331) passed on an earlier version. It is repeated once because the roadmap changes here.
 
-Not tested: a real phone, and the regular Chrome release. A real sleep of a computer was tested on an earlier version only.
+Not tested: a real phone, the regular Chrome release, a screen reader by ear, several hours of real sleep, and an actual rollback (the plan was only reviewed). Wallet markers were tested with made-up trades, not with live provider answers. A short real sleep of a computer was tested on an earlier version only.
 
 ## Outside the review
 

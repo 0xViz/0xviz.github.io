@@ -60,7 +60,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 | [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | Backlog | Owner decision whether to add one. [#353](https://github.com/0xViz/0xviz.github.io/pull/353) was closed by its author without a merge |
 | [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | Done | Published with [#352](https://github.com/0xViz/0xviz.github.io/pull/352) |
 | [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | Done | None. [All six rows passed in one run](https://github.com/0xViz/0xviz.github.io/issues/331#issuecomment-8295404759) |
-| [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | In Progress | [Open required checks](audit/SUMMARY.md#unverified-or-pending) |
+| [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | In Progress | TASK-001, [open required checks](audit/SUMMARY.md#unverified-or-pending) |
 
 ## PH-02 Foundations for modularity and extensibility (after the announcement)
 
