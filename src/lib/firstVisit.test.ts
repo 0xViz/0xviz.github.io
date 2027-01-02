@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { isIndicatorSupportedOnInterval } from '../market/indicators.ts'
 import { sanitizeRollingVwapInstances } from '../market/rollingVwapInstances.ts'
 import { firstVisitData, prepareFirstVisit } from './firstVisit.ts'
 import { shouldOfferTour } from './tour.ts'
@@ -22,7 +23,7 @@ function fakeStorage(initial: Record<string, string> = {}, failAt?: string) {
 }
 
 describe('prepareFirstVisit', () => {
-  it('opens an empty workspace with the two examples next to it', () => {
+  it('opens an empty workspace with the three examples next to it', () => {
     const storage = fakeStorage({ 'other-app': '1' })
     prepareFirstVisit(storage)
     const parsed = parseWorkspaceCollection(storage.data.get(WORKSPACE_STORAGE_KEY)!)!
@@ -31,7 +32,7 @@ describe('prepareFirstVisit', () => {
     assert.equal(parsed.collection.activeWorkspaceId, 'ws-1')
     assert.deepEqual(
       parsed.collection.workspaces.map(({ name, activePanels }) => [name, activePanels.length]),
-      [[undefined, 0], ['BTC Perp VWAP', 3], ['BTC 15m Binary', 5]],
+      [[undefined, 0], ['BTC Perp VWAP', 3], ['BTC 15m Binary', 5], ['BTC Time Based VWAPs', 5]],
     )
   })
 
@@ -70,14 +71,41 @@ describe('the examples', () => {
     }
   })
 
-  it('has a note for every example and settings only for panels that exist', () => {
+  it('fill the whole width and height without gaps', () => {
+    for (const { id, layout } of workspaces.slice(1)) {
+      assert.equal(layout.reduce((area, { w, h }) => area + w * h, 0), 36 * 38, id)
+    }
+  })
+
+  it('has a guide for every note and settings only for panels that exist', () => {
     const panels = workspaces.flatMap(({ layout }) => layout.map(({ i }) => i))
     assert.equal(new Set(panels).size, panels.length)
-    for (const { id } of workspaces.slice(1)) assert.ok(data[`0xdeck-notes:${id}`], id)
+    for (const { id, layout } of workspaces) {
+      const hasNotes = layout.some(({ i }) => i.startsWith('notes-'))
+      assert.equal(`0xdeck-notes:${id}` in data, hasNotes, id)
+    }
     for (const [key, value] of Object.entries(data)) {
       if (!key.startsWith('0xdeck-widget-')) continue
       for (const panelId of Object.keys(value as object)) assert.ok(panels.includes(panelId), key)
     }
+  })
+
+  it('shows each VWAP period on an interval that supports it', () => {
+    const intervals = data['0xdeck-widget-market-intervals']
+    const indicators = data['0xdeck-widget-market-indicators']
+    const shown = workspaces[3].layout
+      .filter(({ i }) => i.startsWith('btc-perpetual-chart-'))
+      .map(({ i }) => {
+        assert.ok(isIndicatorSupportedOnInterval(indicators[i][0], intervals[i]), i)
+        return [intervals[i], ...indicators[i]]
+      })
+    assert.deepEqual(shown, [
+      ['30m', 'daily-vwap'],
+      ['1d', 'monthly-vwap'],
+      ['4h', 'weekly-vwap'],
+      ['1d', 'quarterly-vwap'],
+      ['1w', 'yearly-vwap'],
+    ])
   })
 
   it('has a Rolling VWAP with bands', () => {
