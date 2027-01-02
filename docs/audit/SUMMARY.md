@@ -68,7 +68,7 @@ Not every pass is a new test of this version. For 18 required checks, texts and 
 
 The [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/331) passed on an earlier version. It is repeated once because the roadmap changes here.
 
-Not tested: a real phone, the regular Chrome release, a screen reader by ear, several hours of real sleep, and an actual rollback (the plan was only reviewed). Wallet markers were tested with made-up trades, not with live provider answers. A short real sleep of a computer was tested on an earlier version only.
+Not tested: a real phone, the regular Chrome release, a screen reader by ear, several hours of real sleep, and an actual rollback (the plan was only reviewed). On this version, wallet markers were tested with made-up trades only. A short real sleep of a computer was tested on an earlier version only.
 
 ## Outside the review
 
