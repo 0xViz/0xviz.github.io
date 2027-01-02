@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CodeXmlIcon, InfoIcon, KeyboardIcon, RadioTowerIcon, ScaleIcon } from 'lucide-react'
+import { CodeXmlIcon, InfoIcon, KeyboardIcon, RadioTowerIcon, RouteIcon, ScaleIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -44,8 +44,8 @@ const LINKS: ReadonlyArray<{ label: string; href: string; icon: ReactNode }> = [
   },
 ]
 
-/** Shortcuts, data sources, credits and links of the project, at the bottom of the right-side bar. */
-export function AboutMenu() {
+/** The tour, shortcuts, data sources, credits and links of the project, at the bottom of the right-side bar. */
+export function AboutMenu({ onStartTour }: { onStartTour: () => void }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [dataSourcesOpen, setDataSourcesOpen] = useState(false)
   const [creditsOpen, setCreditsOpen] = useState(false)
@@ -67,6 +67,10 @@ export function AboutMenu() {
           </DropdownMenuTrigger>
         </HeaderIconTooltip>
         <DropdownMenuContent side="left" align="end" className="w-auto min-w-0">
+          <DropdownMenuItem onSelect={onStartTour}>
+            <RouteIcon />
+            Take the tour
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
             <KeyboardIcon />
             Shortcuts
