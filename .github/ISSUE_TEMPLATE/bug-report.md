@@ -8,7 +8,7 @@ assignees: []
 
 <!--
 Security concern? Use the private channel in SECURITY.md and keep details out of this issue.
-Leave out real notes, wallet addresses, account details, local paths, tokens, backups and raw logs.
+Leave out real notes, wallet addresses, account details, local paths, credentials, tokens, backups and raw logs.
 Use sample data and crop or redact screenshots.
 Title: name the affected feature and the symptom, for example "Stat Card LT shows no price".
 -->
