@@ -12,17 +12,27 @@ import {
 } from '@/components/ui/card'
 import { useWidgetSettings } from '@/hooks/useWidgetSettings'
 import {
-  TOUR_STEPS,
+  TOUR_WORKSPACE_ID,
   isTourStepDone,
   nextTourStep,
   placeTourCard,
+  tourSteps,
   type TourAction,
   type TourStep,
   type TourView,
 } from '@/lib/tour'
 
 const TEXTS: Record<TourStep, { title: string; text: string; missing?: string }> = {
-  invite: { title: 'New to 0xViz?', text: 'Try it yourself in four short steps.' },
+  invite: { title: 'New to 0xViz?', text: 'Try it yourself in a few short steps.' },
+  example: {
+    title: 'Open an example',
+    text: 'Click here for a ready workspace: a BTC chart, the live price and a note that explains them.',
+  },
+  chart: {
+    title: 'Set up a chart',
+    text: 'Choose another exchange or interval here. Your other panels stay as they are.',
+    missing: 'No Perp Chart is in view. Add one at the top right, or scroll to it first.',
+  },
   add: {
     title: 'Add a widget',
     text: 'Open this menu and choose one. 15min Countdown is a good start.',
@@ -32,18 +42,9 @@ const TEXTS: Record<TourStep, { title: string; text: string; missing?: string }>
     text: 'Drag it by its header, or pull an edge to resize it.',
     missing: 'No panel is in view. Add a widget or scroll to one first.',
   },
-  chart: {
-    title: 'Set up a chart',
-    text: 'Choose another exchange or interval here. Your other panels stay as they are.',
-    missing: 'No Perp Chart is in view. Add one, or open BTC Perp VWAP at the top left.',
-  },
-  workspace: {
-    title: 'Open another workspace',
-    text: 'Click + for an empty one. The others stay as you left them.',
-  },
   done: {
-    title: 'That was the tour',
-    text: 'Your work is saved in this browser. Switch workspaces at the top left. The tour is under About if you need it again.',
+    title: 'Now build your own',
+    text: 'Click + at the top left for an empty workspace. Your work is saved in this browser. The tour is under About if you need it again.',
   },
 }
 
@@ -66,7 +67,9 @@ function elementsInView(selector: string): DOMRect[] {
 /** The part of the page a step is about, looked up again every time: panels move and remount. */
 function findTarget(step: TourAction): DOMRect | null {
   if (step === 'add') return elementsInView('header [aria-label="Add widget"]')[0] ?? null
-  if (step === 'workspace') return elementsInView('header [aria-label="Add workspace"]')[0] ?? null
+  if (step === 'example') {
+    return elementsInView(`header [data-workspace="${TOUR_WORKSPACE_ID}"]`)[0] ?? null
+  }
   // The newest panel is the last one.
   if (step === 'move') return elementsInView('.panel-drag-handle').at(-1) ?? null
   const chart = '[data-grid-panel^="btc-perpetual-chart"]'
@@ -86,12 +89,13 @@ function findTarget(step: TourAction): DOMRect | null {
 
 /** A card beside the control each step is about. It blocks nothing and moves on by itself. */
 export function TourGuide({
-  firstStep,
+  isInvitation,
   view,
   onFinish,
   onClose,
 }: {
-  firstStep: TourStep
+  /** False when the user asked for the tour: it starts with the first step. */
+  isInvitation: boolean
   view: Omit<TourView, 'settings'>
   /** The last step was done; the card still says goodbye. */
   onFinish: () => void
@@ -99,7 +103,8 @@ export function TourGuide({
 }) {
   const { getSettings, settingsRevision } = useWidgetSettings()
   void settingsRevision
-  const [step, setStep] = useState(firstStep)
+  const [steps, setSteps] = useState(() => tourSteps(view))
+  const [step, setStep] = useState<TourStep>(isInvitation ? 'invite' : steps[0])
   const [hasTarget, setHasTarget] = useState(true)
   const cardRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
@@ -115,7 +120,7 @@ export function TourGuide({
   const [before, setBefore] = useState(now)
   if (JSON.stringify(now) !== JSON.stringify(before)) {
     setBefore(now)
-    if (isTourStepDone(step, before, now)) setStep(nextTourStep(step))
+    if (isTourStepDone(step, before, now)) setStep(nextTourStep(step, steps))
   }
 
   useEffect(() => {
@@ -151,7 +156,7 @@ export function TourGuide({
   }, [step])
 
   const { title, text, missing } = TEXTS[step]
-  const stepNumber = TOUR_STEPS.indexOf(step as TourAction) + 1
+  const stepNumber = steps.indexOf(step as TourAction) + 1
 
   // Below the menus and dialogs (z-50), which the steps open.
   return (
@@ -183,7 +188,7 @@ export function TourGuide({
         </CardContent>
         <CardFooter className="justify-between">
           <span className="text-muted-foreground">
-            {stepNumber > 0 && `${stepNumber} of ${TOUR_STEPS.length}`}
+            {stepNumber > 0 && `${stepNumber} of ${steps.length}`}
           </span>
           <div className="flex gap-2">
             {step === 'invite' && (
@@ -200,7 +205,12 @@ export function TourGuide({
                 // The second click of a double-click would skip a step.
                 if (event.detail > 1) return
                 if (step === 'done') onClose()
-                else setStep(nextTourStep(step))
+                else if (step === 'invite') {
+                  // The example can have been opened while the invitation was shown.
+                  const current = tourSteps(view)
+                  setSteps(current)
+                  setStep(current[0])
+                } else setStep(nextTourStep(step, steps))
               }}
             >
               {step === 'invite' ? 'Start' : step === 'done' ? 'Done' : 'Skip step'}

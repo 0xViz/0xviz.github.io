@@ -118,6 +118,7 @@ export function WorkspaceSwitcher({
                         variant={isActive ? 'secondary' : 'outline'}
                         aria-pressed={isActive}
                         aria-label={label}
+                        data-workspace={workspaceId}
                         className={cn('shrink-0 px-1.75', shellButtonClass(isActive))}
                         onClick={() => onSelect(workspaceId)}
                         onDoubleClick={() => setRenamingId(workspaceId)}

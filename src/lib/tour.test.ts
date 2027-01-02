@@ -5,6 +5,7 @@ import {
   nextTourStep,
   placeTourCard,
   shouldOfferTour,
+  tourSteps,
   type TourView,
 } from './tour.ts'
 
@@ -14,7 +15,7 @@ const storage = (values: Record<string, string>) => ({
 
 const view: TourView = {
   workspaceId: 'ws-1',
-  workspaceCount: 1,
+  workspaceIds: ['ws-1', 'ws-example-vwap'],
   breakpoint: 'lg',
   places: { chart: { x: 0, y: 0, w: 10, h: 10 } },
   settings: { chart: 'binance 1m' },
@@ -41,19 +42,26 @@ test('blocked storage offers no tour', () => {
 })
 
 test('the steps follow each other and stop at the end', () => {
-  assert.equal(nextTourStep('invite'), 'add')
-  assert.equal(nextTourStep('workspace'), 'done')
-  assert.equal(nextTourStep('done'), 'done')
+  const steps = tourSteps(view)
+  assert.deepEqual(steps, ['example', 'chart', 'add', 'move'])
+  assert.equal(nextTourStep('invite', steps), 'example')
+  assert.equal(nextTourStep('move', steps), 'done')
+  assert.equal(nextTourStep('done', steps), 'done')
 })
 
-test('a new panel ends the first step, a closed one does not', () => {
+test('without the example, or inside it, the tour starts at the chart', () => {
+  assert.deepEqual(tourSteps({ ...view, workspaceIds: ['ws-1'] }), ['chart', 'add', 'move'])
+  assert.deepEqual(tourSteps({ ...view, workspaceId: 'ws-example-vwap' }), ['chart', 'add', 'move'])
+})
+
+test('a new panel ends the add step, a closed one does not', () => {
   const added = { ...view, places: { ...view.places, notes: { x: 10, y: 0, w: 5, h: 5 } } }
   assert.equal(isTourStepDone('add', view, added), true)
   assert.equal(isTourStepDone('add', added, view), false)
   assert.equal(isTourStepDone('move', view, added), false)
 })
 
-test('a moved or resized panel ends the second step', () => {
+test('a moved or resized panel ends the move step', () => {
   const at = (place: Partial<TourView['places'][string]>) => ({
     ...view,
     places: { chart: { ...view.places.chart, ...place } },
@@ -64,7 +72,7 @@ test('a moved or resized panel ends the second step', () => {
   assert.equal(isTourStepDone('move', view, { ...at({ x: 3 }), breakpoint: 'md' }), false)
 })
 
-test('a changed chart ends the third step, one that only appears does not', () => {
+test('a changed chart ends the chart step, one that only appears does not', () => {
   assert.equal(
     isTourStepDone('chart', view, { ...view, settings: { chart: 'binance 15m' } }),
     true,
@@ -72,17 +80,21 @@ test('a changed chart ends the third step, one that only appears does not', () =
   assert.equal(isTourStepDone('chart', { ...view, settings: {} }, view), false)
 })
 
-test('switching workspaces ends no step, creating one ends the last', () => {
+test('only opening the example ends the first step, and it ends no other', () => {
   const other = {
     ...view,
     workspaceId: 'ws-2',
     places: { notes: { x: 0, y: 0, w: 5, h: 5 } },
     settings: { chart: 'binance 1h' },
   }
-  for (const step of ['add', 'move', 'chart', 'workspace'] as const) {
+  for (const step of ['example', 'chart', 'add', 'move'] as const) {
     assert.equal(isTourStepDone(step, view, other), false)
   }
-  assert.equal(isTourStepDone('workspace', view, { ...other, workspaceCount: 2 }), true)
+  const example = { ...other, workspaceId: 'ws-example-vwap' }
+  assert.equal(isTourStepDone('example', view, example), true)
+  for (const step of ['chart', 'add', 'move'] as const) {
+    assert.equal(isTourStepDone(step, view, example), false)
+  }
 })
 
 test('the card stays inside the window next to its target', () => {

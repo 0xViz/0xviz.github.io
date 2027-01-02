@@ -74,7 +74,7 @@ import { TourGuide } from './TourGuide'
 import { EmptyWorkspaceMenu, WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
 import { writeStorage } from './lib/browserStorage'
-import { TOUR_STORAGE_KEY, shouldOfferTour, type TourStep } from './lib/tour'
+import { TOUR_STORAGE_KEY, shouldOfferTour } from './lib/tour'
 import {
   arrangePanel,
   scrollTopToShow,
@@ -189,8 +189,8 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const [workspaces, setWorkspaces] = useState<WorkspaceStore>(loadWorkspaces)
   const [theme, setTheme] = useState<Theme>(loadTheme)
   // Read before this visit writes anything. `run` remounts the tour when it is started again.
-  const [tour, setTour] = useState<{ firstStep: TourStep; run: number } | null>(() =>
-    shouldOfferTour(localStorage) ? { firstStep: 'invite', run: 0 } : null,
+  const [tour, setTour] = useState<{ isInvitation: boolean; run: number } | null>(() =>
+    shouldOfferTour(localStorage) ? { isInvitation: true, run: 0 } : null,
   )
   const [screenLock, setScreenLock] = useState(false)
   const [workspaceViewportHeight, setWorkspaceViewportHeight] = useState(0)
@@ -265,13 +265,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     saveTheme(theme)
   }, [theme])
 
-  const isTourOffered = tour?.firstStep === 'invite'
+  const isTourOffered = tour?.isInvitation === true
   useEffect(() => {
     if (isTourOffered) writeStorage(TOUR_STORAGE_KEY, 'open')
   }, [isTourOffered])
 
   const handleStartTour = useCallback(() => {
-    setTour((prev) => ({ firstStep: 'add', run: (prev?.run ?? 0) + 1 }))
+    setTour((prev) => ({ isInvitation: false, run: (prev?.run ?? 0) + 1 }))
   }, [])
 
   const handleFinishTour = useCallback(() => writeStorage(TOUR_STORAGE_KEY, 'closed'), [])
@@ -432,13 +432,13 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const tourView = useMemo(
     () => ({
       workspaceId: activeWorkspaceId,
-      workspaceCount: workspaces.workspaces.length,
+      workspaceIds: workspaces.workspaces.map(({ id }) => id),
       breakpoint,
       places: Object.fromEntries(
         (workspace.layouts[breakpoint] ?? []).map(({ i, x, y, w, h }) => [i, { x, y, w, h }]),
       ),
     }),
-    [activeWorkspaceId, breakpoint, workspace.layouts, workspaces.workspaces.length],
+    [activeWorkspaceId, breakpoint, workspace.layouts, workspaces.workspaces],
   )
 
   const persistLayoutInteraction = useCallback(
@@ -1062,7 +1062,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
       {tour && (
         <TourGuide
           key={tour.run}
-          firstStep={tour.firstStep}
+          isInvitation={tour.isInvitation}
           view={tourView}
           onFinish={handleFinishTour}
           onClose={handleCloseTour}

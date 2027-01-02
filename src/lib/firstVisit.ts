@@ -1,5 +1,5 @@
 import { WORKSPACE_STORAGE_KEY, WORKSPACE_STORAGE_VERSION } from './workspaceModel.ts'
-import { TOUR_STORAGE_KEY } from './tour.ts'
+import { TOUR_STORAGE_KEY, TOUR_WORKSPACE_ID } from './tour.ts'
 import { CURRENT_GRID_VERSION } from './workspaceStorage.ts'
 
 /**
@@ -9,7 +9,7 @@ import { CURRENT_GRID_VERSION } from './workspaceStorage.ts'
  */
 const PREFIX = '0xdeck-'
 
-const VWAP_WORKSPACE = 'ws-example-vwap'
+const VWAP_WORKSPACE = TOUR_WORKSPACE_ID
 const BINARY_WORKSPACE = 'ws-example-binary'
 const VWAP_CHART = 'btc-perpetual-chart-example'
 

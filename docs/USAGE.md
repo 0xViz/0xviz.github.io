@@ -21,7 +21,7 @@ They are ordinary workspaces: change them, or right-click the icon to delete one
 
 ### Take the tour
 
-On a first visit, a small card offers a tour: add a widget, move a panel, set up a chart and open another workspace. Each step ends when you do it, or choose **Skip step**. What you add or change stays. The card never blocks the rest of the page, and **×** closes it for good. To start it again, choose **About → Take the tour** at the bottom right.
+On a first visit, a small card offers a tour: open the example **BTC Perp VWAP**, set up its chart, add a widget and move a panel. Without that example it starts at the chart. Each step ends when you do it, or choose **Skip step**. What you add or change stays. The card never blocks the rest of the page, and **×** closes it for good. To start it again, choose **About → Take the tour** at the bottom right.
 
 ### Try a chart and a countdown
 
