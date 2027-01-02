@@ -17,7 +17,7 @@ This file is the **single active roadmap**. The [planning template](product/temp
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
 | Next `Ready` tasks | In this order: [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324), [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's merges. [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) is `Ready` for the owner only. |
 | Launch review | In progress since 2027-01-01. Detailed records stay private; the public summary comes with [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332). |
-| Blockers | DEC-004 (data-source wording, an owner decision) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). The owner's review of the pull requests still open in TASK-001 holds up TASK-010. |
+| Blockers | The owner's review of the pull requests still open in TASK-001 holds up TASK-010. |
 | Inputs | [Vision](product/PRODUCT-VISION.md); [current state](product/CURRENT-STATE.md) and [gap analysis](product/GAP-ANALYSIS.md) at `7ec3886`, which also explain the GAP IDs; launch review control IDs from [`docs/audit`](audit/README.md). |
 
 ## Priorities
@@ -55,7 +55,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) | Explain a provider that refuses the first load | Pre-Launch | **Ready** | — |
 | [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Done | None. Added with [#354](https://github.com/0xViz/0xviz.github.io/pull/354) |
 | [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326) | Document self-hosting and the history service | Pre-Launch | **Ready** | — |
-| [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327) | Add a data-source and no-affiliation notice | Pre-Launch | Blocked | DEC-004 |
+| [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327) | Add a data-source and no-affiliation notice | Pre-Launch | Done | None. Text in the [README](../README.md#data-sources) and in the app under **About → Data sources** |
 | [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) | Protect main with a ruleset | Pre-Launch | Ready | Owner only: repository settings |
 | [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | In Review | Owner decision on [#353](https://github.com/0xViz/0xviz.github.io/pull/353) |
 | [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | Done | Published with [#352](https://github.com/0xViz/0xviz.github.io/pull/352) |
@@ -108,7 +108,7 @@ No cycles. Independent starting points after the announcement: TASK-011, TASK-01
 | DEC-001 | Widget file format and runtime isolation | Owner, after the TASK-012 spike | TASK-014, TASK-028, TASK-029 |
 | DEC-002 | Permissions per widget definition or per instance | Owner | TASK-013 |
 | DEC-003 | Supported browsers and devices at announcement. **Decided 2027-01-02:** [desktop Chrome only](../README.md#supported-browser) | Owner | — |
-| DEC-004 | Data-source and no-affiliation wording | Owner | TASK-006 |
+| DEC-004 | Data-source and no-affiliation wording. **Decided 2027-01-02:** [the text in the README](../README.md#data-sources) | Owner | — |
 | DEC-005 | Chart extension API shape | Owner, after TASK-016 | TASK-017 |
 | DEC-006 | Connector declaration shape | Owner | TASK-019 |
 | DEC-007 | Where the 0xViz MCP server runs and how users get it | Owner | TASK-029, TASK-028 |
