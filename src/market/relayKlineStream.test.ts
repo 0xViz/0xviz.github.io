@@ -143,6 +143,48 @@ describe('createRelayKlineStream', () => {
     })
   }
 
+  /** A backend that loses the exchange from second `from` to `to`; a full candle has the value 60. */
+  async function simulate(from: number, to: number, clockAheadMs = 0, openedAt = 0) {
+    let second = openedAt
+    const at = (minute: number) => candle(minute, Math.min(60, second - minute * 60 + 1), second >= minute * 60 + 59)
+    const { reader } = backend(() => Array.from({ length: Math.floor(second / 60) + 3 }, (_, index) => at(index - 2)))
+    mock.timers.setTime(T0 + openedAt * 1000 + clockAheadMs)
+    const { client, sockets, shown } = setup(reader)
+    client.connect()
+    const opened = new Set<FakeSocket>()
+    for (; second < to + 200; second += 1) {
+      const socket = sockets.at(-1)!
+      if (!opened.has(socket)) {
+        opened.add(socket)
+        socket.open()
+      }
+      if (second < from || second >= to) socket.receive(at(Math.floor(second / 60)))
+      await flush()
+      mock.timers.tick(1_000)
+      await flush()
+    }
+    client.disconnect()
+    return { shown: shown(), connections: sockets.length, newest: Math.floor((second - 1) / 60) }
+  }
+
+  for (const clockAheadMs of [0, 10 * MINUTE, -10 * MINUTE]) {
+    it(`leaves no hole or unfinished candle, however long the exchange is silent (clock ${clockAheadMs / MINUTE} min)`, async () => {
+      for (const from of [20, 59, 130]) {
+        for (const length of [1, 10, 31, 45, 50, 61, 95, 170, 585]) {
+          const { shown, connections, newest } = await simulate(from, from + length, clockAheadMs)
+          const closed = shown.slice(0, -1).filter((item) => !item.startsWith('-'))
+          assert.deepEqual(closed, Array.from({ length: newest }, (_, minute) => `${minute}:60`), `${from} s + ${length} s`)
+          assert.ok(connections <= 3 + length / 30, `${connections} connections for ${length} s`)
+        }
+      }
+    })
+  }
+
+  it('reads the end of the candle that was open when the page connected', async () => {
+    const { shown } = await simulate(0, 65, 0, 50)
+    assert.deepEqual(shown.slice(-5, -1), ['0:60', '1:60', '2:60', '3:60'])
+  })
+
   it('keeps trying while the backend is down, longer than five attempts', async () => {
     const { client, sockets, states } = setup(backend(() => []).reader)
     client.connect()

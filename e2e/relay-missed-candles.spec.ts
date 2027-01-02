@@ -84,8 +84,12 @@ async function candlesInView(page: Page) {
 }
 
 for (const exchange of ['binance', 'hyperliquid'] as const) {
-  for (const cut of ['browser', 'backend'] as const) {
-    test(`${exchange}: no candle is missing after the ${cut} was cut off`, async ({ page }) => {
+  for (const [cut, title] of [
+    ['browser', 'the browser was cut off'],
+    ['backend', 'the backend was cut off'],
+    ['silent', 'the connection was silent for 30 seconds'],
+  ] as const) {
+    test(`${exchange}: no candle is missing after ${title}`, async ({ page }) => {
       const { feed, send, runFor } = await openChart(page, exchange)
       const summary = page.getByTestId('chart-text-summary')
       send(0, 50_111)
@@ -103,6 +107,7 @@ for (const exchange of ['binance', 'hyperliquid'] as const) {
       feed.nowMs += 600_000
       await page.clock.setSystemTime(feed.nowMs)
       if (cut === 'backend') send(10, 50_222)
+      if (cut === 'silent') await runFor(31_000)
       await expect
         .poll(async () => {
           await page.clock.runFor(250)

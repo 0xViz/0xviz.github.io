@@ -1,8 +1,9 @@
 /**
  * One WebSocket per relay channel, shared by every widget that needs it.
  *
- * `WidgetStreamClient` owns socket behaviour (URL, reconnect backoff, message
- * validation). This module adds the sharing rule on top: the channel name is
+ * The client of a channel owns socket behaviour (URL, reconnect backoff, message
+ * validation): `createRelayKlineStream` for relay candles, `WidgetStreamClient` for
+ * the other relay channels. This module adds the sharing rule on top: the channel name is
  * the subscription identity, so two BTC Perp panels on the same symbol and
  * interval share one `kline` socket instead of opening one each, and the
  * `liquidations` channel is dialed once for the whole page (Issue #238).
