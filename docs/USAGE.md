@@ -67,7 +67,7 @@ Only a public address is needed. The app reads trades without signing orders. Ke
 
 Perp Chart uses BTC perpetual candles from Binance USD-M or Hyperliquid. Lighter is available for wallet markers and **Stat Card** prices. **Stat Card** also supports Binance and Hyperliquid and shows the 24-hour change and a one-hour trend.
 
-**Aggregated Liquidations** uses Binance data on either candle exchange. Historical liquidations depend on a separate recording service. Check coverage notices before interpreting a gap. See [chart sources and limits](../README.md#perp-chart-widget).
+**Aggregated Liquidations** uses Binance data on either candle exchange. Binance offers no past liquidations, so they start when the page connects, and a reload starts again. The chart says from when on they are shown and when none were received because the connection was down. No bars before that time does not mean there were no liquidations. See [chart sources and limits](../README.md#perp-chart-widget).
 
 ### How indicators are calculated
 
@@ -94,7 +94,7 @@ Use this to check a value on Perp Chart yourself. The app calculates these indic
 - The time axis of Perp Chart is in UTC. The times shown for wallet trades and liquidation marks, and in 15min Binary Wide and Zoom, are in your local time.
 - 15min Binary Wide and Zoom use the same formulas on one-minute candles. RSI and VWAP distance get a new value every five seconds there, and RSI starts with a period of 7.
 
-Past liquidations come from a separate recording service, because Binance offers no public history of them. Liquidation Levels, Stop Loss Levels and Take Profit Levels are data from another provider, not calculations. See [chart sources and limits](../README.md#perp-chart-widget).
+Liquidations are shown only from the moment the page connects, because Binance offers no public history of them. This applies to Aggregated Liquidations, Liquidation Event Marks and the 15min Binary widgets, where the total of the first round can therefore be incomplete. Liquidation Levels, Stop Loss Levels and Take Profit Levels are data from another provider, not calculations. See [chart sources and limits](../README.md#perp-chart-widget).
 
 ## Follow a 15-minute round
 

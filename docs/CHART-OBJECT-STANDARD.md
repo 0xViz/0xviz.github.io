@@ -78,8 +78,8 @@ with no cross-exchange fetch and no synthetic values.
 
 | Indicator | Availability | Menu / gear label (both charts) | On-chart status dot | Data path |
 |-----------|--------------|--------------------------------|-----------------------------------|-----------|
-| Aggregated Liquidations | Binance and Hyperliquid charts | `Aggregated Liquidations · Binance data` | yes, in its own pane | Binance USD-M bucket store only |
-| Liquidation Event Marks | Binance and Hyperliquid charts | `Liquidation Event Marks · Binance data` | none — it has no polled feed state | Binance USD-M execution store + the `binance.usdm.btcusdt.liquidations` relay only |
+| Aggregated Liquidations | Binance and Hyperliquid charts | `Aggregated Liquidations · Binance data` | yes, in its own pane | `direct`: Binance `forceOrder` since the page connected; `relay`: Binance USD-M bucket store only |
+| Liquidation Event Marks | Binance and Hyperliquid charts | `Liquidation Event Marks · Binance data` | none — it has no polled feed state | `direct`: Binance `forceOrder` since the page connected; `relay`: Binance USD-M execution store + the `binance.usdm.btcusdt.liquidations` relay only |
 | Liquidation Levels | Binance and Hyperliquid charts | `Liquidation Levels · Hyperliquid data` | yes, candle pane, first | MarketLens Hyperliquid L4 `liquidations` |
 | Stop Loss Levels | Binance and Hyperliquid charts | `Stop Loss Levels · Hyperliquid data` | yes, candle pane, second | MarketLens Hyperliquid L4 `tpsl/stop_losses` |
 | Take Profit Levels | Binance and Hyperliquid charts | `Take Profit Levels · Hyperliquid data` | yes, candle pane, third | MarketLens Hyperliquid L4 `tpsl/take_profits` |
@@ -713,7 +713,7 @@ every event is independent, and two events in one candle produce two marks.
   range is not drawn.
 - **No exchange-specific settings or fetches.** The persisted record
   (`minNotionalUsd`, `showLong`, `showShort`, `labelThresholdUsd`) is identical on both exchanges and
-  contains no exchange field. The walk reads only `/liquidations/history` (Binance USD-M) and the
+  contains no exchange field. In `direct` mode there is no walk: the marks start when the page connects, and the chart names that time. In `relay` mode the walk reads only `/liquidations/history` (Binance USD-M) and the
   relay only `binance.usdm.btcusdt.liquidations`, so enabling the overlay on a Hyperliquid chart
   adds **no** Hyperliquid kline, context or liquidation request and never a second history fetch.
 - **Three data channels, one fixed log scale.** Length, thickness and opacity encode the event's USD

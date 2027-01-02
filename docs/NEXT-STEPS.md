@@ -40,7 +40,7 @@ Inside the foundations the vision's user priority holds: widget creation, then c
 | Permissions and isolation | Page-wide storage and network | Declared grants, review before first run, revoke per grant | TASK-014, TASK-024, TASK-028 |
 | Chart extension | Indicators and tools inside one large panel file | Registries for indicators, drawing tools and overlays with attach, update, dispose and persist | TASK-017, TASK-018 |
 | Data connector | Provider modules per venue | Declared instruments, intervals, feeds, history limits and refusal states | TASK-020, TASK-027, new venues |
-| History service | Host set in source | Documented, configurable boundary; the app works without it with stated limits | TASK-005 |
+| History service | The published app uses none; `relay` mode reads the optional backend | Documented, configurable boundary; the app works without it with stated limits | TASK-005 |
 
 Existing `0xdeck-*` storage keys and backups stay readable through every foundation task.
 

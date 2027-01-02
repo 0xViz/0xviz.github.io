@@ -50,7 +50,7 @@ Follow **Stat Card** from the exchange selector to the last unsubscribe.
 
 Use an existing hook or feed when its semantics match. For a channel, [subscribeWidgetStream](../src/widgets/stream/sharedClient.ts) routes the request. The [shared hub](../src/lib/streamSubscriptionRegistry.ts) distributes messages and connection state. Keep the unsubscribe function for each subscription.
 
-Perp Chart reads [history](../src/api/client.ts) and subscribes to the selected exchange and interval. Candle streams go direct by default. With `VITE_MARKET_DATA_SOURCE=relay` they use the [backend](../backend/README.md) through `/api/ws/{channel}`. Tickers and trade streams remain direct. [Stored liquidations](../src/market/liquidationsSource.ts) use a separate historical source in direct mode.
+Perp Chart reads [history](../src/api/client.ts) and subscribes to the selected exchange and interval. Candle streams go direct by default. With `VITE_MARKET_DATA_SOURCE=relay` they use the [backend](../backend/README.md) through `/api/ws/{channel}`. Tickers and trade streams remain direct. [Liquidations](../src/market/liveLiquidations.ts) start when the page connects; only relay mode has stored ones.
 
 ## Built-in widgets
 

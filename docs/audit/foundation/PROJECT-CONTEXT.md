@@ -43,7 +43,7 @@ GitHub Pages → 0xViz in the browser
                ├─ Workspace → panel instances → browser storage ↔ backup file
                ├─ Perp Chart → live and historical candles → selected exchange
                ├─ Position markers → trades for the chosen public account
-               ├─ Liquidations → live stream and separately stored history
+               ├─ Liquidations → live stream since the page connected; stored history only in relay mode
                ├─ Other panels → relevant providers or local clock
                └─ Optional relay → FastAPI for supported reads
 ```
@@ -54,7 +54,7 @@ Arrows describe functional dependencies. They grant no provider access.
 |---|---|---|
 | Chart and source | Perp Chart may read Binance USD-M or Hyperliquid candles. Indicators may depend on another source. | Record venue, data type, interval and unit per series. |
 | Account and chart | Markers may use a Hyperliquid or Lighter account, including a sample. | Never infer ownership from the candle venue or attribute samples to the user. |
-| Live and historical | Live Binance liquidations and history from the 0xDeck service have separate paths. | Current events cannot establish historical completeness. |
+| Live and historical | Live Binance liquidations start when the page connects. Stored history exists only in relay mode, from your own backend. | Current events cannot establish historical completeness. |
 | Direct and relay | Default browser reads differ from `VITE_MARKET_DATA_SOURCE=relay`. Some panels stay direct in relay mode. | Record the actual path per panel. A mocked `/api` response cannot establish exchange connectivity. |
 | 15-minute panels | Time, price, book and settlement terms may use different sources. | A matching duration or BTC label alone says nothing about settlement equivalence. |
 | Local data and backups | Notes, layouts and preferences live in the browser. Exports can span workspaces. | Treat backups as personal content. Use synthetic examples. |
@@ -82,7 +82,7 @@ Paths are relative to the selected **0xViz source repository**. Start with `AGEN
 | Shell and widget model | `src/App.tsx`, `src/widgets/registry/definitions.tsx`, `src/panels.ts`, `docs/WIDGET-STANDARD.md`, `docs/WIDGET-GUIDE.md` | A03, A04, A13 |
 | Storage, notes and backup | `src/layoutStorage.ts`, `src/lib/workspaceStorage.ts`, `src/lib/notesSession.ts`, `src/lib/appBackup.ts` | A01, A02, A06 |
 | Charts, time and calculations | `src/market/`, `docs/CHART-OBJECT-STANDARD.md`, `docs/CHART-PERFORMANCE-AUDIT.md` | A05, A07, A08 |
-| Network and backend | `src/api/client.ts`, `src/widgets/stream/`, `src/market/liquidationsSource.ts`, `backend/README.md` | A01, A05, A06, A07 |
+| Network and backend | `src/api/client.ts`, `src/widgets/stream/`, `src/market/liveLiquidations.ts`, `backend/README.md` | A01, A05, A06, A07 |
 | Provenance, distribution and contribution | `LICENSE`, `docs/licenses/`, `patches/`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` | A02, A10, A11, A14 |
 | Development and release | `CONTRIBUTING.md`, `package.json`, `.github/workflows/pr-checks.yml`, `.github/workflows/pages.yml` | A08, A13, A15 |
 
