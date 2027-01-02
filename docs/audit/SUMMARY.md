@@ -2,9 +2,9 @@
 
 **Interim summary, 2027-01-02.** The review is not finished. This page applies only to the version, conditions and period stated here.
 
-**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72).
+**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The documents were read at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301), which contains the same application files.
 
-**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:00 UTC. First revision of this summary.
+**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:23 UTC. Second revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
 
 **Who did it** — The project owner, with AI agents that ran the checks. This is a self-review with the public [method and checklists](README.md). It is not an independent security audit or legal advice.
 
@@ -12,14 +12,17 @@
 
 | Checks | Passed | Partly met | Pending | Not met | Not assessed | Total |
 |---|---|---|---|---|---|---|
-| Required | 95 | 2 | 3 | 0 | 0 | 100 |
+| Required | 97 | 0 | 0 | 2 | 0 | 99 |
+| Taken out of the required checks | 0 | 0 | 0 | 0 | 1 | 1 |
 | Advisory | 11 | 0 | 0 | 2 | 22 | 35 |
+
+**Scope change on 2027-01-02.** The project owner decided that A10-005, the terms of the data providers, is not a condition for the first announcement. Its result stays **not verified** and is not counted as passed. This departs from the [method](foundation/EVALUATION.md), which does not take out a check because its proof is missing. Before the change there were 100 required checks: 97 passed, 2 not met, 1 not verified.
 
 Some controls are split into several rows, so the totals are higher than the number of controls in the checklists.
 
-Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. The six A14-008 checks ran on an earlier version. A02-006 rests on a decision of the project owner.
+Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. A02-006 rests on a decision of the project owner.
 
-**Recommendation at this cutoff: hold the announcement** until the open required checks below are closed. The project owner decides.
+**Recommendation at this cutoff: hold the announcement** until the two open required checks below are met. The project owner decides.
 
 ## Scope and method
 
@@ -60,13 +63,8 @@ Not every pass is a new test of this version. For 18 required checks, texts and 
 
 | Check | Why it is open |
 |---|---|
-| A10-005 · Market data | The review of the data providers' terms for this use is not complete |
-| A14-007/readme | The pictures in the README were out of date. They are replaced together with this summary and will be checked again once published |
-| A14-007/roadmap | The [roadmap](../NEXT-STEPS.md) named a closed pull request as open. It is corrected together with this summary and will be checked again once published |
-| A12-007 · Public audit summary | This text is checked before it is published |
-| A14-007/audit | Can only be checked after this page is published |
-
-The [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/331) passed on an earlier version. It is repeated once because the roadmap changes here.
+| A14-008/source and A14-008/start | In the repeated [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332), an agent with only the repository address picked the right task, but did not open the README and did not resolve why an issue marked as done is still open. The other four rows passed. An [earlier run](https://github.com/0xViz/0xviz.github.io/issues/331) met all six. All six must pass in one new run |
+| A10-005 · Market data, not a required check since the scope change | It is not verified that the terms of every data provider cover this use. Not every provider's terms could be read or found, and some clauses leave room for interpretation. No written permission from a provider is on record. The project owner reviewed the terms of Binance and Polymarket and saw no problem. That is not legal advice |
 
 Not tested: a real phone, the regular Chrome release, a screen reader by ear, several hours of real sleep, and an actual rollback (the plan was only reviewed). On this version, wallet markers were tested with made-up trades only. A short real sleep of a computer was tested on an earlier version only.
 
@@ -89,11 +87,11 @@ The links explain each check.
 | [A07 · Data integrity](areas/A07-DATA-INTEGRITY.md) | A07-001, A07-002, A07-003, A07-004, A07-005, A07-006, A07-007, A07-008, A07-009, A07-010 | — |
 | [A08 · Testing](areas/A08-TESTING.md) | A08-001, A08-002, A08-003, A08-004, A08-005, A08-008 | — |
 | [A09 · Usability and accessibility](areas/A09-UI-UX.md) | A09-001, A09-002, A09-003, A09-004, A09-005 | — |
-| [A10 · Legal and licensing](areas/A10-LEGAL-AND-LICENSING.md) | A10-001, A10-002, A10-003, A10-004 | A10-005 (pending) |
+| [A10 · Legal and licensing](areas/A10-LEGAL-AND-LICENSING.md) | A10-001, A10-002, A10-003, A10-004 | — (A10-005 is listed [above](#unverified-or-pending)) |
 | [A11 · Repository hygiene](areas/A11-REPOSITORY-HYGIENE.md) | A11-001, A11-002, A11-003 | — |
-| [A12 · Documentation](areas/A12-DOCUMENTATION.md) | A12-001, A12-002, A12-003, A12-004 | A12-007 (pending) |
+| [A12 · Documentation](areas/A12-DOCUMENTATION.md) | A12-001, A12-002, A12-003, A12-004, A12-007 | — |
 | [A13 · Developer experience](areas/A13-DEVELOPER-EXPERIENCE.md) | A13-001, A13-002, A13-003, A13-004, A13-005 | — |
-| [A14 · Open source readiness](areas/A14-OPEN-SOURCE-READINESS.md) | A14-001, A14-002, A14-003, A14-007/user, A14-007/developer, A14-007/vision, A14-007/community, A14-007/repository, A14-008/source, A14-008/start, A14-008/independence, A14-008/execution, A14-008/handoff, A14-008/docs | A14-007/readme (partly met), A14-007/roadmap (partly met), A14-007/audit (pending) |
+| [A14 · Open source readiness](areas/A14-OPEN-SOURCE-READINESS.md) | A14-001, A14-002, A14-003, A14-007/readme, A14-007/user, A14-007/developer, A14-007/vision, A14-007/roadmap, A14-007/audit, A14-007/community, A14-007/repository, A14-008/independence, A14-008/execution, A14-008/handoff, A14-008/docs | A14-008/source (not met), A14-008/start (not met) |
 | [A15 · Release and maintenance](areas/A15-RELEASE-AND-MAINTENANCE.md) | A15-001, A15-002, A15-003, A15-004 | — |
 | [A16 · Public perception](areas/A16-PUBLIC-PERCEPTION.md) | A16-001, A16-002 | — |
 
