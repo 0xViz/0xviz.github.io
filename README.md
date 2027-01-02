@@ -184,4 +184,4 @@ See `package.json` for the full dependency list. Third-party packages keep their
 
 ## License
 
-0xViz is available under the [MIT license](LICENSE). Files with their own license notices retain those licenses. See [Credits](#credits). Notices for code that only earlier versions contain are in [earlier versions](docs/licenses/earlier-versions.md).
+0xViz is available under the [MIT license](LICENSE). Files with their own license notices retain those licenses. See [Credits](#credits). Notices for code that only earlier versions contain are in [earlier versions](docs/licenses/earlier-versions/).

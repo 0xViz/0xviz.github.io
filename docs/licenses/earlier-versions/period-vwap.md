@@ -1,4 +1,4 @@
-# Code in earlier versions
+# Period and Anchored VWAP in earlier versions
 
 Earlier versions of this project, which stay in its Git history, contain adapted code that the current version no longer has. Its license still applies to those versions.
 
