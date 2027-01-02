@@ -59,7 +59,7 @@ function makeCandles(
   return candles
 }
 
-function hlc3(candle: MarketCandle): number {
+function candlePrice(candle: MarketCandle): number {
   return (candle.high + candle.low + candle.close) / 3
 }
 
@@ -125,13 +125,13 @@ describe('rollingVwapDistance math', () => {
 
     const expectedCentreAt = (index: number) => {
       const first = Math.max(0, Math.min(index - minBars + 1, index - 2))
-      let sumSrcVol = 0
-      let sumVol = 0
+      let turnover = 0
+      let volume = 0
       for (let cursor = first; cursor <= index; cursor += 1) {
-        sumSrcVol += hlc3(candles[cursor]) * candles[cursor].volume
-        sumVol += candles[cursor].volume
+        turnover += candlePrice(candles[cursor]) * candles[cursor].volume
+        volume += candles[cursor].volume
       }
-      return sumSrcVol / sumVol
+      return turnover / volume
     }
 
     // Bar 0 uses only itself (warmup), bar 2 uses bars 0–2, bar 3 drops bar 0

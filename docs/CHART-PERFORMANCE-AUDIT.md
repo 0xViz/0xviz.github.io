@@ -116,7 +116,7 @@ bottleneck; it is a candidate that a measurement must confirm.
 | EMA recursion over the whole buffer | O(N) per series (5 series) | `ema.ts:19-38`; called from `applyChartHistorySeries.ts:40-49` and `applyChartLiveCandle.ts:93-103` |
 | RSI Wilder recursion | O(N) | `rsi.ts:102-141`; `rsiChartPane.ts:344-367` |
 | Session VWAP normalize (Map + sort) + session walk | O(N log N) + O(N) per level (5 levels) | `dailyVwap.ts:60-68,136-180`, analogous in `weeklyVwap.ts`, `monthlyVwap.ts`, `quarterlyVwap.ts`, `yearlyVwap.ts`; `dailyVwapChartSeries.ts:68-76` |
-| Rolling VWAP normalize + sliding window | O(N log N) + O(N) per instance | `rollingVwap.ts:253-261,340-388`; `rollingVwapSettings.ts:251-260` |
+| Rolling VWAP normalize + sliding window | O(N log N) + O(N) per instance | `normalizeRollingVwapCandles` and `computeRollingVwap` in `rollingVwap.ts`; `rollingVwapSettings.ts:251-260` |
 | Anchored VWAP normalize + anchor slice/walk | O(N log N) + O(anchor→now) per instance | `anchoredVwap.ts:11-19,104-149`; `anchoredVwapDrawing.ts:87-109` |
 | History page apply | 1 merge + 21 native `setData` + 5 band updates (default panel) | `btcPerpetualInfiniteHistoryCore.ts:171-189` → `applyChartHistorySeries.ts:33-60` |
 | Viewport restore | up to 40 sequential page applies in one burst | `btcPerpetualViewportHistory.ts:14,47-81`, called from `BtcPerpetualChartPanel.tsx:3637-3692` |

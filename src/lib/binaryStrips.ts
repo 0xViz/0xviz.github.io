@@ -91,7 +91,7 @@ export function vwapDistanceStrip(settings: RollingVwapDistanceSettings): StripI
   const period =
     minutes < 120
       ? `${Math.round(minutes)}m`
-      : formatRollingVwapTimePeriodLabel(windowSeconds * 1000).trim()
+      : formatRollingVwapTimePeriodLabel(windowSeconds * 1000)
   const reach = Math.max(upper, -lower) / LEVEL_PART || EMPTY_SCALE
   const isShown = supported && windowSeconds <= 86_400
   return {

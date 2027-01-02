@@ -204,6 +204,6 @@ export function rollingVwapInstancePeriodLabel(
     return '0m'
   }
 
-  const label = formatRollingVwapTimePeriodLabel(timeInMs).trim()
+  const label = formatRollingVwapTimePeriodLabel(timeInMs)
   return label.length > 0 ? label : '0m'
 }
