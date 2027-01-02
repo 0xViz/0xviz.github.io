@@ -129,10 +129,12 @@ describe('damaged data', () => {
     data.set('0xdeck-workspace', '{"workspaces":[')
     data.set('0xdeck-widget-line-instances', '{"a":')
     data.set('0xdeck-theme', 'cream')
+    data.set('0xdeck-tour', 'closed')
     assert.equal(keepDamagedData(storage), true)
     assert.equal(data.get('0xdeck-damaged:0xdeck-workspace'), '{"workspaces":[')
     assert.equal(data.get('0xdeck-damaged:0xdeck-widget-line-instances'), '{"a":')
     assert.equal(data.has('0xdeck-damaged:0xdeck-theme'), false)
+    assert.equal(data.has('0xdeck-damaged:0xdeck-tour'), false)
     assert.equal(keepDamagedData(storage), false)
 
     data.set('0xdeck-workspace', 'broken again')

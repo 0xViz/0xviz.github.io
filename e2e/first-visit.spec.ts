@@ -30,6 +30,7 @@ test('a deleted example stays deleted', async ({ page }) => {
   await expect(workspace(page, 'BTC 15m Binary')).toHaveCount(0)
   await page.reload()
   await expect(workspace(page, 'BTC Perp VWAP')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(workspace(page, 'BTC 15m Binary')).toHaveCount(0)
 })
 

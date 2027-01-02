@@ -1,4 +1,5 @@
 import { clearFailedWrites, failedStorageWrites, freezeStorageWrites } from './browserStorage.ts'
+import { TOUR_STORAGE_KEY } from './tour.ts'
 import { WORKSPACE_STORAGE_KEY, parseWorkspaceCollection } from './workspaceModel.ts'
 
 /**
@@ -91,8 +92,9 @@ export function reloadAfterRestoreElsewhere(): void {
 }
 
 function isDamaged(key: string, raw: string): boolean {
-  // The theme is a plain word, and notes keep their own copy (`notesStorage.ts`).
-  if (key === '0xdeck-theme' || key.startsWith('0xdeck-notes') || raw === '') return false
+  // Theme and tour are plain words, and notes keep their own copy (`notesStorage.ts`).
+  if (key === '0xdeck-theme' || key === TOUR_STORAGE_KEY) return false
+  if (key.startsWith('0xdeck-notes') || raw === '') return false
   if (key === WORKSPACE_STORAGE_KEY) return parseWorkspaceCollection(raw) === null
   try {
     JSON.parse(raw)
