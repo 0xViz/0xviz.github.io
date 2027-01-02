@@ -177,7 +177,6 @@ docs/                      Guides (see docs/README.md)
 | [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) by [TradingView](https://www.tradingview.com/) | Perp Chart candles; its attribution notice is in the app under **About → Credits** | [Apache 2.0](https://github.com/tradingview/lightweight-charts/blob/v5.2.0/LICENSE) |
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable widget grid | MIT |
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
-| [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 | [LiquidityMapperFast](https://github.com/Karlheinzniebuhr/LiquidityMapperFast) by Karl | Look, colors and brightness rule of the order book lanes of **15min Binary Zoom** (`src/lib/binaryLevelLanes.ts`, [license text](docs/licenses/LiquidityMapperFast-MIT.txt)) | MIT |
 | [liveline](https://github.com/benjitaylor/liveline) by Benji Taylor | Live price line of **15min Binary Wide** and **15min Binary Zoom** (`src/BinaryWidePanel.tsx`), with a local patch in `patches/` | MIT |
 
@@ -185,4 +184,4 @@ See `package.json` for the full dependency list. Third-party packages keep their
 
 ## License
 
-0xViz is available under the [MIT license](LICENSE). Files with their own license notices retain those licenses. See [Credits](#credits).
+0xViz is available under the [MIT license](LICENSE). Files with their own license notices retain those licenses. See [Credits](#credits). Notices for code that only earlier versions contain are in [earlier versions](docs/licenses/earlier-versions.md).

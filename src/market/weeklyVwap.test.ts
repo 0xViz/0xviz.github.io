@@ -67,7 +67,7 @@ describe('computeWeeklyVwap', () => {
     assertClose(second.vwap, 17.5)
   })
 
-  it('matches Pine variance and band formulas', () => {
+  it('follows the variance and band formulas', () => {
     const candles = [
       candle({ time: WEEK_A_MONDAY + 60, high: 10, low: 10, close: 10, volume: 2 }),
       candle({ time: WEEK_A_MONDAY + 120, high: 14, low: 14, close: 14, volume: 4 }),
