@@ -29,8 +29,10 @@ import {
   appendPanelClone,
   appendPanelNear,
   arrangeLayout,
+  addExampleWorkspace,
   createWorkspace,
   deleteWorkspace,
+  prepareExampleWorkspace,
   restoreDeletedWorkspace,
   loadWorkspaces,
   reloadWorkspaces,
@@ -694,6 +696,15 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     setWorkspaces((prev) => saveWorkspaceChangeOrKeepPrevious(prev, createWorkspace(prev)))
   }, [])
 
+  // The settings are stored before the panels mount: each panel reads its storage once, on mount.
+  const handleAddExample = useCallback((exampleId: string) => {
+    const example = prepareExampleWorkspace(exampleId)
+    if (!example) return
+    setWorkspaces((prev) =>
+      saveWorkspaceChangeOrKeepPrevious(prev, addExampleWorkspace(prev, example)),
+    )
+  }, [])
+
   const handleDeleteWorkspace = useCallback((workspaceId: string) => {
     setWorkspaces((prev) => deleteWorkspace(prev, workspaceId))
   }, [])
@@ -819,6 +830,7 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
             onSelect={handleSelectWorkspace}
             onRename={handleRenameWorkspace}
             onCreate={handleCreateWorkspace}
+            onAddExample={handleAddExample}
             onDelete={handleDeleteWorkspace}
             onRestore={handleRestoreWorkspace}
           />

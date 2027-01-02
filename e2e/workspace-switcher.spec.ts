@@ -119,6 +119,11 @@ function addWorkspaceButton(page: Page) {
   return page.getByRole('button', { name: 'Add workspace' })
 }
 
+async function addEmptyWorkspace(page: Page) {
+  await addWorkspaceButton(page).click()
+  await page.getByRole('menuitem', { name: 'Empty workspace' }).click()
+}
+
 function emptyWorkspaceHint(page: Page) {
   return page.getByRole('main').getByRole('button', { name: 'Add widget' })
 }
@@ -197,7 +202,7 @@ test('+ creates and activates an empty workspace that survives a reload', async 
   await page.goto('/')
   await expect(panelCloseButton(page, 'Notes')).toBeVisible()
 
-  await addWorkspaceButton(page).click()
+  await addEmptyWorkspace(page)
 
   await expect(workspaceButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
   await expect(emptyWorkspaceHint(page)).toBeVisible()
@@ -305,7 +310,7 @@ test('Notes content stays per workspace and the legacy singleton keeps Workspace
   await expect(notesTextarea(page)).toHaveValue(/# MIGRATED LEGACY NOTE/)
 
   // A new workspace does not inherit Workspace 1's notes; it seeds from the bundled notes.
-  await addWorkspaceButton(page).click()
+  await addEmptyWorkspace(page)
   await expect(emptyWorkspaceHint(page)).toBeVisible()
   await addWidget(page, 'Notes')
   await expect(notesTextarea(page)).toHaveValue(/# Daily log/)
@@ -481,7 +486,7 @@ for (const width of [375, 600]) {
     await workspaceButton(page, 2).click()
     await expect(workspaceButton(page, 2)).toHaveAttribute('aria-pressed', 'true')
 
-    await addWorkspaceButton(page).click()
+    await addEmptyWorkspace(page)
     await expect.poll(async () => (await readWorkspacePayload(page)).workspaces?.length).toBe(3)
   })
 }
@@ -491,7 +496,7 @@ test('a double click renames a workspace: Enter saves, Esc discards, empty resto
 }) => {
   await seedLocalStorage(page, { [WORKSPACE_STORAGE_KEY]: legacyPayload('notes-e2e') })
   await page.goto('/')
-  await addWorkspaceButton(page).click()
+  await addEmptyWorkspace(page)
   await expectActiveWorkspaceIsNew(page)
   const input = page.getByRole('textbox', { name: 'Workspace name' })
   const named = page.getByRole('button', { name: 'Scalp', exact: true })
@@ -548,7 +553,7 @@ test('a double click names a screen in the shown workspace only', async ({ page 
     'vwap Press m, then 3. Double-click to rename',
   )
 
-  await addWorkspaceButton(page).click()
+  await addEmptyWorkspace(page)
   await expect(screen('Go to Screen 3')).toBeVisible()
   await workspaceButton(page, 1).click()
 

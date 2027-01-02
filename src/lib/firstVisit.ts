@@ -67,7 +67,7 @@ This is an example. Change it, or right-click its icon at the top left to delete
 const place = (i: string, x: number, y: number, w: number, h: number) => ({ i, x, y, w, h })
 
 /** 38 rows, so each example fits one screen of a 1440 × 900 display. */
-const EXAMPLE_WORKSPACES = [
+export const EXAMPLE_WORKSPACES = [
   {
     id: VWAP_WORKSPACE,
     name: 'BTC Perp VWAP',

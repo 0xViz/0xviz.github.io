@@ -3,6 +3,7 @@ import type { Layout } from 'react-grid-layout'
 import {
   DEFAULT_ACTIVE_PANELS,
   createLayoutItem,
+  createPanelInstance,
   resolvePanelInstance,
   type NewPanelPlace,
 } from './panels'
@@ -15,7 +16,8 @@ import {
   loadDeletedWorkspaces,
   rememberDeletedWorkspace,
 } from './lib/deletedWorkspaces'
-import { addWorkspace, removeWorkspace } from './lib/workspaceModel'
+import { copyExample } from './lib/addExample'
+import { addWorkspace, createWorkspaceId, removeWorkspace, type WorkspaceSnapshot } from './lib/workspaceModel'
 import {
   WORKSPACE_STORAGE_KEY,
   adoptExternalWorkspaces,
@@ -150,6 +152,28 @@ export function selectWorkspace(store: WorkspaceStore, workspaceId: string): Wor
 /** Creates a new empty workspace and activates it immediately. */
 export function createWorkspace(store: WorkspaceStore, workspaceId?: string): WorkspaceStore {
   return createWorkspaceInStore(store, workspaceStorage.emptyState, workspaceId)
+}
+
+/** Stores a new copy of an example; `addExampleWorkspace` opens it. `null` when it cannot be saved. */
+export function prepareExampleWorkspace(exampleId: string): WorkspaceSnapshot | null {
+  return copyExample(
+    {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => writeStorageOrThrow(key, value),
+      removeItem: (key) => localStorage.removeItem(key),
+    },
+    exampleId,
+    createWorkspaceId(),
+    (panelId) => createPanelInstance(resolvePanelInstance(panelId)?.kind ?? '')?.id,
+  )
+}
+
+/** Appends a prepared example and activates it. */
+export function addExampleWorkspace(
+  store: WorkspaceStore,
+  example: WorkspaceSnapshot,
+): WorkspaceStore {
+  return addWorkspace(store, workspaceStorage.restore(example))
 }
 
 /**

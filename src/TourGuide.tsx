@@ -44,7 +44,7 @@ const TEXTS: Record<TourStep, { title: string; text: string; missing?: string }>
   },
   done: {
     title: 'Now build your own',
-    text: 'Click + at the top left for an empty workspace. Your work is saved in this browser. The tour is under About if you need it again.',
+    text: 'Click + at the top left for an empty workspace or an example. Your work is saved in this browser. The tour is under About if you need it again.',
   },
 }
 

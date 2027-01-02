@@ -132,6 +132,7 @@ test('switching the workspace ends arranging without saving', async ({ page }) =
   await openMenu(page, A)
   await page.keyboard.press('ArrowDown')
   await page.getByRole('button', { name: 'Add workspace' }).click()
+  await page.getByRole('menuitem', { name: 'Empty workspace' }).click()
   await expect(bar(page)).toHaveCount(0)
   expect(await stored(page, A)).toEqual([3, 5, 14, 20])
 })

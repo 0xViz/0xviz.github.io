@@ -18,7 +18,7 @@ A first visit opens an empty **Workspace 1**. Next to it, at the top left, are t
 | **BTC 15m Binary** | The current 15-minute round: 15min Binary Zoom, the watchlist, an order book and a countdown |
 | **BTC Time Based VWAPs** | BTC against its average price of the day, week, month, quarter and year: five charts from 30m to 1W, each with the VWAP of one period |
 
-They are ordinary workspaces: change them, or right-click the icon to delete one. Anyone who used 0xViz before they were added keeps their own workspaces and does not get them.
+They are ordinary workspaces: change them, or right-click the icon to delete one. Anyone who used 0xViz before keeps their own workspaces. To add an example at any time, choose **+** at the top left and pick one under **Examples**. It opens as a new copy and changes nothing else.
 
 ### Take the tour
 
@@ -26,7 +26,7 @@ On a first visit, a small card offers a tour: open the example **BTC Perp VWAP**
 
 ### Try a chart and a countdown
 
-1. In the empty **Workspace 1**, or in a new one from **+** at the top left, choose **Add widget → Perp Chart**.
+1. In the empty **Workspace 1**, or in a new one from **+ → Empty workspace** at the top left, choose **Add widget → Perp Chart**.
 2. Choose **BN** for Binance or **HL** for Hyperliquid and set the chart to **15m**.
 3. Choose **Add widget → 15min Countdown** at the top right. Move the timer next to the chart. It counts down to the next quarter hour using your device clock.
 4. Add **Notes** if needed. Write down the exchange, interval and what you see. Reload in the same browser to find your arrangement again. If a save warning appears, resolve it before reloading.
