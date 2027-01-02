@@ -126,6 +126,7 @@ export class DirectStreamClient<Payload>
       if (this.socket !== socket) return
       const payload = source.parse(event.data)
       if (payload !== null || heartbeatMessage) this.armSilenceTimer(socket)
+      if (heartbeatMessage && !this.heartbeatTimer) this.armHeartbeat(socket, heartbeatMessage)
       if (payload === null) return
       if (held) held.push(payload)
       else this.emit(payload)
@@ -160,11 +161,16 @@ export class DirectStreamClient<Payload>
     }, STREAM_SILENCE_MS)
   }
 
+  /**
+   * The next one is armed by what the exchange sends after it, not by this timer: in a hidden tab
+   * the browser delays timers that start each other by up to a minute, and the silence limit would
+   * drop a healthy connection.
+   */
   private armHeartbeat(socket: WebSocket, message: string): void {
     this.heartbeatTimer = setTimeout(() => {
+      this.heartbeatTimer = null
       if (this.socket !== socket) return
       socket.send(message)
-      this.armHeartbeat(socket, message)
     }, this.options.source.heartbeatMs ?? STREAM_HEARTBEAT_MS)
   }
 

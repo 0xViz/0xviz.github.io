@@ -78,8 +78,8 @@ with no cross-exchange fetch and no synthetic values.
 
 | Indicator | Availability | Menu / gear label (both charts) | On-chart status dot | Data path |
 |-----------|--------------|--------------------------------|-----------------------------------|-----------|
-| Aggregated Liquidations | Binance and Hyperliquid charts | `Aggregated Liquidations · Binance data` | yes, in its own pane | Binance USD-M bucket store only |
-| Liquidation Event Marks | Binance and Hyperliquid charts | `Liquidation Event Marks · Binance data` | none — it has no polled feed state | Binance USD-M execution store + the `binance.usdm.btcusdt.liquidations` relay only |
+| Aggregated Liquidations | Binance and Hyperliquid charts | `Aggregated Liquidations · Binance data` | yes, in its own pane | `direct`: Binance `forceOrder` since the page connected; `relay`: Binance USD-M bucket store only |
+| Liquidation Event Marks | Binance and Hyperliquid charts | `Liquidation Event Marks · Binance data` | none — it has no polled feed state | `direct`: Binance `forceOrder` since the page connected; `relay`: Binance USD-M execution store + the `binance.usdm.btcusdt.liquidations` relay only |
 | Liquidation Levels | Binance and Hyperliquid charts | `Liquidation Levels · Hyperliquid data` | yes, candle pane, first | MarketLens Hyperliquid L4 `liquidations` |
 | Stop Loss Levels | Binance and Hyperliquid charts | `Stop Loss Levels · Hyperliquid data` | yes, candle pane, second | MarketLens Hyperliquid L4 `tpsl/stop_losses` |
 | Take Profit Levels | Binance and Hyperliquid charts | `Take Profit Levels · Hyperliquid data` | yes, candle pane, third | MarketLens Hyperliquid L4 `tpsl/take_profits` |

@@ -117,14 +117,17 @@ export function formatLiquidationCoverageTime(epochMs: number): string {
 
 /**
  * From when on liquidations are shown, or `null` when nothing of the shown time is missing.
- * `formatTime` decides on the time zone, which is that of the chart's axis.
+ * `formatTime` decides on the time zone, which is that of the chart's axis. Without a connection
+ * an empty chart would look like a market without liquidations.
  */
 export function describeLiquidationCoverage(
-  { since, gaps }: LiquidationCoverage,
+  coverage: LiquidationCoverage | null,
   formatTime: (epochMs: number) => string,
   oldestShownMs = Number.NEGATIVE_INFINITY,
 ): string | null {
-  if (since === null) return null
+  if (!coverage) return null
+  const { since, gaps } = coverage
+  if (since === null) return 'Binance liquidations: not connected yet, none received'
   const shown = gaps.filter(({ to }) => to === null || to > oldestShownMs)
   const start = since > oldestShownMs ? `Binance liquidations shown from ${formatTime(since)}` : null
   const last = shown.at(-1)

@@ -10,7 +10,7 @@ import { HISTORY_PANEL, seedHistoryWorkspace } from '../perf/history-workload.mj
 const NOW = Date.UTC(2027, 0, 2, 14, 2, 0)
 const MINUTE = 60_000
 
-async function open(page: Page, indicators: string[]) {
+async function open(page: Page, indicators: string[], isReachable = true) {
   const sockets: WebSocketRoute[] = []
   const asked: string[] = []
   await page.clock.install({ time: NOW })
@@ -41,6 +41,7 @@ async function open(page: Page, indicators: string[]) {
     }),
   )
   await page.routeWebSocket(/^wss:\/\/fstream\.binance\.com\/.*forceOrder/, (socket) => {
+    if (!isReachable) return void socket.close()
     sockets.push(socket)
     // Only the heartbeat asks for something here.
     socket.onMessage(() => socket.send('{"result":[],"id":1}'))
@@ -59,6 +60,24 @@ const liquidation = (time: number) =>
     o: { s: 'BTCUSDT', S: 'SELL', ap: '50000', z: '4', T: time },
   })
 
+/** Pixels in the red of a long bar, or the marks the chart holds. */
+function drawn(page: Page, indicator: string) {
+  return page.evaluate((indicator) => {
+    if (indicator === 'liquidation-event-marks') {
+      const marks = document.querySelector('[data-liquidation-event-marks-events]')
+      return Number(marks?.getAttribute('data-liquidation-event-marks-events'))
+    }
+    let red = 0
+    for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-testid="btc-perp-chart"] canvas')) {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width || 1, canvas.height || 1)
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 0xef && data[i + 1] === 0x44 && data[i + 2] === 0x44) red += 1
+      }
+    }
+    return red
+  }, indicator)
+}
+
 for (const indicator of ['aggregated-liquidations', 'liquidation-event-marks']) {
   test(`${indicator}: starts at the connection, says so and reads no history`, async ({ page }) => {
     const { sockets, asked } = await open(page, [indicator])
@@ -68,6 +87,7 @@ for (const indicator of ['aggregated-liquidations', 'liquidation-event-marks']) 
     await expect(notices).not.toContainText('Could not load')
     sockets[0].send(liquidation(NOW + 1_000))
     await page.clock.runFor(6_000)
+    await expect.poll(() => drawn(page, indicator)).toBeGreaterThan(0)
 
     // A lost connection leaves a gap, and the gap is named.
     await sockets[0].close()
@@ -82,5 +102,12 @@ for (const indicator of ['aggregated-liquidations', 'liquidation-event-marks']) 
       await page.screenshot({ path: `${process.env.OXDECK_E2E_SCREENSHOT_DIR}/${indicator}.png` })
     }
     expect(asked.filter((url) => /liquidations\/(history|buckets)/.test(url))).toEqual([])
+  })
+  test(`${indicator}: says so when Binance cannot be reached`, async ({ page }) => {
+    await open(page, [indicator], false)
+    await expect(page.getByTestId('chart-notices')).toContainText(
+      'Binance liquidations: not connected yet, none received',
+    )
+    expect(await drawn(page, indicator)).toBe(0)
   })
 }

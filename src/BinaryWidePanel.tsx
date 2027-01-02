@@ -593,16 +593,17 @@ function BinaryChart({
           <span />
           <span className="text-muted-foreground" />
         </div>
-        {/* Above the line of the liquidation levels, which says that they are connecting. */}
-        {coverageNote && (
-          <span
-            role="status"
-            data-testid="liquidation-coverage"
-            className="pointer-events-none absolute bottom-10 left-1 z-10 max-w-1/2 text-[10px]/3 font-medium text-muted-foreground tabular-nums"
-          >
-            {coverageNote}
-          </span>
-        )}
+        {/*
+          Above the two lines the liquidation levels may need to say that they are connecting. Always
+          there, so a screen reader hears its first text; the delay keeps a normal start silent.
+        */}
+        <span
+          role="status"
+          data-testid="liquidation-coverage"
+          className="pointer-events-none absolute bottom-13 left-1 z-10 max-w-1/2 animate-in text-[10px]/3 font-medium text-muted-foreground tabular-nums delay-1500 duration-200 fade-in fill-mode-backwards"
+        >
+          {coverageNote}
+        </span>
         {hoveredMark && <MarkReadout mark={hoveredMark} />}
         <BinaryEndCountdown ref={endBadge} start={start} />
         {referencePrice !== undefined && (

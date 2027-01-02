@@ -39,12 +39,16 @@ describe('liquidations this page received', () => {
   it('start at the first connection and say so', () => {
     const t = setup()
     t.live.subscribe(() => {})
-    assert.equal(t.text(), null)
+    assert.equal(t.text(), 'Binance liquidations: not connected yet, none received')
     t.now = T0 + 2_000
     t.open(true)
     assert.equal(t.text(), 'Binance liquidations shown from 14:00:02')
     // Nothing of the shown time is missing.
     assert.equal(t.text(T0 + 2_000), null)
+  })
+
+  it('say nothing where the backend has the history', () => {
+    assert.equal(describeLiquidationCoverage(null, clock), null)
   })
 
   it('keep one stream and all events while panels come and go', () => {
@@ -114,7 +118,8 @@ describe('liquidations this page received', () => {
 })
 
 describe('the published app', () => {
-  it('names no server that passes on stored liquidations', () => {
+  // The browser tests check that nothing asks for stored liquidations; this is about one host.
+  it('no longer names the former recording host', () => {
     const src = new URL('../', import.meta.url)
     const named = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('.test.ts'))
