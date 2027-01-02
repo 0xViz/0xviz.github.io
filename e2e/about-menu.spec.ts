@@ -59,3 +59,18 @@ test('the About menu credits TradingView with its notice and a link', async ({ p
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })
+
+test('the About menu names the data sources and says that 0xViz is independent', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'About' }).click()
+  await page.getByRole('menuitem', { name: 'Data sources' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Data sources' })
+  await expect(dialog).toContainText(
+    'Market data comes from Binance, Hyperliquid, Lighter, Polymarket and MarketLens. Outfox and Outcome markets are read through Hyperliquid.',
+  )
+  await expect(dialog).toContainText(
+    '0xViz is an independent project and is not affiliated with or endorsed by any of them. Data can be late, incomplete or wrong. Nothing here is financial advice.',
+  )
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
