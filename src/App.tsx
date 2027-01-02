@@ -70,8 +70,11 @@ import { BackupMenu } from './BackupMenu'
 import { PanelHeaderMenu, type PanelHeaderMenuPlace } from './PanelHeaderMenu'
 import { StorageNotice } from './StorageNotice'
 import { ThemeSelect } from './ThemeSelect'
+import { TourGuide } from './TourGuide'
 import { EmptyWorkspaceMenu, WidgetSelect } from './WidgetSelect'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './themeStorage'
+import { writeStorage } from './lib/browserStorage'
+import { TOUR_STORAGE_KEY, shouldOfferTour, type TourStep } from './lib/tour'
 import {
   arrangePanel,
   scrollTopToShow,
@@ -185,6 +188,10 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
   const breakpoint = breakpointFromWidth(width)
   const [workspaces, setWorkspaces] = useState<WorkspaceStore>(loadWorkspaces)
   const [theme, setTheme] = useState<Theme>(loadTheme)
+  // Read before this visit writes anything. `run` remounts the tour when it is started again.
+  const [tour, setTour] = useState<{ firstStep: TourStep; run: number } | null>(() =>
+    shouldOfferTour(localStorage) ? { firstStep: 'invite', run: 0 } : null,
+  )
   const [screenLock, setScreenLock] = useState(false)
   const [workspaceViewportHeight, setWorkspaceViewportHeight] = useState(0)
   // Screen this tab was on before the refresh, read once; `null` on a first visit or a bad value.
@@ -257,6 +264,22 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
     applyTheme(theme)
     saveTheme(theme)
   }, [theme])
+
+  const isTourOffered = tour?.firstStep === 'invite'
+  useEffect(() => {
+    if (isTourOffered) writeStorage(TOUR_STORAGE_KEY, 'open')
+  }, [isTourOffered])
+
+  const handleStartTour = useCallback(() => {
+    setTour((prev) => ({ firstStep: 'add', run: (prev?.run ?? 0) + 1 }))
+  }, [])
+
+  const handleFinishTour = useCallback(() => writeStorage(TOUR_STORAGE_KEY, 'closed'), [])
+
+  const handleCloseTour = useCallback(() => {
+    writeStorage(TOUR_STORAGE_KEY, 'closed')
+    setTour(null)
+  }, [])
 
   // Viewport height of the workspace scroller drives the virtual 9-screen scroll extent and the
   // Screen Lock alignment. Observing it keeps both correct on window/viewport resize. The initial
@@ -404,6 +427,18 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
         .map((id) => resolvePanelInstance(id))
         .filter((panel): panel is NonNullable<typeof panel> => panel !== null),
     [workspace.activePanels],
+  )
+
+  const tourView = useMemo(
+    () => ({
+      workspaceId: activeWorkspaceId,
+      workspaceCount: workspaces.workspaces.length,
+      breakpoint,
+      places: Object.fromEntries(
+        (workspace.layouts[breakpoint] ?? []).map(({ i, x, y, w, h }) => [i, { x, y, w, h }]),
+      ),
+    }),
+    [activeWorkspaceId, breakpoint, workspace.layouts, workspaces.workspaces.length],
   )
 
   const persistLayoutInteraction = useCallback(
@@ -1020,10 +1055,19 @@ function App({ damagedAtStart = false }: { damagedAtStart?: boolean }) {
           </ButtonGroup>
           <div className="flex shrink-0 flex-col gap-2">
             <BackupMenu />
-            <AboutMenu />
+            <AboutMenu onStartTour={handleStartTour} />
           </div>
         </aside>
       </div>
+      {tour && (
+        <TourGuide
+          key={tour.run}
+          firstStep={tour.firstStep}
+          view={tourView}
+          onFinish={handleFinishTour}
+          onClose={handleCloseTour}
+        />
+      )}
       {headerMenu && (
         <PanelHeaderMenu
           place={headerMenu}

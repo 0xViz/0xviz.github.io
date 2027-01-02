@@ -34,6 +34,13 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 1440, height: 900 },
+    // A returning visitor, so the tour covers nothing; `e2e/tour.spec.ts` starts as a new one.
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: BASE_URL, localStorage: [{ name: '0xdeck-tour', value: 'closed' }] },
+      ],
+    },
     trace: 'off',
     video: 'off',
     screenshot: 'off',
