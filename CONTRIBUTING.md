@@ -30,7 +30,7 @@ Give the issue a short title naming the affected feature and symptom. Include th
 
 ## Set up
 
-Use Git and **Node.js 24**, the version used by [PR checks](.github/workflows/pr-checks.yml). To try a clean copy, run the following from a directory where you keep projects. If you plan to submit a change, clone your fork instead.
+Use Git and **Node.js 24**, the version used by [PR checks](.github/workflows/pr-checks.yml) and pinned in [`.nvmrc`](.nvmrc) for version managers such as nvm or fnm. To try a clean copy, run the following from a directory where you keep projects. If you plan to submit a change, clone your fork instead.
 
 ```bash
 git clone https://github.com/0xViz/0xviz.github.io.git 0xViz
