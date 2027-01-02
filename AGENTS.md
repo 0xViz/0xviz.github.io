@@ -54,7 +54,7 @@ If the user did not name a task, stop after the handoff and let them confirm the
 
 0xViz is a browser-first workspace for market research. Users arrange reusable widgets on a canvas, keep several layouts and save preferences in browser storage. The app includes draggable and resizable panels, 17 built-in themes, Notes, Market Times and a collection of live market widgets. The [widget inventory](#widgets) describes each type and its data path.
 
-**Perp Chart** reads Binance USD-M `BTCUSDT` or Hyperliquid `BTC` candles directly in the browser by default. It uses TradingView Lightweight Charts and the indicators and tools in `src/market/`. Each chart can display read-only Entry and Close markers using the built-in Hyperliquid sample or a selected Hyperliquid or Lighter public address.
+**Perp Chart** reads Binance USD-M `BTCUSDT` or Hyperliquid `BTC` candles directly in the browser by default. It uses TradingView Lightweight Charts and the indicators and tools in `src/market/`. Each chart can display read-only buy and sell markers using the built-in Hyperliquid sample or a selected Hyperliquid or Lighter public address.
 
 The current extension path is source-based. A developer writes a component and registers a definition. Keep proposed features separate from shipped behavior. The current project excludes user authentication, generic multi-exchange connectors, trade execution APIs and local file data widgets. The optional relay uses `src/widgets/stream/`, `/api/ws/{channel}` and `backend/app/market/`.
 
