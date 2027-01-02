@@ -172,6 +172,8 @@ docs/                      Guides (see docs/README.md)
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable widget grid | MIT |
 | [shadcn/ui](https://ui.shadcn.com) | UI components | MIT |
 | [Koalafied VWAP D/W/M/Q/Y](https://www.tradingview.com/script/Cnk6E8IO-Koalafied-VWAP-D-W-M-Q-Y/) by TJ_667 | Origin of the session VWAP calculation (`src/market/dailyVwap.ts`, `src/market/weeklyVwap.ts`) | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
+| [LiquidityMapperFast](https://github.com/Karlheinzniebuhr/LiquidityMapperFast) by Karl | Look, colors and brightness rule of the order book lanes of **15min Binary Zoom** (`src/lib/binaryLevelLanes.ts`, [license text](docs/licenses/LiquidityMapperFast-MIT.txt)) | MIT |
+| [liveline](https://github.com/benjitaylor/liveline) by Benji Taylor | Live price line of **15min Binary Wide** and **15min Binary Zoom** (`src/BinaryWidePanel.tsx`), with a local patch in `patches/` | MIT |
 
 See `package.json` for the full dependency list. Third-party packages keep their original licenses. The published site lists the licenses of everything it ships at [third-party-licenses.txt](https://0xviz.github.io/third-party-licenses.txt) (also under **About → Licenses**); the build writes it from the bundle plus [a hand-maintained supplement](docs/licenses/third-party-supplement.md).
 
