@@ -10,6 +10,7 @@
  * Candle, ticker, trade, Polymarket, Lighter and Hyperliquid binary market, order book, account-fill and liquidation channels connect to the exchange directly; every other
  * channel still goes through the backend relay.
  */
+import { fetchMarketKlines, fetchMarketKlinesHistory } from '@/api/client'
 import { MARKET_DATA_SOURCE } from '@/api/marketDataSource'
 import {
   createSharedStreamHub,
@@ -28,8 +29,10 @@ import { createDirectLiquidationsStream } from '@/market/liquidationsDirect'
 import { createOrderBookStream, parseOrderBookChannel } from '@/market/orderbookStreams'
 import { createPerpTickerStream, parsePerpTickerChannel } from '@/market/perpTicker'
 import { createPolymarketQuotesStream, parsePolymarketQuotesChannel } from '@/market/polymarketQuotes'
+import { createRelayKlineStream } from '@/market/relayKlineStream'
 import { parseMarketKlineChannel } from '@/market/types'
 import {
+  buildWidgetStreamWebSocketUrl,
   WidgetStreamClient,
   type WidgetStreamConnectionState,
 } from '@/widgets/stream/client'
@@ -66,6 +69,16 @@ const hub = createSharedStreamHub<ServerMessage, WidgetStreamConnectionState>({
       if (channel === AGGREGATED_LIQUIDATIONS_CHANNEL) {
         return createDirectLiquidationsStream({ channel, ...handlers })
       }
+    }
+    const relayKline = parseMarketKlineChannel(channel)
+    if (relayKline) {
+      return createRelayKlineStream({
+        channel,
+        url: buildWidgetStreamWebSocketUrl(channel),
+        ...relayKline,
+        reader: { latest: fetchMarketKlines, history: fetchMarketKlinesHistory },
+        ...handlers,
+      })
     }
     return new WidgetStreamClient({
       channel,
