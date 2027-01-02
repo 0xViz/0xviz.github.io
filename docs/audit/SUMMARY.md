@@ -1,10 +1,10 @@
 # 0xViz · Audit summary
 
-**Interim summary, 2027-01-02.** The review is not finished. This page applies only to the version, conditions and period stated here.
+**Final summary of the review for the first announcement, 2027-01-02.** This page applies only to the version, conditions and period stated here.
 
-**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The published documents were checked at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301), which contains the same application files.
+**Version reviewed** — [`f53920b`](https://github.com/0xViz/0xviz.github.io/commit/f53920b9b5985465d37ef2768123f9803ceaedbb) on `main`. Every file of a fresh build of this commit matched the [live site](https://0xviz.github.io/) (72 of 72). The published documents were checked at [`6a15d8a`](https://github.com/0xViz/0xviz.github.io/commit/6a15d8a8422d75cb132618ed8f97c7d7ec896301) and the handoff rehearsal at [`dc6dc2d`](https://github.com/0xViz/0xviz.github.io/commit/dc6dc2d24f8c2fa8929bd979443be8f70af54dda). Both contain the same application files.
 
-**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:23 UTC. Second revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
+**Date** — Review from 2027-01-01 to 2027-01-02. Results up to 2027-01-02 08:46 UTC. Third revision of this summary. Earlier revisions are in the [file history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/audit/SUMMARY.md).
 
 **Who did it** — The project owner, with AI agents that ran the checks. This is a self-review with the public [method and checklists](README.md). It is not an independent security audit or legal advice.
 
@@ -12,7 +12,7 @@
 
 | Checks | Passed | Partly met | Pending | Not met | Not assessed or not verified | Total |
 |---|---|---|---|---|---|---|
-| Required | 97 | 0 | 0 | 2 | 0 | 99 |
+| Required | 99 | 0 | 0 | 0 | 0 | 99 |
 | Taken out of the required checks | 0 | 0 | 0 | 0 | 1 | 1 |
 | Advisory | 11 | 0 | 0 | 2 | 22 | 35 |
 
@@ -22,7 +22,9 @@ Some controls are split into several rows, so the totals are higher than the num
 
 Not every pass is a new test of this version. For 18 required checks, texts and source were compared with an earlier checked version. A02-006 rests on a decision of the project owner.
 
-**Recommendation at this cutoff: hold the announcement** until the two open required checks below are met. The project owner decides.
+The six A14-008 checks passed together in one clean [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332) at `dc6dc2d`. It was the seventh run. The run before it met four of six, after which the [agent guide](https://github.com/0xViz/0xviz.github.io/pull/377) was corrected. The criteria did not change. The agent could read the public notes about the earlier runs.
+
+**Recommendation at this cutoff: ready, with notes.** All checks that are still required passed. The notes are the unverified provider terms (A10-005), the [known limitations](#known-limitations) and what was [not tested](#unverified-or-pending). This recommendation applies only with the scope change above. Without it, the method would give "incomplete". The project owner decides.
 
 ## Scope and method
 
@@ -61,9 +63,8 @@ Not every pass is a new test of this version. For 18 required checks, texts and 
 
 ## Unverified or pending
 
-| Check | Why it is open |
+| Check | Why it is not verified |
 |---|---|
-| A14-008/source and A14-008/start | In the repeated [handoff rehearsal](https://github.com/0xViz/0xviz.github.io/issues/332), an agent with only the repository address picked the right task, but did not open the README and did not resolve why an issue marked as done is still open. The other four rows passed. An [earlier run](https://github.com/0xViz/0xviz.github.io/issues/331) met all six. All six must pass in one new run |
 | A10-005 · Market data, not a required check since the scope change | It is not verified that the terms of every data provider cover this use. Not every provider's terms could be read or found, and some clauses leave room for interpretation. No written permission from a provider is on record. The project owner reviewed the terms of Binance and Polymarket and saw no problem. That is not legal advice |
 
 Not tested: a real phone, the regular Chrome release, a screen reader by ear, several hours of real sleep, and an actual rollback (the plan was only reviewed). On this version, wallet markers were tested with made-up trades only. A short real sleep of a computer was tested on an earlier version only.
@@ -91,7 +92,7 @@ The links explain each check.
 | [A11 · Repository hygiene](areas/A11-REPOSITORY-HYGIENE.md) | A11-001, A11-002, A11-003 | — |
 | [A12 · Documentation](areas/A12-DOCUMENTATION.md) | A12-001, A12-002, A12-003, A12-004, A12-007 | — |
 | [A13 · Developer experience](areas/A13-DEVELOPER-EXPERIENCE.md) | A13-001, A13-002, A13-003, A13-004, A13-005 | — |
-| [A14 · Open source readiness](areas/A14-OPEN-SOURCE-READINESS.md) | A14-001, A14-002, A14-003, A14-007/readme, A14-007/user, A14-007/developer, A14-007/vision, A14-007/roadmap, A14-007/audit, A14-007/community, A14-007/repository, A14-008/independence, A14-008/execution, A14-008/handoff, A14-008/docs | A14-008/source (not met), A14-008/start (not met) |
+| [A14 · Open source readiness](areas/A14-OPEN-SOURCE-READINESS.md) | A14-001, A14-002, A14-003, A14-007/readme, A14-007/user, A14-007/developer, A14-007/vision, A14-007/roadmap, A14-007/audit, A14-007/community, A14-007/repository, A14-008/source, A14-008/start, A14-008/independence, A14-008/execution, A14-008/handoff, A14-008/docs | — |
 | [A15 · Release and maintenance](areas/A15-RELEASE-AND-MAINTENANCE.md) | A15-001, A15-002, A15-003, A15-004 | — |
 | [A16 · Public perception](areas/A16-PUBLIC-PERCEPTION.md) | A16-001, A16-002 | — |
 
