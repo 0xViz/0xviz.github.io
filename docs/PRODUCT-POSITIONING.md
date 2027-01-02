@@ -36,7 +36,7 @@ For contributors, the [registry](../src/widgets/registry/definitions.tsx) descri
 
 - **Access.** Open the browser app without a 0xViz account or a connected wallet. Live prices depend on the relevant external providers. The default chart path works without installing the optional local backend.
 - **Source.** Perp Chart offers Binance USD-M and Hyperliquid BTC perpetual candles. Check each series separately. For example, Aggregated Liquidations uses Binance data even on a Hyperliquid chart. [Perp Chart details](../README.md#perp-chart-widget)
-- **Public addresses.** To see Entry and Close markers, choose a public Hyperliquid or Lighter address under **Chart settings → Wallet** and enable **Indicators → Position Markers**. A sample address may already be selected. The markers describe the selected account’s trades. Entering the address gives you read-only access to public data.
+- **Public addresses.** To see an account’s trades on the chart, choose a public Hyperliquid or Lighter address under **Chart settings → Wallet** and enable **Indicators → Position Markers**. A sample address may already be selected. Each arrow shows whether the selected account bought or sold. It does not say whether a trade opened or closed a position. Entering the address gives you read-only access to public data.
 - **Ownership.** Workspaces, drawings, settings and notes stay in this browser. Moving to another device requires a backup. Restoring replaces the target browser’s saved data. Backups may include notes and wallet addresses, so keep them private. [Backup guide](USAGE.md#keep-your-work-safe)
 
 ## How to describe the direction
@@ -45,4 +45,4 @@ Lead with what people can arrange in their workspace. Explain modularity with th
 
 The [vision](product/PRODUCT-VISION.md) extends that model to [open, independently verifiable data](product/PRODUCT-VISION.md#open-data-philosophy) and a broader set of [crypto and onchain markets](product/PRODUCT-VISION.md#markets-and-sources). Its [widget creation goal](product/PRODUCT-VISION.md#from-an-idea-to-a-working-widget) is a standalone file that someone can write by hand or describe to an agent using 0xViz MCP tools, then load in the browser. Both routes would use the same documented contract.
 
-Describe **AI-native widget development**, file import and a personal widget library as future goals. For approved work and its status, consult the [roadmap](NEXT-STEPS.md). Earlier feature and documentation suggestions are tracked there under [ideas awaiting a decision](NEXT-STEPS.md#ideas-awaiting-a-decision).
+Describe **AI-native widget development**, file import and a personal widget library as future goals. For approved work and its status, consult the [roadmap](NEXT-STEPS.md). Earlier feature and documentation suggestions are tracked there under [decisions](NEXT-STEPS.md#decisions) and in the [earlier roadmap](NEXT-STEPS.md#earlier-roadmap).

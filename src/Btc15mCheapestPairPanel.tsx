@@ -35,7 +35,7 @@ export function Btc15mCheapestPairPanel({ panelId }: WidgetInstanceProps) {
       {pair ? (
         <Pair pair={pair} start={start} />
       ) : (
-        <p className="text-xs text-muted-foreground">Nobody sells both sides right now.</p>
+        <p className="text-xs text-muted-foreground">No matching offers for both sides right now.</p>
       )}
     </Btc15mPanelFrame>
   )

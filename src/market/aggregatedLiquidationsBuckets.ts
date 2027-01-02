@@ -20,7 +20,7 @@ import {
   type AggregatedLiquidationEvent,
 } from './aggregatedLiquidations.ts'
 import { candleIntervalDurationSeconds } from './candleIntervalDuration.ts'
-import { LIQUIDATIONS_API_BASE } from './liquidationsSource.ts'
+import { API_BASE } from '../api/apiBase.ts'
 import type { CandleInterval, MarketExchange } from './types.ts'
 
 export const AGGREGATED_LIQUIDATIONS_BUCKETS_PATH =
@@ -247,7 +247,7 @@ export async function fetchAggregatedLiquidationsBuckets(
   // "Body has already been read" — sharing the request would have broken the
   // second panel instead of serving it.
   const readWindow = (requestSignal: AbortSignal | undefined) => async () => {
-    const response = await fetchImpl(`${LIQUIDATIONS_API_BASE}${path}`, {
+    const response = await fetchImpl(`${API_BASE}${path}`, {
       headers: { Accept: 'application/json' },
       signal: requestSignal,
     })

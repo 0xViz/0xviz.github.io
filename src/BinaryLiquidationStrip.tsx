@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BinaryStripLabel } from '@/BinaryStripLabel'
 import type { BinaryChartColors } from '@/hooks/useBinaryChartColors'
 import { useBinaryLiquidations } from '@/hooks/useBinaryLiquidations'
+import { useLiquidationCoverage } from '@/hooks/useLiquidationCoverage'
 import { ROUND_SECONDS } from '@/lib/polymarketRound'
 import { stripFrame, type ChartCrosshair, type StripPainter } from '@/lib/binaryStripFrame'
 import {
@@ -49,9 +50,12 @@ export function BinaryLiquidationStrip({
   const canvas = useRef<HTMLCanvasElement>(null)
   const events = useBinaryLiquidations(0)
   const buckets = useMemo(() => bucketAggregatedLiquidationEvents(events, '1m'), [events])
-  const latest = useRef({ buckets, start, settings, colors })
+  const coverage = useLiquidationCoverage(true)
+  /** In seconds; before it nothing is known, which is not the same as no liquidation. */
+  const knownFrom = coverage ? (coverage.since ?? Infinity) / 1000 : 0
+  const latest = useRef({ buckets, start, settings, colors, knownFrom })
   useEffect(() => {
-    latest.current = { buckets, start, settings, colors }
+    latest.current = { buckets, start, settings, colors, knownFrom }
   })
   useEffect(
     () =>
@@ -80,9 +84,9 @@ export function BinaryLiquidationStrip({
         title="Aggregated Liquidations per minute (Binance data), with the total of this round"
         name={`Agg liq${threshold} · Round`}
       >
-        <span className="text-down">Long {formatUsd(total.long)}</span>
+        <span className="text-down">Long {knownFrom === Infinity ? '–' : formatUsd(total.long)}</span>
         {' · '}
-        <span className="text-win">Short {formatUsd(total.short)}</span>
+        <span className="text-win">Short {knownFrom === Infinity ? '–' : formatUsd(total.short)}</span>
       </BinaryStripLabel>
     </>
   )
@@ -98,11 +102,13 @@ function paintBars(
     start,
     settings,
     colors,
+    knownFrom,
   }: {
     buckets: AggregatedLiquidationBucket[]
     start: number
     settings: AggregatedLiquidationsSettings
     colors: BinaryChartColors
+    knownFrom: number
   },
 ) {
   const frame = stripFrame(canvas, layout, chartTop, start, colors)
@@ -113,10 +119,11 @@ function paintBars(
     const minute = buckets.find(
       ({ time }) => crosshair.time >= time && crosshair.time < time + MINUTE,
     )
+    const value = (usd = 0) => (crosshair.time < knownFrom ? '–' : formatUsd(usd))
     readout(crosshair, [
-      { text: `Long ${formatUsd(minute?.long ?? 0)}`, color: colors.down },
+      { text: `Long ${value(minute?.long)}`, color: colors.down },
       { text: ' · ', color: colors.muted },
-      { text: `Short ${formatUsd(minute?.short ?? 0)}`, color: colors.up },
+      { text: `Short ${value(minute?.short)}`, color: colors.up },
     ])
   }
   const { toX } = layout
