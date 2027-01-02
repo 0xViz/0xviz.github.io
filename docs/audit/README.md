@@ -4,7 +4,7 @@
 
 This package helps an independent agent assess readiness for the first broad 0xViz announcement. Its **36 documents** include 32 for audit work and four for product evolution. The **16 areas and 120 control definitions** describe planned coverage. Individual conditions can require separate result rows. The package version appears here. Each file carries its own source document revision.
 
-**Latest interim result** — [Audit summary](SUMMARY.md) of the version checked before the first announcement.
+**Latest result** — [Audit summary](SUMMARY.md) of the version checked before the first announcement.
 
 ## Start here
 

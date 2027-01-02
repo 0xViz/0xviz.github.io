@@ -16,8 +16,8 @@ This file is the **single active roadmap**. The [planning template](product/temp
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-03 Re-audit, public summary and release decision |
 | Next `Ready` tasks | In this order: [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324), [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's decision about [#314](https://github.com/0xViz/0xviz.github.io/pull/314). [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) is `Ready` for the owner only. |
-| Launch review | In progress since 2027-01-01, last stage. The [audit summary](audit/SUMMARY.md) lists the results and the open checks; detailed records stay private. Task: [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332). |
-| Blockers | TASK-010 waits on the [open required checks](audit/SUMMARY.md#unverified-or-pending). The owner still has to close or merge #314 in TASK-001. |
+| Launch review | In progress since 2027-01-01, last stage. The [audit summary](audit/SUMMARY.md) lists the results and what was not verified; detailed records stay private. Task: [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332). |
+| Blockers | TASK-010 waits on TASK-001 and a signed-out check of the published [audit summary](audit/SUMMARY.md). The owner still has to close or merge #314 in TASK-001. |
 | Inputs | [Vision](product/PRODUCT-VISION.md); [current state](product/CURRENT-STATE.md) and [gap analysis](product/GAP-ANALYSIS.md) at `7ec3886`, which also explain the GAP IDs; launch review control IDs from [`docs/audit`](audit/README.md). |
 
 ## Priorities
@@ -60,7 +60,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 | [TASK-030](https://github.com/0xViz/0xviz.github.io/issues/329) | Add a code of conduct (optional) | Pre-Launch | Backlog | Owner decision whether to add one. [#353](https://github.com/0xViz/0xviz.github.io/pull/353) was closed by its author without a merge |
 | [TASK-008](https://github.com/0xViz/0xviz.github.io/issues/330) | Publish the roadmap and open the issues | Launch Blocker | Done | Published with [#352](https://github.com/0xViz/0xviz.github.io/pull/352) |
 | [TASK-009](https://github.com/0xViz/0xviz.github.io/issues/331) | Rehearse the handoff without chat history | Launch Blocker | Done | None. [All six rows passed in one run](https://github.com/0xViz/0xviz.github.io/issues/331#issuecomment-8295404759) |
-| [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | In Progress | TASK-001, [open required checks](audit/SUMMARY.md#unverified-or-pending) |
+| [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332) | Re-audit and publish the audit summary | Launch Blocker | In Progress | TASK-001, signed-out check of the published [summary](audit/SUMMARY.md) |
 
 ## PH-02 Foundations for modularity and extensibility (after the announcement)
 
