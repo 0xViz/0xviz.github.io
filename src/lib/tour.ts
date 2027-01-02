@@ -1,5 +1,5 @@
 /**
- * The tour for first visitors: an invitation, four steps the visitor really does, and an ending.
+ * The tour for first visitors: an invitation, a few steps the visitor really does, and an ending.
  * A step ends when the workspace shows that it was done, so nothing else in the app knows the tour.
  */
 export const TOUR_STORAGE_KEY = '0xdeck-tour'
@@ -7,8 +7,10 @@ export const TOUR_STORAGE_KEY = '0xdeck-tour'
 /** Both are written by every visit that opened the app, or changed something in it. */
 const EARLIER_VISIT_KEYS = ['0xdeck-theme', '0xdeck-workspace']
 
-export const TOUR_STEPS = ['add', 'move', 'chart', 'workspace'] as const
-export type TourAction = (typeof TOUR_STEPS)[number]
+/** The example workspace the tour opens first (`firstVisit.ts` creates it). */
+export const TOUR_WORKSPACE_ID = 'ws-example-vwap'
+
+export type TourAction = 'example' | 'chart' | 'add' | 'move'
 export type TourStep = 'invite' | TourAction | 'done'
 
 type Place = { x: number; y: number; w: number; h: number }
@@ -16,7 +18,7 @@ type Place = { x: number; y: number; w: number; h: number }
 /** What the steps look at. */
 export type TourView = {
   workspaceId: string
-  workspaceCount: number
+  workspaceIds: string[]
   /** The layout in `places`; each window width has its own. */
   breakpoint: string
   places: Record<string, Place>
@@ -35,14 +37,21 @@ export function shouldOfferTour(storage: Pick<Storage, 'getItem'>): boolean {
   }
 }
 
-export function nextTourStep(step: TourStep): TourStep {
-  const order: TourStep[] = ['invite', ...TOUR_STEPS, 'done']
+/** Without the example, or with it open already, the tour starts at the chart. */
+export function tourSteps({ workspaceId, workspaceIds }: Pick<TourView, 'workspaceId' | 'workspaceIds'>): TourAction[] {
+  const canOpenExample =
+    workspaceIds.includes(TOUR_WORKSPACE_ID) && workspaceId !== TOUR_WORKSPACE_ID
+  return canOpenExample ? ['example', 'chart', 'add', 'move'] : ['chart', 'add', 'move']
+}
+
+export function nextTourStep(step: TourStep, steps: TourAction[]): TourStep {
+  const order: TourStep[] = ['invite', ...steps, 'done']
   return order[Math.min(order.indexOf(step) + 1, order.length - 1)]
 }
 
 /** Whether the change from `before` to `now` is what the step asks for. */
 export function isTourStepDone(step: TourStep, before: TourView, now: TourView): boolean {
-  if (step === 'workspace') return now.workspaceCount > before.workspaceCount
+  if (step === 'example') return now.workspaceId === TOUR_WORKSPACE_ID
   // Another workspace or window width shows other panels and places without anybody moving them.
   if (now.workspaceId !== before.workspaceId) return false
   if (step === 'add') return Object.keys(now.places).some((id) => !(id in before.places))
