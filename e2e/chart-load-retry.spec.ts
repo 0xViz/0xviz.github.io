@@ -1,11 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { mockApi } from '../perf/workload.mjs'
-import { mockHistoryMarket, seedHistoryWorkspace } from '../perf/history-workload.mjs'
+import { historyContextCandles, mockHistoryMarket, seedHistoryWorkspace } from '../perf/history-workload.mjs'
 
 /** A chart whose candles could not be loaded comes back without a page reload. */
 
 async function openWithoutConnection(page: Page) {
-  const connection = { down: true, requests: 0 }
+  const connection = { down: true, requests: 0, feed: null as WebSocketRoute | null }
   await seedHistoryWorkspace(page.context())
   const requestLog = new Map()
   await mockApi(page, requestLog)
@@ -18,6 +18,9 @@ async function openWithoutConnection(page: Page) {
       else await route.fallback()
     },
   )
+  await page.routeWebSocket(/\/api\/ws\/.*kline/, (socket) => {
+    connection.feed = socket
+  })
   await page.clock.install()
   await page.goto('/')
   await expect(page.getByText('Could not load data')).toBeVisible({ timeout: 30_000 })
@@ -44,9 +47,20 @@ test('the chart loads by itself once the data can be reached again', async ({ pa
   await page.clock.runFor(6_000)
   await expectLoaded(page)
 
-  // A loaded chart is left alone.
+  // A loaded chart is left alone while its live candles arrive.
   const loaded = connection.requests
-  await page.clock.runFor(70_000)
+  const feed = connection.feed!
+  for (let second = 0; second < 70; second += 10) {
+    feed.send(
+      JSON.stringify({
+        type: 'event',
+        channel: decodeURIComponent(feed.url().split('/api/ws/')[1]),
+        timestamp: new Date().toISOString(),
+        payload: historyContextCandles().at(-1),
+      }),
+    )
+    await page.clock.runFor(10_000)
+  }
   expect(connection.requests).toBe(loaded)
 })
 
