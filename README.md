@@ -29,6 +29,12 @@ The [13 built-in widgets](docs/README.md#widgets-at-a-glance) also let you [foll
 
 Live widgets depend on external providers. The browser reads most feeds directly. Binance offers no past liquidations, so they are shown from the moment the page connects. The [data guide](docs/USAGE.md#check-the-source) explains why two panels may show data from different sources.
 
+## Supported browser
+
+0xViz supports the current version of **Google Chrome on desktop**, with a mouse and keyboard. The browser tests run in Chrome's engine at 1440 × 900, with extra checks at narrower widths.
+
+Other browsers and phones are not supported yet. The app may open there, but it is not tested for them.
+
 ## Create your own widget
 
 A **widget definition** connects a panel body to the workspace. Each time you add it, the workspace creates an **instance** with a separate ID. The shell handles the grid and standard panel controls. The widget owns its content and declares which state it shares. For example, Notes panels in one workspace share files.
@@ -50,18 +56,6 @@ One goal is a standalone widget file you can write by hand or describe to an age
 ## Quick start
 
 For local development, follow [setup and verification](CONTRIBUTING.md#set-up). The frontend uses Node.js 24 and runs on port `57341`. The optional [FastAPI service](backend/README.md) runs on `57342` for API and relay work. Live data requires network access.
-
-## Supported browsers and devices
-
-The supported and tested matrix currently covers the Chromium engine on desktop, including current
-Google Chrome and Microsoft Edge releases. The automated browser suite uses Playwright's Desktop
-Chrome profile at a 1440 × 900 viewport, with additional responsive checks at narrow desktop and
-mobile-sized viewports. A keyboard and mouse are assumed for the desktop matrix.
-
-Firefox and WebKit/Safari are outside the current support matrix. The existing calibration run had
-unresolved failures in those engines, so they remain documented exclusions until the owner chooses
-the next browser matrix. This does not claim that 0xViz cannot render there. It explains which
-browser/device combinations the project currently tests and supports.
 
 The frontend uses React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui and react-grid-layout v2. The optional backend uses FastAPI and DuckDB.
 

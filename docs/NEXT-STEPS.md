@@ -11,13 +11,13 @@ This file is the **single active roadmap**. The [planning template](product/temp
 | Question | Current answer |
 | --- | --- |
 | Revision | 2027-01-01 · first roadmap built from the verified gap analysis. This page holds the order, dependencies and decisions. The linked issue holds the live status of a task: where the two differ, the issue is right. Changes to this page: [history](https://github.com/0xViz/0xviz.github.io/commits/main/docs/NEXT-STEPS.md). |
-| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Changes since then: [compare with `main`](https://github.com/0xViz/0xviz.github.io/compare/7ec38867e17da381c7ab9537912b4ba7e3280a99...main). Pull requests still open from the launch review: [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322). Open proposals from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353) and [#354](https://github.com/0xViz/0xviz.github.io/pull/354). |
+| Baseline | The analysis describes [`7ec3886`](https://github.com/0xViz/0xviz.github.io/commit/7ec38867e17da381c7ab9537912b4ba7e3280a99). Changes since then: [compare with `main`](https://github.com/0xViz/0xviz.github.io/compare/7ec38867e17da381c7ab9537912b4ba7e3280a99...main). Pull requests still open from the launch review: [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322). Open proposal from a contributor: [#353](https://github.com/0xViz/0xviz.github.io/pull/353). |
 | Goal | Let people build a market research workspace from reusable widgets, with clear data sources and control over their work ([approved priorities](product/PRODUCT-VISION.md#approved-priorities)). |
 | Announcement | PH-01 comes before the first broad announcement on X. PH-02 and PH-03 come after it. The owner decides when to announce. |
 | Active phase | PH-01 Launch readiness · MS-01 Approved fixes on main |
 | Next `Ready` tasks | In this order: [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324), [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326). [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) waits on the owner's merges. [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) is `Ready` for the owner only. |
 | Launch review | In progress since 2027-01-01. Detailed records stay private; the public summary comes with [TASK-010](https://github.com/0xViz/0xviz.github.io/issues/332). |
-| Blockers | DEC-003 (supported browsers) blocks [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325); DEC-004 (data-source wording) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). Both are owner decisions. The owner's review of the pull requests still open in TASK-001 holds up TASK-010. |
+| Blockers | DEC-004 (data-source wording, an owner decision) blocks [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327). The owner's review of the pull requests still open in TASK-001 holds up TASK-010. |
 | Inputs | [Vision](product/PRODUCT-VISION.md); [current state](product/CURRENT-STATE.md) and [gap analysis](product/GAP-ANALYSIS.md) at `7ec3886`, which also explain the GAP IDs; launch review control IDs from [`docs/audit`](audit/README.md). |
 
 ## Priorities
@@ -53,7 +53,7 @@ Milestones: **MS-01** approved fixes on main and live · **MS-02** roadmap publi
 | [TASK-001](https://github.com/0xViz/0xviz.github.io/issues/322) | Land the approved launch fixes on main | Launch Blocker | In Review | Owner review of the pull requests listed as open in the issue |
 | [TASK-002](https://github.com/0xViz/0xviz.github.io/issues/323) | Use a protocol-operated Hyperliquid account as the example wallet | Pre-Launch | Backlog | Plan approval (product code) |
 | [TASK-003](https://github.com/0xViz/0xviz.github.io/issues/324) | Explain a provider that refuses the first load | Pre-Launch | **Ready** | — |
-| [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Blocked | DEC-003; a matrix is proposed in [#354](https://github.com/0xViz/0xviz.github.io/pull/354) |
+| [TASK-004](https://github.com/0xViz/0xviz.github.io/issues/325) | Record the supported browsers | Pre-Launch | Done | None. Added with [#354](https://github.com/0xViz/0xviz.github.io/pull/354) |
 | [TASK-005](https://github.com/0xViz/0xviz.github.io/issues/326) | Document self-hosting and the history service | Pre-Launch | **Ready** | — |
 | [TASK-006](https://github.com/0xViz/0xviz.github.io/issues/327) | Add a data-source and no-affiliation notice | Pre-Launch | Blocked | DEC-004 |
 | [TASK-007](https://github.com/0xViz/0xviz.github.io/issues/328) | Protect main with a ruleset | Pre-Launch | Ready | Owner only: repository settings |
@@ -107,7 +107,7 @@ No cycles. Independent starting points after the announcement: TASK-011, TASK-01
 | --- | --- | --- | --- |
 | DEC-001 | Widget file format and runtime isolation | Owner, after the TASK-012 spike | TASK-014, TASK-028, TASK-029 |
 | DEC-002 | Permissions per widget definition or per instance | Owner | TASK-013 |
-| DEC-003 | Supported browsers and devices at announcement | Owner | TASK-004 |
+| DEC-003 | Supported browsers and devices at announcement. **Decided 2027-01-02:** [desktop Chrome only](../README.md#supported-browser) | Owner | — |
 | DEC-004 | Data-source and no-affiliation wording | Owner | TASK-006 |
 | DEC-005 | Chart extension API shape | Owner, after TASK-016 | TASK-017 |
 | DEC-006 | Connector declaration shape | Owner | TASK-019 |
