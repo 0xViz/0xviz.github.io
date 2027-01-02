@@ -7,7 +7,7 @@ assignees: []
 ---
 
 <!--
-For a bug report, see the reporting guidance in CONTRIBUTING.md.
+For a bug report, use the Bug report template instead.
 For a security concern, use the private channel in SECURITY.md and keep details out of this issue.
 Leave out personal data, credentials, raw backups and private links.
 -->

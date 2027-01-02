@@ -13,7 +13,7 @@ Start with the smallest change that solves the problem. You can contribute a cle
 ## Report a bug or suggest an idea
 
 - **Security concerns** belong in the [private reporting channel](SECURITY.md). Keep sensitive details out of public issues and pull requests.
-- **Bugs** can go straight to a [new issue](https://github.com/0xViz/0xviz.github.io/issues/new). Use the [bug report checklist](#bug-report-checklist) below. The development task template is for planning an agreed change.
+- **Bugs** can go straight to a [new issue](https://github.com/0xViz/0xviz.github.io/issues/new/choose). Pick the **Bug report** template, which follows the [bug report checklist](#bug-report-checklist) below. The development task template is for planning an agreed change.
 - **Ideas** belong in [Issues](https://github.com/0xViz/0xviz.github.io/issues). Describe the job you want to do and what gets in the way. Check the [roadmap](docs/NEXT-STEPS.md) for related work.
 
 Use synthetic examples. Remove addresses, private notes, local paths, tokens and account details. Keep backup files and raw network logs private.
