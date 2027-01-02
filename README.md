@@ -31,9 +31,9 @@ Live widgets depend on external providers. The browser reads most feeds directly
 
 ## Supported browser
 
-0xViz supports the current version of **Google Chrome on desktop**, with a mouse and keyboard. The browser tests run in Chrome's engine at 1440 × 900, with extra checks at narrower widths.
+0xViz supports the current version of **Google Chrome on desktop**, with a mouse and keyboard. The browser tests run in Chromium, the open-source browser behind Chrome, at 1440 × 900, with extra checks at narrower widths.
 
-Other browsers and phones are not supported yet. The app may open there, but it is not tested for them.
+Other browsers and phones are not supported yet. The app may open there, but parts of it may not work, and we do not test them regularly.
 
 ## Create your own widget
 
